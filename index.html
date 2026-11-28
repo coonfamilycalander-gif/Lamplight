@@ -356,6 +356,13 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .done-head button{ min-height:44px; padding:.3rem .9rem; border-radius:10px; font-weight:700; background:color-mix(in srgb, var(--ink) 8%, transparent); }
 .empty{ margin:2rem .3rem; font-size:1.2rem; color:var(--ink-2); }
 
+/* Staples on the board */
+.st-row{ display:flex; flex-wrap:wrap; gap:.45rem; margin:.9rem 0 .2rem; align-items:center; }
+.st-row b{ font-size:.95rem; color:var(--ink-2); margin-right:.3rem; }
+.st-row button{ min-height:44px; padding:.35rem .9rem; border-radius:999px; font-weight:700; font-size:1rem; background:color-mix(in srgb, var(--ink) 7%, transparent); }
+.st-row button[aria-pressed="true"]{ background:#178A62; color:#fff; }
+.st-row button[aria-pressed="true"]::before{ content:"✓ "; }
+
 /* Recipes */
 .rec-search{ display:flex; gap:.7rem; align-items:center; margin-bottom:1rem; }
 .rec-search input{
@@ -535,6 +542,7 @@ body.photo-mode .amb-corner{ display:block; }
 
     <section class="view" id="listsView" aria-label="Lists" hidden>
       <div class="list-tabs" id="listTabs" role="tablist" aria-label="Lists"></div>
+      <div class="st-row" id="stRow" hidden></div>
       <form class="adder" id="adder" autocomplete="off">
         <button type="button" class="mic" id="micBtn" aria-label="Say what to add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <input id="addInput" type="text" enterkeyhint="done" aria-label="Item to add">
@@ -1411,6 +1419,7 @@ async function post(body){
 
 /* ===================== Lists (Google Tasks) ===================== */
 let lists = DEMO ? sampleLists() : (recall("lists", true) || []);
+let staples = DEMO ? { id: "staples", items: ["Milk","Eggs","Bread","Butter","Cheese","Coffee","Bananas","Apples","Lettuce","Onions","Potatoes","Chicken","Ground beef","Pasta","Rice","Cereal","Yogurt","Paper towels","Toilet paper","Dish soap"].map((t, i) => ({ id: "st" + i, title: t })) } : (recall("staples", true) || null);
 let currentList = recall("currentList");
 let listsLoaded = DEMO;
 
@@ -1432,6 +1441,7 @@ async function loadLists(){
     const data = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=lists&key=" + encodeURIComponent(API_KEY));
     if (!data.ok) throw new Error(data.error);
     lists = data.lists || []; listsLoaded = true;
+    staples = data.staples || null; store("staples", staples);
     store("lists", lists);
     if (view === "lists") renderLists();
   }catch(e){
@@ -1457,7 +1467,14 @@ function renderLists(){
     $("listScroll").innerHTML = `<p class="empty">${listsLoaded ? "No lists yet. Create one in the Google Tasks app and it will show up here." : "Loading lists…"}</p>`;
     return;
   }
-  $("addInput").placeholder = `Add to ${l.title}`;
+  const isShop = /shop|grocer/i.test(l.title) && staples && staples.items.length;
+  $("stRow").hidden = !isShop;
+  if (isShop){
+    const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    $("stRow").innerHTML = `<b>Staples</b>` + staples.items.map(st =>
+      `<button type="button" data-st="${esc(st.id)}" aria-pressed="${l.items.some(i => !i.done && same(i.title, st.title))}">${esc(st.title)}</button>`).join("");
+  }
+  $("addInput").placeholder = isShop ? "Add something else, like Birthday candles" : `Add to ${l.title}`;
   const open = l.items.filter(t => !t.done), done = l.items.filter(t => t.done);
   let html = open.length ? `<ul class="items">${open.map(itemHTML).join("")}</ul>`
     : `<p class="empty">${esc(l.title)} is all clear. Add something above.</p>`;
@@ -1465,6 +1482,18 @@ function renderLists(){
   $("listScroll").innerHTML = html;
 }
 
+$("stRow").addEventListener("click", async e => {
+  const b = e.target.closest("[data-st]"); if (!b) return;
+  const st = staples.items.find(x => x.id === b.dataset.st), l = activeList(); if (!st || !l) return;
+  const existing = l.items.find(i => !i.done && i.title.trim().toLowerCase() === st.title.trim().toLowerCase());
+  if (existing){
+    l.items = l.items.filter(i => i !== existing); renderLists();
+    if (!DEMO) try{ await post({ action: "remove", listId: l.id, taskId: existing.id }); store("lists", lists); }
+      catch(err){ l.items.unshift(existing); renderLists(); listMsg("That didn’t save. Try again."); }
+    return;
+  }
+  await addItems(l, [st.title]);
+});
 $("listTabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-list]"); if (!b) return;
   currentList = b.dataset.list; store("currentList", currentList); listMsg(""); renderLists();
