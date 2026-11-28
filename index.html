@@ -1,0 +1,2193 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-sky="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lamplight</title>
+<meta name="description" content="Lamplight, a family almanac">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1D2B3A">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap" rel="stylesheet">
+<style>
+/* ============ Tokens ============ */
+:root{
+  --font-display:"Literata", Georgia, "Times New Roman", serif;
+  --font-ui:"Atkinson Hyperlegible", "Segoe UI", Roboto, system-ui, sans-serif;
+  --gold:#E9A82B;
+  --rain:#3D7FC4;
+}
+[data-theme="light"]{
+  --ink:#1D2B3A; --ink-2:#4E5E70; --ink-3:#7C8A99;
+  --panel:rgba(249,251,253,.80);
+  --today:#FFFFFF;
+  --line:rgba(29,43,58,.13);
+  --cloud:#D3DDE6; --cloud-edge:#8D9CAC;
+  --tint:14%;
+}
+[data-theme="dark"]{
+  --ink:#E8EEF6; --ink-2:#AEBACA; --ink-3:#7F8CA0;
+  --panel:rgba(20,29,48,.74);
+  --today:rgba(31,43,68,.96);
+  --line:rgba(232,238,246,.13);
+  --cloud:#4D5A72; --cloud-edge:#8E9BB3;
+  --gold:#F0C35A;
+  --rain:#7FB2EA;
+  --tint:24%;
+}
+
+html{ font-size:clamp(13px, 0.95vw + 3px, 22px); height:100%; }
+[hidden]{ display:none !important; }
+body{
+  margin:0; height:100%; overflow:hidden;
+  font-family:var(--font-ui); color:var(--ink);
+  background:#1D2B3A;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+button{ font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-radius:6px; }
+
+/* ============ Live sky: the real sun and moon for your location, clouds from the weather ============ */
+.sky{ position:fixed; inset:0; z-index:0; width:100%; height:100%; display:block; }
+
+/* ============ Layout ============ */
+.board{
+  position:relative; z-index:1; height:100%; box-sizing:border-box;
+  padding:calc(env(safe-area-inset-top,0px) + 1.25rem) 1.25rem calc(env(safe-area-inset-bottom,0px) + .9rem);
+  display:grid; grid-template-columns:minmax(16rem, 24%) 1fr; grid-template-rows:minmax(0,1fr) auto;
+  gap:1rem 1.1rem;
+  transition:opacity 1.2s ease;
+}
+.side{ display:flex; flex-direction:column; gap:.9rem; min-height:0; }
+.panel{ background:var(--panel); border-radius:18px; padding:1rem 1.15rem; }
+
+/* Clock: the one big thing */
+.clock-wrap{ padding:.2rem .3rem .4rem; text-align:left; }
+.clock{
+  font-family:var(--font-display); font-weight:500; font-size:6.4rem; line-height:.9;
+  letter-spacing:-.025em; font-variant-numeric:lining-nums tabular-nums;
+  display:flex; align-items:baseline;
+}
+.clock .ampm{ font-family:var(--font-ui); font-weight:700; font-size:1.5rem; letter-spacing:0; margin-left:.45rem; color:var(--ink-2); }
+.date{ font-size:1.35rem; margin-top:.55rem; color:var(--ink-2); }
+
+/* Weather */
+.wx-now{ display:flex; align-items:center; gap:.75rem; }
+.nw{ white-space:nowrap; }
+.wx-now svg{ width:3.8rem; height:3.8rem; flex:none; }
+.wx-temp{ font-family:var(--font-display); font-weight:500; font-size:3rem; line-height:1; font-variant-numeric:lining-nums; }
+.wx-text{ min-width:0; }
+.wx-desc{ font-size:1.1rem; font-weight:700; }
+.wx-sub{ font-size:.95rem; color:var(--ink-2); margin-top:.15rem; }
+.wx-sub .wet{ color:var(--rain); font-weight:700; }
+.wx-days{
+  display:grid; grid-template-columns:repeat(4,1fr); text-align:center;
+  margin-top:.9rem; padding-top:.75rem; border-top:1px solid var(--line);
+}
+.wx-day .d{ font-size:.9rem; color:var(--ink-2); }
+.wx-day svg{ width:2rem; height:2rem; display:block; margin:.25rem auto; }
+.wx-day .hl{ font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.wx-day .hl span{ color:var(--ink-3); font-weight:400; margin-left:.2rem; }
+.wx-day .pp{ font-size:.8rem; color:var(--rain); font-weight:700; min-height:1.1em; }
+.wx-empty{ color:var(--ink-2); font-size:.95rem; }
+
+/* Countdowns */
+.cds{ display:flex; flex-direction:column; gap:.55rem; }
+.cd{ display:flex; align-items:center; gap:.85rem; }
+.cd-n{
+  font-family:var(--font-display); font-weight:600; font-size:2.3rem; line-height:1;
+  min-width:2.4ch; text-align:right; font-variant-numeric:lining-nums tabular-nums;
+}
+.cd-n.word{ font-size:1.25rem; min-width:auto; text-align:left; color:var(--gold); }
+.cd-t{ line-height:1.2; }
+.cd-t b{ display:block; font-size:1.08rem; }
+.cd-t small{ font-size:.88rem; color:var(--ink-2); }
+
+/* Verse */
+.verse{ margin-top:auto; }
+.verse p{
+  margin:0; font-family:var(--font-display); font-style:italic; font-weight:400;
+  font-size:1.12rem; line-height:1.55; text-wrap:pretty;
+}
+.verse cite{ display:block; margin-top:.55rem; font-style:normal; font-weight:700; font-size:.92rem; color:var(--ink-2); }
+
+/* Week */
+.week{ display:grid; grid-template-columns:1.55fr repeat(var(--cols, 6), minmax(0,1fr)); gap:.5rem; min-height:0; }
+.day{
+  background:var(--panel); border-radius:16px; min-height:0; overflow:hidden;
+  display:flex; flex-direction:column; padding:.85rem .6rem .6rem;
+}
+.day.today{ background:var(--today); padding:.85rem .8rem .7rem; }
+.day-head{ display:flex; align-items:center; gap:.55rem; padding:0 .2rem .7rem; }
+.day-num{
+  font-family:var(--font-display); font-weight:600; font-size:2.05rem; line-height:1;
+  font-variant-numeric:lining-nums;
+}
+.today .day-num{
+  width:3rem; height:3rem; border-radius:50%; display:grid; place-items:center;
+  background:var(--gold); color:#1D2B3A; font-size:1.7rem;
+}
+.day-meta{ display:flex; flex-direction:column; line-height:1.15; min-width:0; }
+.day-name{ font-weight:700; font-size:1.02rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.today .day-name{ font-size:1.2rem; }
+.day-sub{ font-size:.85rem; color:var(--ink-2); }
+
+.evs{ display:flex; flex-direction:column; gap:.4rem; flex:1; min-height:0; overflow:hidden; }
+.ev{
+  --c:#888; display:flex; flex-direction:column; gap:.1rem;
+  padding:.42rem .4rem .48rem .5rem; border-radius:8px;
+  background:color-mix(in srgb, var(--c) var(--tint), transparent);
+  border-left:4px solid var(--c);
+}
+.ev-time{
+  font-size:.82rem; font-weight:700; font-variant-numeric:tabular-nums;
+  color:color-mix(in srgb, var(--c) 72%, var(--ink));
+}
+.ev-title{
+  font-size:.9rem; line-height:1.25; overflow-wrap:break-word; hyphens:auto; letter-spacing:-.005em;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.ev-loc{ font-size:.82rem; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ev.allday{ background:var(--c); border-left:0; padding:.38rem .5rem; color:#fff; }
+.ev.allday .ev-title{ font-size:.85rem; letter-spacing:-.01em; }
+.ev.allday .ev-title{ font-weight:700; line-height:1.2; }
+.ev.past{ opacity:.42; }
+.today .ev{ padding:.55rem .7rem .6rem .75rem; }
+.today .ev-time{ font-size:.95rem; }
+.today .ev-title{ font-size:1.15rem; }
+.today .ev.allday .ev-title{ font-size:1.05rem; }
+
+.ev.hw{ border-left-style:dashed; background:color-mix(in srgb, var(--c) calc(var(--tint) * .7), transparent); }
+.ev.hw .ev-time{ display:flex; align-items:center; gap:.3rem; }
+.ev.hw .ev-time svg{ width:.95rem; height:.95rem; flex:none; }
+.ev.missing{ --c:#C2402A; border-left-style:solid; background:color-mix(in srgb, #C2402A 16%, transparent); }
+[data-theme="dark"] .ev.missing{ --c:#F08A73; }
+.now{ position:relative; height:2px; background:var(--gold); margin:.15rem 0 .15rem .5rem; flex:none; }
+.now::before{ content:""; position:absolute; left:-.5rem; top:50%; width:.6rem; height:.6rem; border-radius:50%; background:var(--gold); transform:translateY(-50%); }
+.more{ font-size:.85rem; font-weight:700; color:var(--ink-2); padding:.15rem .3rem; flex:none; }
+.free{ margin:.2rem .3rem; color:var(--ink-3); font-size:1rem; }
+
+/* Footer */
+.foot{ grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:.4rem 1.3rem; font-size:.98rem; padding:0 .3rem; }
+.who{ display:flex; align-items:center; gap:.45rem; font-weight:700; }
+.who i{ width:.85rem; height:.85rem; border-radius:50%; background:var(--c); }
+.status{ margin-left:auto; color:var(--ink-2); font-size:.92rem; padding:.3rem .2rem; }
+.status.warn{ color:var(--gold); font-weight:700; }
+.foot-btn{ color:var(--ink-2); font-size:.92rem; font-weight:700; padding:.3rem .2rem; }
+.tools{ display:flex; gap:4px; padding:4px; border-radius:14px; background:var(--panel); }
+.tools button{ min-height:48px; padding:.4rem 1rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); display:flex; align-items:center; gap:.4rem; }
+.tools button .count{ min-width:1.4rem; height:1.4rem; border-radius:999px; background:var(--gold); color:#1D2B3A; font-size:.8rem; display:grid; place-items:center; padding:0 .3rem; }
+.foot .who{ font-size:.92rem; }
+
+/* Timers */
+.timers{
+  position:fixed; z-index:8; right:1.25rem; bottom:calc(env(safe-area-inset-bottom,0px) + 4.8rem);
+  display:flex; flex-wrap:wrap-reverse; justify-content:flex-end; gap:.6rem; max-width:72vw; pointer-events:none;
+}
+.timer{
+  pointer-events:auto; min-width:11.5rem; display:grid; grid-template-columns:1fr auto; align-items:center; gap:.15rem .9rem;
+  background:#1D2B3A; color:#F3F6FA; border-radius:16px; padding:.7rem .8rem .75rem 1.1rem; box-shadow:0 8px 28px rgba(10,17,32,.28);
+}
+[data-theme="dark"] .timer{ background:#E8EEF6; color:#1D2B3A; }
+.timer .tl{ font-size:.92rem; font-weight:700; opacity:.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:12rem; }
+.timer .tt{ font-family:var(--font-display); font-weight:600; font-size:2.3rem; line-height:1; font-variant-numeric:lining-nums tabular-nums; }
+.timer .tx{ grid-row:1 / span 2; grid-column:2; width:2.8rem; height:2.8rem; border-radius:50%; background:rgba(127,140,160,.22); font-size:1.3rem; font-weight:700; }
+.timer.done{ background:var(--gold); color:#1D2B3A; animation:pulse 1.4s ease-in-out infinite; }
+.timer.done .acts{ grid-row:1 / span 2; grid-column:2; display:flex; gap:.4rem; }
+.timer.done .acts button{ min-height:48px; padding:0 .9rem; border-radius:12px; font-weight:700; background:rgba(29,43,58,.12); }
+.timer.done .acts .stop{ background:#1D2B3A; color:#fff; }
+@keyframes pulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.035); } }
+.presets{ display:grid; grid-template-columns:repeat(auto-fill, minmax(6.2rem, 1fr)); gap:.5rem; margin:1rem 0; }
+.presets button{ min-height:56px; border-radius:14px; font-weight:700; font-size:1.1rem; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.run-row{ display:flex; align-items:center; gap:1rem; padding:.6rem 0; border-bottom:1px solid var(--line); }
+.run-row b{ font-family:var(--font-display); font-size:1.5rem; font-variant-numeric:tabular-nums; min-width:5.5rem; }
+.run-row span{ flex:1; }
+.step-timer{ margin-top:.45rem; min-height:44px; padding:.3rem .9rem; border-radius:999px; font-weight:700; font-size:.95rem; background:color-mix(in srgb, var(--gold) 30%, transparent); }
+.step-timer.on{ background:#178A62; color:#fff; }
+
+/* Apps */
+.app-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(9rem, 1fr)); gap:.8rem; padding:1.2rem 0; }
+.app{ display:flex; flex-direction:column; align-items:center; gap:.6rem; padding:1rem .5rem; border-radius:16px; background:color-mix(in srgb, var(--ink) 6%, transparent); font-weight:700; }
+.app i{ width:4rem; height:4rem; border-radius:20px; display:grid; place-items:center; font-style:normal; font-family:var(--font-display); font-size:1.9rem; color:#fff; background:var(--c); }
+
+/* Video and web search pop-ups */
+.setup-card.video-card{ width:min(72rem, 100%); }
+.video-wrap{ aspect-ratio:16 / 9; background:#000; }
+.video-wrap iframe{ width:100%; height:100%; border:0; display:block; }
+.setup-card.search-card{ width:min(60rem, 100%); height:100%; }
+#cseBox{ min-height:20rem; font-size:1.05rem; }
+.setup textarea{
+  display:block; width:100%; box-sizing:border-box; margin-top:.35rem; font:inherit; font-weight:400; font-size:1rem;
+  padding:.7rem .85rem; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink);
+  user-select:text; -webkit-user-select:text; resize:vertical;
+}
+.board-toast{
+  position:fixed; z-index:9; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 5rem); transform:translate(-50%, 10px);
+  background:#1D2B3A; color:#fff; border-radius:14px; padding:.8rem 1.2rem; font-weight:700; opacity:0; transition:opacity .25s, transform .25s; pointer-events:none;
+}
+.board-toast.on{ opacity:1; transform:translate(-50%, 0); }
+
+/* ============ Settings ============ */
+.setup{ position:fixed; inset:0; z-index:10; background:rgba(10,17,32,.55); display:grid; place-items:center; padding:1.5rem; }
+.setup-card{
+  width:min(48rem,100%); max-height:100%; display:flex; flex-direction:column;
+  background:var(--today); color:var(--ink); border-radius:22px; overflow:hidden;
+}
+.setup-head{ display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.1rem 1.5rem; border-bottom:1px solid var(--line); }
+.setup-head h2{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.7rem; }
+.setup-body{ overflow:auto; padding:0 1.5rem; overscroll-behavior:contain; }
+.setup-body section{ padding:1.2rem 0; border-bottom:1px solid var(--line); }
+.setup-body section:last-child{ border-bottom:0; }
+.setup-body h3{ margin:0 0 .3rem; font-size:1.15rem; }
+.hint{ margin:0 0 .8rem; color:var(--ink-2); font-size:.95rem; line-height:1.4; }
+.setup label{ display:block; font-weight:700; font-size:.95rem; margin:.7rem 0; }
+.setup input{
+  display:block; width:100%; box-sizing:border-box; margin-top:.35rem;
+  font:inherit; font-weight:400; font-size:1.05rem; padding:.7rem .85rem; min-height:48px;
+  border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink);
+  user-select:text; -webkit-user-select:text;
+}
+.setup input:focus{ outline:3px solid var(--gold); outline-offset:1px; }
+.setup .row{ display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
+.setup .row input{ flex:1; margin:0; min-width:10rem; }
+.btn{ min-height:48px; padding:.65rem 1.15rem; border-radius:10px; font-weight:700; background:color-mix(in srgb, var(--ink) 9%, transparent); }
+.btn.primary{ background:var(--ink); color:var(--today); }
+.btn.ghost{ background:transparent; color:var(--ink-2); }
+.msg{ margin:.2rem 0 0; font-size:.95rem; color:var(--ink-2); }
+.msg.ok{ color:#178A62; }
+.msg.bad{ color:#C2402A; }
+[data-theme="dark"] .msg.ok{ color:#5CCB97; }
+[data-theme="dark"] .msg.bad{ color:#F08A73; }
+
+.seg-row{ display:flex; align-items:center; justify-content:space-between; gap:.5rem 1rem; padding:.5rem 0; flex-wrap:wrap; }
+.seg-row > span{ font-weight:700; }
+.seg{ display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; border-radius:12px; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.seg button{ min-height:44px; padding:.5rem .9rem; border-radius:9px; font-weight:700; color:var(--ink-2); }
+.seg button[aria-pressed="true"]{ background:var(--gold); color:#1D2B3A; }
+
+.person{ display:grid; grid-template-columns:auto 1fr auto; gap:.7rem; align-items:center; padding:.45rem 0; }
+.person input{ margin:0; }
+.swatch{ width:2.75rem; height:2.75rem; border-radius:50%; background:var(--c); border:3px solid var(--today); box-shadow:0 0 0 2px var(--c); }
+.person.off .swatch, .person.off input{ opacity:.4; }
+.palette{ grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.6rem; padding:.3rem 0 .6rem; }
+.palette button{ width:2.6rem; height:2.6rem; border-radius:50%; background:var(--c); }
+.palette button[aria-pressed="true"]{ box-shadow:0 0 0 3px var(--today), 0 0 0 5px var(--c); }
+.choices{ display:flex; flex-direction:column; gap:.4rem; margin-top:.6rem; }
+.choices button{ text-align:left; min-height:48px; padding:.6rem .9rem; border-radius:10px; background:color-mix(in srgb, var(--ink) 7%, transparent); }
+.setup-foot{ display:flex; justify-content:flex-end; gap:.6rem; padding:1rem 1.5rem; border-top:1px solid var(--line); }
+
+/* ============ Main area: Week, Lists, Recipes ============ */
+.main{ min-height:0; display:flex; flex-direction:column; }
+.main > .week{ flex:1; }
+.view{ flex:1; min-height:0; display:flex; flex-direction:column; background:var(--today); border-radius:20px; padding:1.2rem 1.5rem 1rem; }
+
+.tabs{ display:flex; gap:4px; padding:4px; border-radius:14px; background:var(--panel); }
+.tabs button{ min-height:48px; padding:.4rem 1.2rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); }
+.tabs button[aria-selected="true"]{ background:var(--gold); color:#1D2B3A; }
+
+/* Lists */
+.list-tabs{ display:flex; flex-wrap:wrap; gap:.5rem; }
+.list-tabs button{
+  min-height:48px; padding:.45rem 1.1rem; border-radius:999px; font-weight:700; font-size:1.05rem;
+  background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink-2);
+}
+.list-tabs button[aria-selected="true"]{ background:var(--ink); color:var(--today); }
+.list-tabs .n{ font-weight:400; margin-left:.35rem; opacity:.75; }
+.adder{ display:flex; gap:.7rem; align-items:center; margin:1rem 0 .4rem; }
+.adder input{
+  flex:1; min-width:0; min-height:56px; box-sizing:border-box; padding:.7rem 1rem; border-radius:14px;
+  border:2px solid var(--line); background:var(--panel); color:var(--ink); font:inherit; font-size:1.3rem;
+  user-select:text; -webkit-user-select:text;
+}
+.adder input:focus{ outline:none; border-color:var(--gold); }
+.mic{ width:3.5rem; height:3.5rem; border-radius:50%; background:var(--gold); color:#1D2B3A; display:grid; place-items:center; flex:none; }
+.mic svg{ width:1.6rem; height:1.6rem; }
+.mic.listening{ background:#C2402A; color:#fff; }
+.adder .btn{ min-height:56px; padding:0 1.5rem; font-size:1.1rem; }
+.list-msg{ min-height:1.3em; margin:0 0 .3rem .2rem; font-size:.95rem; color:var(--ink-2); }
+.list-scroll{ flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.items{ list-style:none; margin:0; padding:0; columns:2 18rem; column-gap:2rem; }
+.items li{ break-inside:avoid; }
+.item{
+  width:100%; display:flex; align-items:center; gap:.9rem; text-align:left;
+  padding:.8rem .3rem; border-bottom:1px solid var(--line); font-size:1.3rem; line-height:1.25;
+}
+.item .check{ width:1.9rem; height:1.9rem; border-radius:50%; border:2.5px solid var(--ink-3); flex:none; display:grid; place-items:center; }
+.item .check svg{ width:1.1rem; height:1.1rem; opacity:0; }
+.item small{ display:block; font-size:.9rem; color:var(--ink-2); margin-top:.1rem; }
+.item.done{ color:var(--ink-3); }
+.item.done .t{ text-decoration:line-through; text-decoration-thickness:2px; }
+.item.done .check{ background:#178A62; border-color:#178A62; color:#fff; }
+.item.done .check svg{ opacity:1; }
+.done-head{ display:flex; align-items:center; justify-content:space-between; margin:1.4rem .3rem .2rem; color:var(--ink-2); font-weight:700; }
+.done-head button{ min-height:44px; padding:.3rem .9rem; border-radius:10px; font-weight:700; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.empty{ margin:2rem .3rem; font-size:1.2rem; color:var(--ink-2); }
+
+/* Recipes */
+.rec-search{ display:flex; gap:.7rem; align-items:center; margin-bottom:1rem; }
+.rec-search input{
+  flex:1; min-width:0; min-height:56px; box-sizing:border-box; padding:.7rem 1rem; border-radius:14px;
+  border:2px solid var(--line); background:var(--panel); color:var(--ink); font:inherit; font-size:1.2rem;
+  user-select:text; -webkit-user-select:text;
+}
+.rec-search input:focus{ outline:none; border-color:var(--gold); }
+.rec-search .btn{ min-height:56px; white-space:nowrap; }
+.rec-grid{ flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(15rem, 1fr)); gap:.8rem; align-content:start; }
+.rec-card{
+  text-align:left; display:flex; flex-direction:column; gap:.45rem; min-height:9rem;
+  padding:1rem 1.1rem; border-radius:14px; background:var(--panel); border-top:5px solid var(--c, var(--gold));
+}
+.rec-card h3{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.4rem; line-height:1.15; }
+.rec-card .meta{ color:var(--ink-2); font-size:.95rem; }
+.tags{ display:flex; flex-wrap:wrap; gap:.35rem; margin-top:auto; }
+.tags span{ font-size:.82rem; font-weight:700; padding:.2rem .55rem; border-radius:999px; background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink-2); }
+.web-hint{ grid-column:1 / -1; color:var(--ink-2); font-size:1.05rem; padding:.5rem .2rem; }
+
+.rec-detail{ flex:1; min-height:0; display:flex; flex-direction:column; }
+.rec-top{ display:flex; align-items:flex-start; gap:1rem; margin-bottom:.8rem; }
+.rec-top h2{ margin:0; font-family:var(--font-display); font-weight:600; font-size:2.3rem; line-height:1.05; }
+.rec-top .meta{ color:var(--ink-2); font-size:1.05rem; margin-top:.35rem; }
+.rec-top .btn{ flex:none; }
+.rec-body{ flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:minmax(16rem, 1fr) 1.5fr; gap:2rem; }
+.rec-body h4{ margin:0 0 .4rem; font-size:1.05rem; color:var(--ink-2); }
+.ing{ list-style:none; margin:0; padding:0; }
+.ing li{ display:flex; align-items:center; gap:.6rem; padding:.45rem 0; border-bottom:1px solid var(--line); font-size:1.15rem; }
+.ing .q{ color:var(--ink-2); min-width:5.5rem; font-size:1rem; }
+.ing .i{ flex:1; }
+.ing button{ flex:none; min-width:48px; min-height:44px; border-radius:10px; font-weight:700; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.ing button.added{ background:#178A62; color:#fff; }
+.add-all{ margin-top:.8rem; }
+.steps{ margin:0; padding:0; list-style:none; counter-reset:step; }
+.steps li{ counter-increment:step; display:grid; grid-template-columns:2.4rem 1fr; gap:.6rem; padding:.6rem 0; font-size:1.3rem; line-height:1.45; }
+.steps li::before{
+  content:counter(step); width:2.2rem; height:2.2rem; border-radius:50%; display:grid; place-items:center;
+  background:var(--gold); color:#1D2B3A; font-weight:700; font-size:1.05rem; margin-top:.1rem;
+}
+
+/* Bills */
+.bill-sum{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:1rem 2.5rem; padding:.2rem .3rem 1rem; border-bottom:1px solid var(--line); }
+.bill-sum .k{ font-size:1rem; color:var(--ink-2); font-weight:700; }
+.bill-sum .v{ font-family:var(--font-display); font-weight:600; font-size:2.6rem; line-height:1.05; font-variant-numeric:lining-nums tabular-nums; }
+.bill-sum .s{ font-size:.95rem; color:var(--ink-2); }
+.bill-sum .reveal{ margin-left:auto; align-self:center; }
+.bill-scroll{ flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.bill-group{ margin:1.1rem .3rem .3rem; font-weight:700; color:var(--ink-2); }
+.bill{
+  display:grid; grid-template-columns:4.2rem 1fr auto 3.4rem; align-items:center; gap:1rem;
+  padding:.7rem .3rem; border-bottom:1px solid var(--line);
+}
+.bill .when{ text-align:center; border-radius:12px; padding:.35rem 0; background:color-mix(in srgb, var(--ink) 6%, transparent); line-height:1.05; }
+.bill .when b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.7rem; font-variant-numeric:lining-nums; }
+.bill .when span{ font-size:.82rem; font-weight:700; color:var(--ink-2); }
+.bill.soon .when{ background:var(--gold); }
+.bill.soon .when span, .bill.soon .when b{ color:#1D2B3A; }
+.bill.late .when{ background:#C2402A; }
+.bill.late .when span, .bill.late .when b{ color:#fff; }
+.bill .name{ font-size:1.3rem; font-weight:700; }
+.bill .tags{ margin-top:.3rem; }
+.bill .tags .warn{ background:color-mix(in srgb, #C2402A 15%, transparent); color:#B23A25; }
+[data-theme="dark"] .bill .tags .warn{ color:#F08A73; }
+.bill .amt{ font-family:var(--font-display); font-weight:600; font-size:1.6rem; font-variant-numeric:lining-nums tabular-nums; text-align:right; }
+.bill .amt.hidden{ font-family:var(--font-ui); font-size:1.1rem; color:var(--ink-3); letter-spacing:.1em; }
+.bill .pay{ width:3rem; height:3rem; border-radius:50%; border:2.5px solid var(--ink-3); display:grid; place-items:center; justify-self:end; }
+.bill .pay svg{ width:1.4rem; height:1.4rem; opacity:0; }
+.bill.paid{ color:var(--ink-3); }
+.bill.paid .name{ text-decoration:line-through; text-decoration-thickness:2px; }
+.bill.paid .pay{ background:#178A62; border-color:#178A62; color:#fff; }
+.bill.paid .pay svg{ opacity:1; }
+.bill.paid .when{ background:color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* ============ Ambient (screensaver) ============ */
+.ambient{
+  position:fixed; inset:0; z-index:5; opacity:0; pointer-events:none; transition:opacity 1.2s ease;
+}
+.amb-center{
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:2rem;
+}
+body.idle .board{ opacity:0; }
+body.idle .ambient{ opacity:1; pointer-events:auto; }
+.amb-clock{
+  font-family:var(--font-display); font-weight:500; font-size:13rem; line-height:.85; letter-spacing:-.03em;
+  font-variant-numeric:lining-nums tabular-nums; display:flex; align-items:baseline;
+}
+.amb-clock .ampm{ font-family:var(--font-ui); font-weight:700; font-size:2.4rem; letter-spacing:0; margin-left:.8rem; color:var(--ink-2); }
+.amb-date{ font-size:2rem; color:var(--ink-2); margin-top:1rem; }
+.amb-next{ margin-top:2.2rem; font-size:1.5rem; display:flex; align-items:center; gap:.7rem; }
+.amb-next i{ width:1rem; height:1rem; border-radius:50%; background:var(--c, var(--gold)); flex:none; }
+.amb-verse{
+  margin-top:2.4rem; max-width:38ch; font-family:var(--font-display); font-style:italic;
+  font-size:1.5rem; line-height:1.55; color:var(--ink); text-wrap:balance;
+}
+.amb-verse cite{ display:block; font-family:var(--font-ui); font-style:normal; font-weight:700; font-size:1.05rem; color:var(--ink-2); margin-top:.6rem; }
+
+/* Photo screensaver */
+.photos, .amb-corner{ display:none; }
+body.photo-mode .amb-center{ display:none; }
+body.photo-mode .photos{ display:block; position:absolute; inset:0; background:#000; overflow:hidden; }
+body.photo-mode .amb-corner{ display:block; }
+.slide{ position:absolute; inset:0; opacity:0; transition:opacity 1.6s ease; }
+.slide.on{ opacity:1; }
+.slide .bg{ position:absolute; inset:-60px; background-size:cover; background-position:center; filter:blur(40px) brightness(.55) saturate(1.1); }
+.slide .fg{ position:absolute; inset:0; }
+.slide .fg.pair{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.slide img{ width:100%; height:100%; display:block; }
+.slide img.cover{ object-fit:cover; object-position:50% 35%; }
+.slide img.contain{ object-fit:contain; }
+.slide.on img.cover{ animation:drift 40s linear forwards; }
+@keyframes drift{ from{ transform:scale(1); } to{ transform:scale(1.07); } }
+.photos .scrim{ position:absolute; left:0; right:0; bottom:0; height:45%; background:linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none; }
+.amb-corner{
+  position:absolute; left:calc(env(safe-area-inset-left,0px) + 2.4rem); bottom:calc(env(safe-area-inset-bottom,0px) + 2rem);
+  color:#fff; text-shadow:0 2px 14px rgba(0,0,0,.45);
+}
+.ac-clock{ font-family:var(--font-display); font-weight:500; font-size:6rem; line-height:.9; letter-spacing:-.02em; font-variant-numeric:lining-nums tabular-nums; display:flex; align-items:baseline; }
+.ac-clock .ampm{ font-family:var(--font-ui); font-weight:700; font-size:1.5rem; letter-spacing:0; margin-left:.45rem; opacity:.85; }
+.ac-date{ font-size:1.5rem; margin-top:.4rem; opacity:.92; }
+.ac-next{ display:flex; align-items:center; gap:.6rem; margin-top:.8rem; font-size:1.25rem; }
+.ac-next i{ width:.85rem; height:.85rem; border-radius:50%; background:var(--c, var(--gold)); box-shadow:0 0 0 2px rgba(255,255,255,.8); flex:none; }
+
+/* ============ Smaller screens and portrait: stack ============ */
+@media (max-width: 900px), (orientation: portrait) and (max-width: 1100px){
+  body{ overflow:auto; height:auto; }
+  .board{ height:auto; grid-template-columns:1fr; grid-template-rows:auto; }
+  .week{ grid-template-columns:1fr; }
+  .rec-body{ grid-template-columns:1fr; }
+  .items{ columns:1; }
+  .day, .evs{ overflow:visible; }
+  .verse{ margin-top:0; }
+  .clock{ font-size:5rem; }
+  .amb-clock{ font-size:7rem; }
+  .setup{ padding:0; }
+  .setup-card{ border-radius:0; height:100%; }
+  .person{ grid-template-columns:auto 1fr; }
+  .person .seg{ grid-column:1 / -1; justify-self:start; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .board, .ambient, .slide, .board-toast{ transition:none; }
+  .timer.done{ animation:none; }
+  .slide.on img.cover{ animation:none; }
+}
+</style>
+</head>
+<body>
+
+<canvas class="sky" id="sky" aria-hidden="true"></canvas>
+
+<main class="board" id="board">
+  <aside class="side">
+    <button class="clock-wrap" id="clockBtn" aria-label="Show screensaver">
+      <div class="clock" id="clock"></div>
+      <div class="date" id="date"></div>
+    </button>
+    <section class="panel" id="weather" aria-label="Weather"></section>
+    <section class="panel cds" id="countdowns" aria-label="Countdowns" hidden></section>
+    <section class="panel verse" id="verse" aria-label="Verse of the day"></section>
+  </aside>
+
+  <div class="main">
+    <section class="week" id="week" aria-label="This week"></section>
+
+    <section class="view" id="listsView" aria-label="Lists" hidden>
+      <div class="list-tabs" id="listTabs" role="tablist" aria-label="Lists"></div>
+      <form class="adder" id="adder" autocomplete="off">
+        <button type="button" class="mic" id="micBtn" aria-label="Say what to add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <input id="addInput" type="text" enterkeyhint="done" aria-label="Item to add">
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+      <p class="list-msg" id="listMsg" aria-live="polite"></p>
+      <div class="list-scroll" id="listScroll"></div>
+    </section>
+
+    <section class="view" id="recipesView" aria-label="Recipes" hidden>
+      <div id="recBrowse" style="display:contents">
+        <div class="rec-search">
+          <input id="recQ" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes">
+          <button class="btn" id="recWeb">Search the web</button>
+        </div>
+        <div class="rec-grid" id="recGrid"></div>
+      </div>
+      <article class="rec-detail" id="recDetail" hidden></article>
+    </section>
+
+    <section class="view" id="billsView" aria-label="Bills" hidden>
+      <div class="bill-sum" id="billSum"></div>
+      <div class="bill-scroll" id="billList"></div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <nav class="tabs" role="tablist" aria-label="Board views">
+      <button role="tab" data-view="week" aria-selected="true">Week</button>
+      <button role="tab" data-view="lists" aria-selected="false">Lists</button>
+      <button role="tab" data-view="recipes" aria-selected="false">Recipes</button>
+      <button role="tab" data-view="bills" aria-selected="false">Bills</button>
+    </nav>
+    <div class="tools">
+      <button id="openTimers">Timers<span class="count" id="timerCount" hidden></span></button>
+      <button id="openApps">Apps</button>
+    </div>
+    <div id="legend" style="display:contents"></div>
+    <button class="status" id="status" aria-label="Refresh now"></button>
+    <button class="foot-btn" id="openSetup">Settings</button>
+  </footer>
+</main>
+
+<div class="ambient" id="ambient" aria-hidden="true">
+  <div class="photos" id="photos"><div class="slide"></div><div class="slide"></div><div class="scrim"></div></div>
+  <div class="amb-center">
+    <div class="amb-clock" id="ambClock"></div>
+    <div class="amb-date" id="ambDate"></div>
+    <div class="amb-next" id="ambNext"></div>
+    <div class="amb-verse" id="ambVerse"></div>
+  </div>
+  <div class="amb-corner">
+    <div class="ac-clock" id="acClock"></div>
+    <div class="ac-date" id="acDate"></div>
+    <div class="ac-next" id="acNext"></div>
+  </div>
+</div>
+
+<div class="timers" id="timers" aria-live="polite"></div>
+<div class="board-toast" id="boardToast" role="status"></div>
+
+<div class="setup" id="timerSheet" hidden role="dialog" aria-modal="true" aria-labelledby="timerTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="timerTitle">Timers</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body">
+      <section>
+        <div class="adder" style="margin-top:0">
+          <button type="button" class="mic" id="timerMic" aria-label="Say a timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <input id="timerLabel" type="text" autocomplete="off" placeholder="What’s it for? Or say “pasta 9 minutes”" aria-label="Timer name">
+        </div>
+        <div class="presets" id="presets"></div>
+        <div class="row"><input id="timerMin" type="text" inputmode="decimal" placeholder="Other minutes" aria-label="Minutes"><button class="btn primary" id="timerStart">Start</button></div>
+        <p class="msg" id="timerMsg" aria-live="polite"></p>
+      </section>
+      <section id="timerRunning" hidden><h3>Running</h3><div id="runList"></div></section>
+    </div>
+  </div>
+</div>
+
+<div class="setup" id="appsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appsTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="appsTitle">Apps</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body"><div class="app-grid" id="appGrid"></div><p class="hint" id="appsHint">The board comes back on its own when the tablet sits idle.</p></div>
+  </div>
+</div>
+
+<div class="setup" id="videoSheet" hidden role="dialog" aria-modal="true" aria-labelledby="videoTitle">
+  <div class="setup-card video-card">
+    <header class="setup-head"><h2 id="videoTitle">Video</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="video-wrap"><iframe id="videoFrame" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  </div>
+</div>
+
+<div class="setup" id="searchSheet" hidden role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+  <div class="setup-card search-card">
+    <header class="setup-head"><h2 id="searchTitle">Search the web</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body"><div id="cseBox"></div><p class="msg" id="cseMsg"></p></div>
+  </div>
+</div>
+
+<div class="setup" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <div class="setup-card">
+    <header class="setup-head">
+      <h2 id="setupTitle">Board settings</h2>
+      <button class="btn ghost" id="setupClose">Close</button>
+    </header>
+    <div class="setup-body">
+      <section>
+        <h3>Calendar connection</h3>
+        <p class="hint">Paste the web app link and board key from Apps Script. Leave the link blank to keep showing sample data.</p>
+        <label>Web app link<input id="sApi" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
+        <label>Board key<input id="sKey" type="password" autocomplete="off" spellcheck="false"></label>
+        <div class="row"><button class="btn" id="sTest">Test connection</button></div>
+        <p class="msg" id="sTestMsg" aria-live="polite"></p>
+      </section>
+      <section>
+        <h3>Who’s on the board</h3>
+        <p class="hint">Tap a color to change it. Names and colors here only change how this board looks.</p>
+        <div id="sPeople"></div>
+      </section>
+      <section>
+        <h3>Weather location</h3>
+        <div class="row"><input id="sPlaceQ" placeholder="Town name or ZIP code" autocomplete="off" aria-label="Town name or ZIP code"><button class="btn" id="sPlaceFind">Find</button></div>
+        <div class="choices" id="sPlaceResults"></div>
+        <p class="msg" id="sPlaceNow"></p>
+      </section>
+      <section>
+        <h3>Display</h3>
+        <div id="sDisplay"></div>
+      </section>
+      <section>
+        <h3>Tablet extras</h3>
+        <p class="hint">Optional. With a Programmable Search Engine ID, “Search the web” shows Google results right on the board.</p>
+        <label>Search engine ID<input id="sPse" type="text" autocomplete="off" spellcheck="false" placeholder="Leave blank to open Google in the browser"></label>
+        <label>Apps on the Apps screen<textarea id="sApps" rows="5" spellcheck="false"></textarea></label>
+        <p class="hint">One per line, written as name = Android package name.</p>
+      </section>
+    </div>
+    <footer class="setup-foot">
+      <button class="btn ghost" id="setupCancel">Cancel</button>
+      <button class="btn primary" id="setupSave">Save</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+/* ===================== Settings =====================
+   Everything the family changes lives in the Settings screen (tap "Settings" in the
+   bottom corner) and is saved on this tablet. Keep the board key out of this file
+   if the repo is public. With no calendar link, the board shows sample data. */
+const CONFIG = {
+  REFRESH_MINUTES: 5,    // calendar refresh
+  WEATHER_MINUTES: 30    // weather refresh
+};
+
+/* ===================== Verses (KJV) ===================== */
+const VERSES = [
+  ["This is the day which the LORD hath made; we will rejoice and be glad in it.", "Psalm 118:24"],
+  ["Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.", "Proverbs 3:5–6"],
+  ["But as for me and my house, we will serve the LORD.", "Joshua 24:15"],
+  ["I can do all things through Christ which strengtheneth me.", "Philippians 4:13"],
+  ["It is of the LORD’s mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.", "Lamentations 3:22–23"],
+  ["God is our refuge and strength, a very present help in trouble.", "Psalm 46:1"],
+  ["But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.", "Isaiah 40:31"],
+  ["For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.", "John 3:16"],
+  ["And we know that all things work together for good to them that love God, to them who are the called according to his purpose.", "Romans 8:28"],
+  ["Thy word is a lamp unto my feet, and a light unto my path.", "Psalm 119:105"],
+  ["But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.", "Matthew 6:33"],
+  ["Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.", "Philippians 4:6"],
+  ["The LORD is my shepherd; I shall not want.", "Psalm 23:1"],
+  ["And whatsoever ye do, do it heartily, as to the Lord, and not unto men.", "Colossians 3:23"],
+  ["And be ye kind one to another, tenderhearted, forgiving one another, even as God for Christ’s sake hath forgiven you.", "Ephesians 4:32"],
+  ["Rejoice evermore. Pray without ceasing. In every thing give thanks: for this is the will of God in Christ Jesus concerning you.", "1 Thessalonians 5:16–18"],
+  ["Commit thy way unto the LORD; trust also in him; and he shall bring it to pass.", "Psalm 37:5"],
+  ["Commit thy works unto the LORD, and thy thoughts shall be established.", "Proverbs 16:3"],
+  ["Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee.", "Isaiah 26:3"],
+  ["O taste and see that the LORD is good: blessed is the man that trusteth in him.", "Psalm 34:8"],
+  ["For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.", "2 Timothy 1:7"],
+  ["Jesus Christ the same yesterday, and to day, and for ever.", "Hebrews 13:8"],
+  ["The LORD shall preserve thy going out and thy coming in from this time forth, and even for evermore.", "Psalm 121:8"],
+  ["Train up a child in the way he should go: and when he is old, he will not depart from it.", "Proverbs 22:6"],
+  ["And let us not be weary in well doing: for in due season we shall reap, if we faint not.", "Galatians 6:9"],
+  ["So teach us to number our days, that we may apply our hearts unto wisdom.", "Psalm 90:12"],
+  ["If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him.", "James 1:5"],
+  ["Rejoicing in hope; patient in tribulation; continuing instant in prayer.", "Romans 12:12"],
+  ["Enter into his gates with thanksgiving, and into his courts with praise: be thankful unto him, and bless his name.", "Psalm 100:4"],
+  ["He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?", "Micah 6:8"],
+  ["Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid.", "John 14:27"],
+  ["My voice shalt thou hear in the morning, O LORD; in the morning will I direct my prayer unto thee, and will look up.", "Psalm 5:3"],
+  ["The LORD is good, a strong hold in the day of trouble; and he knoweth them that trust in him.", "Nahum 1:7"],
+  ["Casting all your care upon him; for he careth for you.", "1 Peter 5:7"],
+  ["A soft answer turneth away wrath: but grievous words stir up anger.", "Proverbs 15:1"],
+  ["Except the LORD build the house, they labour in vain that build it.", "Psalm 127:1"]
+];
+
+/* ===================== Helpers ===================== */
+const $ = id => document.getElementById(id);
+const DAYNAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DAYSHORT = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MONSHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function daysBetween(aYmd, bYmd){
+  const [a1,a2,a3] = aYmd.split("-").map(Number), [b1,b2,b3] = bYmd.split("-").map(Number);
+  return Math.round((Date.UTC(b1,b2-1,b3) - Date.UTC(a1,a2-1,a3)) / 86400000);
+}
+function fmtTime(d, period = true){
+  if (S.clock24) return `${d.getHours()}:${pad(d.getMinutes())}`;
+  let h = d.getHours(); const m = d.getMinutes(); const p = h < 12 ? "am" : "pm";
+  h = h % 12 || 12;
+  return (m ? `${h}:${pad(m)}` : `${h}`) + (period ? ` ${p}` : "");
+}
+function timeRange(s, e){
+  const same = (s.getHours() < 12) === (e.getHours() < 12);
+  return `${fmtTime(s, !same)}\u2009–\u2009${fmtTime(e)}`;
+}
+function store(name, val){ try{ localStorage.setItem("fb." + name, typeof val === "string" ? val : JSON.stringify(val)); }catch(e){} }
+function recall(name, json){ try{ const v = localStorage.getItem("fb." + name); return v == null ? null : (json ? JSON.parse(v) : v); }catch(e){ return null; } }
+
+const DEFAULTS = {
+  apiUrl: "", apiKey: "",
+  place: "", lat: null, lon: null,
+  units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
+  showVerse: true, showCountdowns: true,
+  screensaver: "photos", photoSeconds: 20, hideAmounts: false,
+  pseId: "",
+  apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
+  people: {},            // { calendarId: { name, color, hidden } }
+  setupDone: false
+};
+let S = Object.assign({}, DEFAULTS, recall("settings", true) || {});
+S.people = S.people || {};
+
+/* Optional: ?api=…&key=…&lat=…&lon=… in the address fills these in (handy for Fully Kiosk's Start URL). */
+const params = new URLSearchParams(location.search);
+(function applyParams(){
+  let changed = false;
+  if (params.get("api") !== null){ S.apiUrl = params.get("api"); changed = true; }
+  if (params.get("key") !== null){ S.apiKey = params.get("key"); changed = true; }
+  if (params.get("lat") !== null && params.get("lon") !== null){
+    S.lat = parseFloat(params.get("lat")); S.lon = parseFloat(params.get("lon")); S.place = ""; changed = true;
+  }
+  if (changed){ S.setupDone = true; store("settings", S); }
+})();
+
+const API_URL = S.apiUrl, API_KEY = S.apiKey, LAT = S.lat, LON = S.lon;
+const DEMO = !API_URL;
+const hasPlace = () => Number.isFinite(LAT) && Number.isFinite(LON);
+
+async function fetchJson(url, ms = 20000){
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try{
+    const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+/* ===================== State ===================== */
+let board = DEMO ? null : recall("board", true);
+let weather = recall("weather", true);
+let lastGood = board ? new Date(board.generated) : null;
+let offline = false;
+
+/* ===================== Sample data ===================== */
+function sampleBoard(){
+  const t = startOfDay(new Date());
+  const at = (dayOffset, h, m = 0) => { const d = addDays(t, dayOffset); d.setHours(h, m, 0, 0); return d; };
+  const ev = (cal, title, s, e, loc = "") => ({ id: title + s.getTime(), calKey: cal, title, location: loc, allDay: false, start: s.toISOString(), end: e.toISOString() });
+  const all = (cal, title, from, days = 1) => ({ id: title + from, calKey: cal, title, location: "", allDay: true, start: ymd(addDays(t, from)), end: ymd(addDays(t, from + days)) });
+  const toDow = dow => (dow - t.getDay() + 7) % 7;     // next given weekday (0 = today if it matches)
+  const sun = toDow(0), wed = toDow(3);
+
+  const events = [
+    ev("c3", "Breakfast with Nana", at(0, 8, 30), at(0, 10)),
+    ev("c1", "Grocery run", at(0, 13), at(0, 14)),
+    ev("c0", "Call about the furnace", at(0, 16, 30), at(0, 17)),
+    ev("c2", "Movie night with friends", at(0, 19), at(0, 21, 30), "The Mendez house"),
+    ev("c4", "Sunday School", at(sun, 9, 30), at(sun, 10, 30), "Faith Baptist"),
+    ev("c4", "Morning Worship", at(sun, 10, 45), at(sun, 12)),
+    ev("c4", "Evening Service", at(sun, 18), at(sun, 19, 15)),
+    ev("c4", "Prayer Meeting", at(wed, 19), at(wed, 20)),
+    ev("c2", "Dentist", at(2, 15, 15), at(2, 16), "Main Street Dental"),
+    ev("c1", "Book club", at(3, 19), at(3, 20, 30)),
+    ev("c0", "Late meeting", at(4, 16), at(4, 17, 30)),
+    ev("c3", "Pizza and game night", at(5, 18), at(5, 21)),
+    ev("c1", "Haircut", at(6, 11), at(6, 12)),
+    all("c2", "Half day", 2),
+    all("c3", "Grandparents visiting", 4, 3)
+  ];
+  const now = new Date();
+  let xmas = new Date(now.getFullYear(), 11, 25);
+  if (startOfDay(now) > xmas) xmas = new Date(now.getFullYear() + 1, 11, 25);
+  return {
+    ok: true, sample: true, generated: new Date().toISOString(),
+    calendars: [
+      { key: "c0", id: "sample-dad",      name: "Dad",      color: "#2C66D4" },
+      { key: "c1", id: "sample-mom",      name: "Mom",      color: "#C43C6E" },
+      { key: "c2", id: "sample-billy",    name: "Billy",    color: "#7A4CD0" },
+      { key: "c3", id: "sample-family",   name: "Family",   color: "#178A62" },
+      { key: "c4", id: "sample-church",   name: "Church",   color: "#A8670F" }
+    ],
+    events,
+    countdowns: [
+      { title: "Christmas", date: ymd(xmas) },
+      { title: "Grandparents arrive", date: ymd(addDays(t, 4)) },
+      { title: "Family vacation", date: ymd(addDays(t, 47)) }
+    ]
+  };
+}
+
+/* ===================== Weather ===================== */
+const WX = {
+  0:["Clear","clear"], 1:["Mostly clear","clear"], 2:["Partly cloudy","partly"], 3:["Overcast","cloud"],
+  45:["Fog","fog"], 48:["Freezing fog","fog"],
+  51:["Light drizzle","rain"], 53:["Drizzle","rain"], 55:["Heavy drizzle","rain"], 56:["Freezing drizzle","rain"], 57:["Freezing drizzle","rain"],
+  61:["Light rain","rain"], 63:["Rain","rain"], 65:["Heavy rain","rain"], 66:["Freezing rain","rain"], 67:["Freezing rain","rain"],
+  71:["Light snow","snow"], 73:["Snow","snow"], 75:["Heavy snow","snow"], 77:["Snow grains","snow"],
+  80:["Showers","rain"], 81:["Showers","rain"], 82:["Heavy showers","rain"],
+  85:["Snow showers","snow"], 86:["Heavy snow showers","snow"],
+  95:["Thunderstorms","storm"], 96:["Thunderstorms","storm"], 99:["Thunderstorms","storm"]
+};
+function wxInfo(code){ return WX[code] || ["—","cloud"]; }
+function isSnowy(code){ return [71,73,75,77,85,86].includes(code); }
+
+function cloudShape(dy = 0){
+  return `<g transform="translate(0 ${dy})" fill="var(--cloud)" stroke="var(--cloud-edge)" stroke-width="1.5">
+    <path d="M13 36 h22 a7.5 7.5 0 0 0 .5 -15 a10.5 10.5 0 0 0 -20 2.2 a6.5 6.5 0 0 0 -2.5 12.8z"/></g>`;
+}
+function sunShape(cx = 24, cy = 24, r = 8.5, scale = 1){
+  let rays = "";
+  for (let i = 0; i < 8; i++){
+    const a = i * Math.PI / 4, r1 = r + 3.5 * scale, r2 = r + 7.5 * scale;
+    rays += `<line x1="${(cx + Math.cos(a) * r1).toFixed(1)}" y1="${(cy + Math.sin(a) * r1).toFixed(1)}" x2="${(cx + Math.cos(a) * r2).toFixed(1)}" y2="${(cy + Math.sin(a) * r2).toFixed(1)}"/>`;
+  }
+  return `<g stroke="var(--gold)" stroke-width="2.6" stroke-linecap="round">${rays}</g><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--gold)"/>`;
+}
+function moonShape(cx = 24, cy = 24){
+  return `<path d="M${cx + 6} ${cy - 11} a12 12 0 1 0 6 19 a10 10 0 0 1 -6 -19z" fill="var(--gold)" opacity=".9"/>`;
+}
+function wxIcon(code, night = false){
+  const kind = wxInfo(code)[1];
+  let body = "";
+  if (kind === "clear") body = night ? moonShape(22, 26) : sunShape();
+  else if (kind === "partly") body = (night ? moonShape(14, 17) : sunShape(17, 17, 6.5, .8)) + cloudShape(4);
+  else if (kind === "cloud") body = cloudShape(0);
+  else if (kind === "fog") body = `<g stroke="var(--cloud-edge)" stroke-width="3" stroke-linecap="round"><line x1="9" y1="18" x2="39" y2="18"/><line x1="13" y1="25" x2="35" y2="25"/><line x1="9" y1="32" x2="39" y2="32"/></g>`;
+  else if (kind === "rain") body = cloudShape(-5) + `<g stroke="var(--rain)" stroke-width="2.6" stroke-linecap="round"><line x1="17" y1="36" x2="15" y2="42"/><line x1="24" y1="36" x2="22" y2="42"/><line x1="31" y1="36" x2="29" y2="42"/></g>`;
+  else if (kind === "snow") body = cloudShape(-5) + `<g fill="var(--rain)"><circle cx="16" cy="39" r="2"/><circle cx="24" cy="42" r="2"/><circle cx="32" cy="39" r="2"/></g>`;
+  else if (kind === "storm") body = cloudShape(-5) + `<path d="M25 33 l-5 8 h5 l-3 7 l9 -10 h-5 l3 -5z" fill="var(--gold)"/>`;
+  return `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+}
+
+async function loadWeather(){
+  if (!hasPlace()){ renderWeather(); return; }
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+    "&current=temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
+    "&temperature_unit=" + (S.units === "c" ? "celsius" : "fahrenheit") + "&wind_speed_unit=mph&timezone=auto&forecast_days=5";
+  try{
+    weather = await fetchJson(url);
+    weather.fetched = Date.now();
+    store("weather", weather);
+  }catch(e){ /* keep the last forecast */ }
+  renderWeather(); updateSky();
+}
+
+function renderWeather(){
+  const el = $("weather");
+  if (!hasPlace()){ el.innerHTML = `<p class="wx-empty">Choose your town in Settings to see the weather.</p>`; return; }
+  if (!weather || !weather.current){ el.innerHTML = `<p class="wx-empty">Weather will appear once the board is online.</p>`; return; }
+  const c = weather.current, d = weather.daily;
+  const [desc] = wxInfo(c.weather_code);
+  const t = Math.round(c.temperature_2m), feels = Math.round(c.apparent_temperature);
+  const hi = Math.round(d.temperature_2m_max[0]), lo = Math.round(d.temperature_2m_min[0]);
+  const pp = d.precipitation_probability_max[0];
+  let sub = `<span class="nw">High ${hi}°, low ${lo}°</span>`;
+  if (Math.abs(feels - t) >= 5) sub += `<br>Feels like ${feels}°`;
+  if (pp >= 30) sub += `<br><span class="wet">${pp}% chance of ${isSnowy(d.weather_code[0]) ? "snow" : "rain"}</span>`;
+
+  let days = "";
+  for (let i = 1; i < Math.min(5, d.time.length); i++){
+    const [y, m, dd] = d.time[i].split("-").map(Number);
+    const dow = new Date(y, m - 1, dd).getDay();
+    const p = d.precipitation_probability_max[i];
+    days += `<div class="wx-day"><div class="d">${DAYSHORT[dow]}</div>${wxIcon(d.weather_code[i])}
+      <div class="hl">${Math.round(d.temperature_2m_max[i])}°<span>${Math.round(d.temperature_2m_min[i])}°</span></div>
+      <div class="pp">${p >= 30 ? p + "%" : ""}</div></div>`;
+  }
+  el.innerHTML = `<div class="wx-now">${wxIcon(c.weather_code, c.is_day === 0)}
+      <div class="wx-temp">${t}°</div>
+      <div class="wx-text"><div class="wx-desc">${desc}</div><div class="wx-sub">${sub}</div></div></div>
+    <div class="wx-days">${days}</div>`;
+}
+
+/* ===================== Sky and theme ===================== */
+/* Sun and moon positions: formulas after SunCalc by Vladimir Agafonkin (BSD-2-Clause). */
+const Astro = (() => {
+  const rad = Math.PI / 180, dayMs = 864e5, J1970 = 2440588, J2000 = 2451545, e = rad * 23.4397;
+  const toDays = d => d.valueOf() / dayMs - 0.5 + J1970 - J2000;
+  const ra = (l, b) => Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+  const dec = (l, b) => Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+  const az = (H, phi, d) => Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(d) * Math.cos(phi));
+  const alt = (H, phi, d) => Math.asin(Math.sin(phi) * Math.sin(d) + Math.cos(phi) * Math.cos(d) * Math.cos(H));
+  const sidereal = (d, lw) => rad * (280.16 + 360.9856235 * d) - lw;
+  function sunCoords(d){
+    const M = rad * (357.5291 + 0.98560028 * d);
+    const L = M + rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + rad * 102.9372 + Math.PI;
+    return { dec: dec(L, 0), ra: ra(L, 0) };
+  }
+  function moonCoords(d){
+    const L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), F = rad * (93.272 + 13.229350 * d);
+    const l = L + rad * 6.289 * Math.sin(M), b = rad * 5.128 * Math.sin(F);
+    return { ra: ra(l, b), dec: dec(l, b), dist: 385001 - 20905 * Math.cos(M) };
+  }
+  function pos(c, date, lat, lng){
+    const d = toDays(date), H = sidereal(d, rad * -lng) - c.ra, phi = rad * lat;
+    return { azimuth: az(H, phi, c.dec), altitude: alt(H, phi, c.dec) };
+  }
+  return {
+    sun: (date, lat, lng) => pos(sunCoords(toDays(date)), date, lat, lng),
+    moon: (date, lat, lng) => pos(moonCoords(toDays(date)), date, lat, lng),
+    moonPhase(date){
+      const d = toDays(date), s = sunCoords(d), m = moonCoords(d), sd = 149598000;
+      const phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra));
+      const inc = Math.atan2(sd * Math.sin(phi), m.dist - sd * Math.cos(phi));
+      const angle = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra), Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+      return 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / Math.PI;   // 0 new, .25 first quarter, .5 full, .75 last quarter
+    }
+  };
+})();
+
+/* ===================== Live sky ===================== */
+const Sky = (() => {
+  const canvas = $("sky"), ctx = canvas.getContext("2d");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, stars = [], clouds = [], spriteKey = "", sprites = [], last = performance.now(), frame = 0;
+  const place = () => hasPlace() ? [LAT, LON] : [42.36, -71.06];   // no town chosen yet: a New England default
+
+  // Seeded random so stars and cloud shapes stay put between reloads.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  function resize(){
+    W = innerWidth; H = innerHeight;
+    canvas.width = W; canvas.height = H;     // the sky is soft, so 1x pixels are plenty and easy on the tablet
+    seed = 7; stars = Array.from({ length: 170 }, () => ({ x: rnd(), y: rnd() * .82, r: .5 + rnd() * 1.3, p: rnd() * 6.28, s: .15 + rnd() * .35 }));
+    clouds = Array.from({ length: 12 }, (_, i) => ({ x: rnd() * 1.4 - .2, y: .06 + rnd() * .5, k: .6 + rnd() * .9, v: 4 + rnd() * 7, shape: i }));
+    spriteKey = "";
+  }
+
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+  // Sky colors by the sun's height above the horizon, in degrees.
+  const STOPS = [
+    [-90, "#070C18", "#121B33"], [-14, "#0A1120", "#1C2845"], [-7, "#1E2A58", "#5D5C93"],
+    [-2, "#3A5592", "#D9917A"], [3, "#5B86BF", "#F2BD92"], [10, "#86B6DF", "#D9E7F2"], [90, "#78AEDF", "#E3EEF6"]
+  ];
+  function skyColors(altDeg){
+    for (let i = 0; i < STOPS.length - 1; i++){
+      const [a1, t1, b1] = STOPS[i], [a2, t2, b2] = STOPS[i + 1];
+      if (altDeg <= a2){ const t = Math.max(0, (altDeg - a1) / (a2 - a1)); return [mix(hex(t1), hex(t2), t), mix(hex(b1), hex(b2), t)]; }
+    }
+    return [hex(STOPS[6][1]), hex(STOPS[6][2])];
+  }
+
+  function cloudColor(altDeg, wet){
+    let c = altDeg > 8 ? [255, 255, 255] : altDeg > -3 ? [246, 214, 196] : altDeg > -10 ? [128, 120, 160] : [52, 62, 88];
+    if (wet) c = mix(c, altDeg > -3 ? [150, 160, 172] : [40, 46, 60], .6);
+    return c;
+  }
+  function buildSprites(color){
+    seed = 99;
+    sprites = clouds.map(() => {
+      const c = document.createElement("canvas"); c.width = 420; c.height = 200;
+      const g = c.getContext("2d"); g.filter = "blur(12px)"; g.fillStyle = css(color);
+      const puff = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+      const base = 4 + Math.floor(rnd() * 3), span = 220 + rnd() * 90, x0 = 210 - span / 2;
+      for (let i = 0; i < base; i++) puff(x0 + (span * i) / (base - 1), 122 + rnd() * 6, 26 + rnd() * 12);   // soft, slightly flat underside
+      const tops = 2 + Math.floor(rnd() * 3);
+      for (let i = 0; i < tops; i++) puff(x0 + 40 + rnd() * (span - 80), 92 - rnd() * 22, 34 + rnd() * 22);   // billowy tops
+      return c;
+    });
+  }
+
+  function toXY(p){
+    // Facing south: east on the left, west on the right. A winter sun stays low and central, like the real one.
+    const x = W / 2 + (p.azimuth / (Math.PI * 0.62)) * (W / 2);
+    const horizon = H * 0.93, top = H * 0.07;
+    const y = horizon - (Math.sin(p.altitude) / Math.sin(70 * Math.PI / 180)) * (horizon - top);
+    return [x, y];
+  }
+
+  function drawMoon(x, y, r, phase, alpha){
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(200,210,235,.10)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    const k = Math.cos(2 * Math.PI * phase), waxing = phase < .5;
+    ctx.beginPath();
+    ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, !waxing);
+    const crescent = k > 0;
+    if (waxing === crescent) ctx.ellipse(x, y, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, true);
+    else ctx.ellipse(x, y, Math.abs(k) * r, r, 0, Math.PI / 2, Math.PI * 1.5, false);
+    ctx.closePath();
+    ctx.shadowColor = "rgba(230,236,255,.55)"; ctx.shadowBlur = r * 1.4;
+    ctx.fillStyle = "#EEF1F8"; ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(now = new Date()){
+    if (!W) resize();
+    const [lat, lng] = place();
+    const sun = Astro.sun(now, lat, lng), altDeg = sun.altitude * 180 / Math.PI;
+    const cover = Math.max(0, Math.min(100, weather?.current?.cloud_cover ?? 20));
+    const code = weather?.current?.weather_code ?? 0, wet = code >= 51;
+    const grey = Math.min(1, Math.max(0, (cover - 40) / 60)) * (wet ? .85 : .6);
+
+    // Sky gradient, dulled toward grey under heavy cloud.
+    let [top, bot] = skyColors(altDeg);
+    const g1 = altDeg > -4 ? [150, 160, 172] : [30, 36, 50];
+    top = mix(top, g1, grey); bot = mix(bot, mix(g1, [210, 216, 222], altDeg > -4 ? .5 : 0), grey);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, css(top)); grad.addColorStop(1, css(bot));
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    // Stars on clear-ish nights; they fade in through twilight and hide behind cloud.
+    const starA = Math.min(1, Math.max(0, (-altDeg - 6) / 8)) * (1 - cover / 100);
+    if (starA > 0.02){
+      const t = performance.now() / 1000;
+      ctx.fillStyle = "#fff";
+      for (const st of stars){
+        ctx.globalAlpha = starA * (.55 + .45 * Math.sin(t * st.s + st.p));   // slow shimmer, never a flash
+        ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Moon, when it's actually up.
+    const moon = Astro.moon(now, lat, lng);
+    if (moon.altitude > -0.02){
+      const [mx, my] = toXY(moon), dayFade = altDeg > 5 ? .35 : 1;
+      drawMoon(mx, my, Math.max(14, H * .028), Astro.moonPhase(now), dayFade * (1 - grey * .8));
+    }
+
+    // Sun, warmer and bigger near the horizon.
+    if (altDeg > -3){
+      const [sx, sy] = toXY(sun), low = Math.max(0, 1 - altDeg / 18);
+      const core = mix([255, 244, 214], [255, 170, 90], low), r = H * (.04 + low * .012);
+      const vis = 1 - grey * .85;
+      const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 6);
+      glow.addColorStop(0, `rgba(${core},${.55 * vis})`); glow.addColorStop(1, `rgba(${core},0)`);
+      ctx.fillStyle = glow; ctx.fillRect(sx - r * 6, sy - r * 6, r * 12, r * 12);
+      ctx.fillStyle = `rgba(${core},${.95 * vis})`;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Clouds: how many and how grey come from the forecast's cloud cover.
+    const color = cloudColor(altDeg, wet), key = color.join(",");
+    if (key !== spriteKey){ buildSprites(color); spriteKey = key; }
+    const n = Math.round(cover / 100 * clouds.length);
+    const nowMs = performance.now(), dt = Math.min(1, (nowMs - last) / 1000); last = nowMs;
+    for (let i = 0; i < n; i++){
+      const c = clouds[i];
+      if (!reduce) c.x += (c.v * dt) / W;
+      if (c.x > 1.25) c.x = -0.35;
+      const w = 420 * c.k * (W / 1280), h = 200 * c.k * (W / 1280);
+      ctx.globalAlpha = altDeg > -3 ? .9 : altDeg > -10 ? .7 : .5;
+      ctx.drawImage(sprites[i], c.x * W - w / 2, c.y * H, w, h);
+    }
+    ctx.globalAlpha = 1;
+    if (cover > 80){
+      ctx.fillStyle = `rgba(${color},${(cover - 80) / 20 * (altDeg > -4 ? .35 : .5)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    return altDeg;
+  }
+
+  let timer = null;
+  function loop(){
+    if (document.visibilityState === "visible") draw();
+    timer = setTimeout(loop, reduce ? 60000 : 100);   // about 10 frames a second: smooth drift, light on the battery
+  }
+  addEventListener("resize", () => { resize(); draw(); });
+  return { start(){ resize(); loop(); }, draw, sunAltitude: (now = new Date()) => Astro.sun(now, ...place()).altitude * 180 / Math.PI,
+           sunAzimuth: (now = new Date()) => Astro.sun(now, ...place()).azimuth };
+})();
+
+/* Theme follows the real sun: dark once it's a few degrees below the horizon. */
+function updateSky(){
+  const now = new Date(), alt = Sky.sunAltitude(now), morning = Sky.sunAzimuth(now) < 0;
+  const sky = alt < -4 ? "night" : alt < 6 ? (morning ? "dawn" : "dusk") : "day";
+  const root = document.documentElement;
+  root.dataset.sky = sky;
+  root.dataset.theme = S.theme === "light" ? "light" : S.theme === "dark" ? "dark" : alt < -4 ? "dark" : "light";
+}
+
+/* ===================== Calendar ===================== */
+async function loadBoard(force = false){
+  if (DEMO){ board = sampleBoard(); renderAll(); return; }
+  setStatus("Updating…");
+  try{
+    const url = API_URL + (API_URL.includes("?") ? "&" : "?") + "action=board&key=" + encodeURIComponent(API_KEY) + (force ? "&nocache=1" : "");
+    const data = await fetchJson(url);
+    if (!data.ok) throw new Error(data.error || "error");
+    board = data; lastGood = new Date(); offline = false;
+    store("board", data);
+  }catch(e){
+    offline = true;
+    if (String(e.message).includes("unauthorized")) offline = "key";
+  }
+  renderAll();
+}
+
+/* Calendars as this board shows them: Settings names, colors and hiding win over Apps Script. */
+function calMap(){
+  const m = {};
+  (board?.calendars || []).forEach(c => {
+    const o = S.people[c.id || c.key] || {};
+    m[c.key] = { ...c, name: o.name || c.name, color: o.color || c.color, hidden: !!o.hidden };
+  });
+  return m;
+}
+
+function eventsForDay(day){
+  const dayStr = ymd(day), dayStart = startOfDay(day), dayEnd = addDays(dayStart, 1), cals = calMap();
+  return (board?.events || []).filter(e => !cals[e.calKey]?.hidden).filter(e => e.allDay
+      ? (e.start <= dayStr && dayStr < e.end)
+      : (new Date(e.start) < dayEnd && new Date(e.end) > dayStart))
+    .sort((a, b) => (a.allDay === b.allDay) ? (a.allDay ? a.title.localeCompare(b.title) : new Date(a.start) - new Date(b.start)) : (a.allDay ? -1 : 1));
+}
+
+function timeLabel(e, dayStart, detailed){
+  const s = new Date(e.start), en = new Date(e.end), dayEnd = addDays(dayStart, 1);
+  const before = s < dayStart, after = en > dayEnd;
+  if (before && after) return "All day";
+  if (before) return "Until " + fmtTime(en);
+  if (after) return fmtTime(s) + " onward";
+  return detailed ? timeRange(s, en) : fmtTime(s);
+}
+
+function renderWeek(){
+  const now = new Date(), today = startOfDay(now), cals = calMap();
+  let html = "";
+  $("week").style.setProperty("--cols", S.days - 1);
+  for (let i = 0; i < S.days; i++){
+    const day = addDays(today, i), isToday = i === 0;
+    const evs = eventsForDay(day);
+    const sub = isToday ? DAYNAMES[day.getDay()] : (day.getDate() === 1 ? MONSHORT[day.getMonth()] : "");
+    let items = "", nowPlaced = false;
+    const hasTimed = evs.some(e => !e.allDay);
+
+    for (const e of evs){
+      const color = cals[e.calKey]?.color || "#888";
+      if (e.allDay){
+        items += `<div class="ev allday" style="--c:${color}"><span class="ev-title">${esc(maskTitle(e.title))}</span></div>`;
+        continue;
+      }
+      const past = isToday && new Date(e.end) <= now;
+      if (isToday && !past && !nowPlaced){ items += `<div class="now" aria-hidden="true"></div>`; nowPlaced = true; }
+      items += `<div class="ev${past ? " past" : ""}" style="--c:${color}">
+          <span class="ev-time">${timeLabel(e, day, isToday)}</span>
+          <span class="ev-title">${esc(maskTitle(e.title))}</span>
+          ${isToday && e.location ? `<span class="ev-loc">${esc(e.location)}</span>` : ""}
+        </div>`;
+    }
+    if (isToday && hasTimed && !nowPlaced) items += `<div class="now" aria-hidden="true"></div>`;
+    const hwDue = homeworkFor(day);
+    items += hwDue.map(h => hwHTML(h, false)).join("");
+    if (isToday) items = homeworkMissing().map(h => hwHTML(h, true)).join("") + items;
+    if (!items && isToday) items = `<p class="free">Nothing planned today.</p>`;
+
+    html += `<article class="day${isToday ? " today" : ""}">
+        <header class="day-head">
+          <span class="day-num">${day.getDate()}</span>
+          <span class="day-meta"><span class="day-name">${isToday ? "Today" : DAYSHORT[day.getDay()]}</span>${sub ? `<span class="day-sub">${sub}</span>` : ""}</span>
+        </header>
+        <div class="evs">${items}</div>
+      </article>`;
+  }
+  $("week").innerHTML = html;
+  fitColumns();
+}
+
+/* When a column overflows: on Today, fold finished events into "2 earlier"; then trim from the bottom with "+3 more". */
+function fitColumns(){
+  document.querySelectorAll(".evs").forEach(list => {
+    const over = () => list.scrollHeight > list.clientHeight + 2;
+    if (!over()) return;
+    if (list.closest(".day").classList.contains("today")){
+      let earlier = 0, tag = null;
+      while (over()){
+        const p = list.querySelector(".ev.past"); if (!p) break;
+        p.remove(); earlier++;
+        if (!tag){ tag = document.createElement("div"); tag.className = "more"; list.prepend(tag); }
+        tag.textContent = `${earlier} earlier`;
+      }
+    }
+    if (!over()) return;
+    const more = document.createElement("div"); more.className = "more"; more.textContent = "+1 more";
+    list.appendChild(more);
+    let hidden = 0;
+    while (over()){
+      const items = list.querySelectorAll(".ev");
+      if (items.length <= 1) break;
+      items[items.length - 1].remove(); hidden++;
+      more.textContent = `+${hidden} more`;
+    }
+    if (!hidden) more.remove();
+  });
+}
+
+function renderCountdowns(){
+  const el = $("countdowns");
+  if (!S.showCountdowns){ el.hidden = true; return; }
+  const todayStr = ymd(new Date());
+  const seen = new Set();
+  const list = (board?.countdowns || [])
+    .map(c => ({ ...c, n: daysBetween(todayStr, c.date) }))
+    .filter(c => c.n >= 0)
+    .sort((a, b) => a.n - b.n)
+    .filter(c => !seen.has(c.title) && seen.add(c.title))
+    .slice(0, 3);
+  if (!list.length){ el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = list.map(c => {
+    if (c.n === 0) return `<div class="cd"><span class="cd-n word">Today</span><span class="cd-t"><b>${esc(c.title)}</b></span></div>`;
+    if (c.n === 1) return `<div class="cd"><span class="cd-n word">Tomorrow</span><span class="cd-t"><b>${esc(c.title)}</b></span></div>`;
+    return `<div class="cd"><span class="cd-n">${c.n}</span><span class="cd-t"><b>${esc(c.title)}</b><small>days to go</small></span></div>`;
+  }).join("");
+}
+
+function todaysVerse(){
+  const now = new Date();
+  const doy = Math.floor((startOfDay(now) - new Date(now.getFullYear(), 0, 0)) / 86400000);
+  return VERSES[(doy + now.getFullYear()) % VERSES.length];
+}
+function renderVerse(){
+  $("verse").hidden = !S.showVerse; $("ambVerse").hidden = !S.showVerse;
+  const [text, ref] = todaysVerse();
+  $("verse").innerHTML = `<p>${text}</p><cite>${ref}</cite>`;
+  $("ambVerse").innerHTML = `${text}<cite>${ref}</cite>`;
+}
+
+function renderLegend(){
+  $("legend").innerHTML = Object.values(calMap()).filter(c => !c.missing && !c.hidden)
+    .map(c => `<span class="who" style="--c:${c.color}"><i></i>${esc(c.name)}</span>`).join("");
+}
+
+function setStatus(text, warn = false){
+  const s = $("status"); s.textContent = text; s.classList.toggle("warn", warn);
+}
+function renderStatus(){
+  if (DEMO) return setStatus("Sample data. Add your calendar link to go live.");
+  if (offline === "key") return setStatus("The board key doesn’t match. Check the key in the link.", true);
+  if (offline) return setStatus(lastGood ? `Offline. Showing ${fmtTime(lastGood)} data.` : "Offline. Can’t reach the calendar.", true);
+  setStatus(`Updated ${fmtTime(lastGood || new Date())}`);
+}
+
+/* ===================== Clock and screensaver ===================== */
+function clockHTML(d){
+  if (S.clock24) return `${d.getHours()}:${pad(d.getMinutes())}`;
+  const p = d.getHours() < 12 ? "am" : "pm";
+  return `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}<span class="ampm">${p}</span>`;
+}
+function renderClock(){
+  const d = new Date();
+  const dateStr = `${DAYNAMES[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  $("clock").innerHTML = clockHTML(d); $("date").textContent = dateStr;
+  $("ambClock").innerHTML = clockHTML(d); $("ambDate").textContent = dateStr;
+  $("acClock").innerHTML = clockHTML(d); $("acDate").textContent = dateStr;
+}
+
+function renderNext(){
+  const now = new Date(), today = startOfDay(now), cals = calMap();
+  const upcoming = (board?.events || [])
+    .filter(e => !e.allDay && new Date(e.start) > now && !cals[e.calKey]?.hidden)
+    .sort((a, b) => new Date(a.start) - new Date(b.start))[0];
+  const el = $("ambNext"), corner = $("acNext");
+  if (!upcoming){ el.innerHTML = ""; corner.innerHTML = ""; return; }
+  const s = new Date(upcoming.start), diff = Math.round((startOfDay(s) - today) / 86400000);
+  const when = diff === 0 ? `today at ${fmtTime(s)}` : diff === 1 ? `tomorrow at ${fmtTime(s)}` : diff < 7 ? `${DAYNAMES[s.getDay()]} at ${fmtTime(s)}` : `${MONSHORT[s.getMonth()]} ${s.getDate()} at ${fmtTime(s)}`;
+  el.style.setProperty("--c", cals[upcoming.calKey]?.color || "var(--gold)");
+  el.innerHTML = `<i></i><span>Next: ${esc(upcoming.title)}, ${when}</span>`;
+  corner.style.setProperty("--c", cals[upcoming.calKey]?.color || "var(--gold)");
+  corner.innerHTML = el.innerHTML;
+}
+
+let lastTouch = Date.now();
+function goIdle(){
+  document.body.classList.add("idle"); $("ambient").setAttribute("aria-hidden", "false");
+  renderNext(); startPhotos();
+}
+function wake(){
+  lastTouch = Date.now();
+  if (document.body.classList.contains("idle")){
+    document.body.classList.remove("idle"); $("ambient").setAttribute("aria-hidden", "true");
+    stopPhotos();
+  }
+}
+["pointerdown", "keydown"].forEach(t => document.addEventListener(t, () => { if (!document.body.classList.contains("idle")) lastTouch = Date.now(); }, { passive: true }));
+$("ambient").addEventListener("pointerdown", e => { e.preventDefault(); wake(); });
+$("clockBtn").addEventListener("click", goIdle);
+$("status").addEventListener("click", () => { loadBoard(true); loadWeather(); });
+
+/* ===================== Render loop ===================== */
+function renderAll(){
+  renderWeek(); renderCountdowns(); renderLegend(); renderStatus(); renderNext();
+}
+
+let lastMinute = -1, lastDay = ymd(new Date());
+function tick(){
+  const now = new Date();
+  if (now.getMinutes() !== lastMinute){
+    lastMinute = now.getMinutes();
+    renderClock(); updateSky(); renderWeek(); renderNext();
+    if (ymd(now) !== lastDay){ lastDay = ymd(now); renderVerse(); renderCountdowns(); loadWeather(); loadBoard(); }
+  }
+  if (!setupOpen && !document.querySelector(".setup:not([hidden])") && !recipeOpen && S.idleMinutes > 0 && !document.body.classList.contains("idle") && Date.now() - lastTouch > S.idleMinutes * 60000) goIdle();
+}
+
+/* Keep the screen on when running in Chrome (Fully Kiosk does this itself). */
+let wakeLock = null;
+async function keepAwake(){
+  try{ if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); }catch(e){}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible"){ keepAwake(); loadBoard(); }
+});
+
+let resizeT;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (view === "week") renderWeek(); }, 200); });
+
+/* ===================== Views: Week, Lists, Recipes ===================== */
+let view = "week", recipeOpen = false;
+function setView(v){
+  view = v;
+  $("week").hidden = v !== "week";
+  $("listsView").hidden = v !== "lists";
+  $("recipesView").hidden = v !== "recipes";
+  $("billsView").hidden = v !== "bills";
+  $("legend").hidden = v !== "week";
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  if (v === "week") renderWeek();
+  if (v === "lists"){ renderLists(); loadLists(); }
+  if (v === "recipes"){ closeRecipe(); renderRecipes(); }
+  if (v === "bills") renderBills();
+}
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-view]"); if (b) setView(b.dataset.view);
+});
+
+/* ---------- API helper for changes (text/plain avoids a CORS preflight) ---------- */
+async function post(body){
+  const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ key: API_KEY, ...body }) });
+  const data = await r.json();
+  if (!data.ok) throw new Error(data.error || "error");
+  return data;
+}
+
+/* ===================== Lists (Google Tasks) ===================== */
+let lists = DEMO ? sampleLists() : (recall("lists", true) || []);
+let currentList = recall("currentList");
+let listsLoaded = DEMO;
+
+function sampleLists(){
+  const it = (title, done = false, notes = "") => ({ id: "s" + Math.random().toString(36).slice(2, 9), title, done, notes });
+  return [
+    { id: "shopping", title: "Shopping", items: [
+      it("Milk"), it("Eggs", false, "1 dozen"), it("Bread"), it("Bananas"), it("Shredded cheddar"),
+      it("Coffee"), it("Paper towels"), it("Butter", true), it("Cranberries", true) ] },
+    { id: "todo", title: "To-do", items: [
+      it("Call about the furnace"), it("Return library books"), it("Order banquet flowers"), it("Sign field trip form", true) ] },
+    { id: "christmas", title: "Christmas", items: [ it("Wrapping paper"), it("Stocking stuffers"), it("Cards and stamps") ] }
+  ];
+}
+
+async function loadLists(){
+  if (DEMO) return;
+  try{
+    const data = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=lists&key=" + encodeURIComponent(API_KEY));
+    if (!data.ok) throw new Error(data.error);
+    lists = data.lists || []; listsLoaded = true;
+    store("lists", lists);
+    if (view === "lists") renderLists();
+  }catch(e){
+    if (view === "lists") listMsg("Can’t reach Google Tasks right now. Showing the last copy.");
+  }
+}
+function shoppingList(){ return lists.find(l => /shop|grocer/i.test(l.title)) || lists[0]; }
+function activeList(){ return lists.find(l => l.id === currentList) || shoppingList(); }
+function listMsg(t){ $("listMsg").textContent = t || ""; }
+
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function itemHTML(t){
+  return `<li><button class="item${t.done ? " done" : ""}" data-id="${esc(t.id)}" aria-pressed="${t.done}">
+    <span class="check">${CHECK}</span><span><span class="t">${esc(t.title)}</span>${t.notes ? `<small>${esc(t.notes)}</small>` : ""}</span></button></li>`;
+}
+function renderLists(){
+  const l = activeList();
+  $("listTabs").innerHTML = lists.map(x => {
+    const n = x.items.filter(t => !t.done).length;
+    return `<button role="tab" data-list="${esc(x.id)}" aria-selected="${l && x.id === l.id}">${esc(x.title)}<span class="n">${n}</span></button>`;
+  }).join("");
+  if (!l){
+    $("listScroll").innerHTML = `<p class="empty">${listsLoaded ? "No lists yet. Create one in the Google Tasks app and it will show up here." : "Loading lists…"}</p>`;
+    return;
+  }
+  $("addInput").placeholder = `Add to ${l.title}`;
+  const open = l.items.filter(t => !t.done), done = l.items.filter(t => t.done);
+  let html = open.length ? `<ul class="items">${open.map(itemHTML).join("")}</ul>`
+    : `<p class="empty">${esc(l.title)} is all clear. Add something above.</p>`;
+  if (done.length) html += `<div class="done-head"><span>Checked off</span><button id="clearDone">Clear checked</button></div><ul class="items">${done.map(itemHTML).join("")}</ul>`;
+  $("listScroll").innerHTML = html;
+}
+
+$("listTabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-list]"); if (!b) return;
+  currentList = b.dataset.list; store("currentList", currentList); listMsg(""); renderLists();
+});
+
+$("listScroll").addEventListener("click", async e => {
+  if (e.target.closest("#clearDone")) return clearDone();
+  const b = e.target.closest(".item"); if (!b) return;
+  const l = activeList(), t = l.items.find(x => x.id === b.dataset.id); if (!t) return;
+  t.done = !t.done; renderLists();
+  if (DEMO) return;
+  try{ await post({ action: "toggle", listId: l.id, taskId: t.id, done: t.done }); store("lists", lists); }
+  catch(err){ t.done = !t.done; renderLists(); listMsg("That didn’t save. Check the connection and try again."); }
+});
+
+async function clearDone(){
+  const l = activeList(), before = l.items.slice();
+  l.items = l.items.filter(t => !t.done); renderLists();
+  if (DEMO) return;
+  try{ await post({ action: "clear", listId: l.id }); store("lists", lists); }
+  catch(err){ l.items = before; renderLists(); listMsg("Couldn’t clear the checked items. Try again in a moment."); }
+}
+
+/* "milk, eggs, bread" adds three items; spoken "add milk to the shopping list" is tidied up. */
+function parseItems(text){
+  let t = text.trim().replace(/^(please\s+)?(add|put)\s+/i, "").replace(/\s+(to|on)\s+(the|my|our)?\s*[\w’'-]*\s*list\.?$/i, "");
+  return t.split(/\s*,\s*/).map(x => x.replace(/[.]+$/, "").trim()).filter(Boolean)
+    .map(x => x.charAt(0).toUpperCase() + x.slice(1));
+}
+async function addItems(list, titles, notesFor = () => ""){
+  const added = [];
+  for (const title of titles){
+    const temp = { id: "tmp" + Math.random().toString(36).slice(2, 9), title, done: false, notes: notesFor(title) };
+    list.items.unshift(temp); added.push(temp);
+  }
+  if (view === "lists") renderLists();
+  if (DEMO) return added.length;
+  let ok = 0;
+  for (const temp of added){
+    try{
+      const r = await post({ action: "add", listId: list.id, title: temp.title, notes: temp.notes });
+      temp.id = r.task.id; ok++;
+    }catch(err){ list.items = list.items.filter(x => x !== temp); }
+  }
+  store("lists", lists);
+  if (view === "lists") renderLists();
+  if (ok < added.length) listMsg(`${added.length - ok} item${added.length - ok === 1 ? "" : "s"} didn’t save. Check the connection and try again.`);
+  return ok;
+}
+
+$("adder").addEventListener("submit", async e => {
+  e.preventDefault();
+  const titles = parseItems($("addInput").value); if (!titles.length) return;
+  const l = activeList(); if (!l) return;
+  $("addInput").value = "";
+  listMsg(titles.length === 1 ? `Added ${titles[0]}.` : `Added ${titles.length} items.`);
+  await addItems(l, titles);
+});
+
+/* Mic: Chrome's speech recognition when available; otherwise the keyboard (which has its own mic). */
+$("micBtn").addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const input = $("addInput");
+  if (!SR){ input.focus(); listMsg("Tap the microphone on the keyboard and say what to add."); return; }
+  const rec = new SR(); rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 1;
+  const btn = $("micBtn");
+  btn.classList.add("listening"); listMsg("Listening…");
+  rec.onresult = ev => { input.value = ev.results[0][0].transcript; listMsg("Check it, then tap Add."); input.focus(); };
+  rec.onerror = () => { input.focus(); listMsg("Couldn’t hear that. Use the keyboard’s microphone instead."); };
+  rec.onend = () => btn.classList.remove("listening");
+  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); input.focus(); }
+});
+
+/* ===================== Recipes ===================== */
+const STARTER_RECIPES = [
+  { title: "Chicken Pot Pie", time: "1 hr", serves: "6", tags: ["Dinner","Comfort food"],
+    ingredients: [{qty:"2 cups",item:"Cooked chicken, shredded"},{qty:"12 oz bag",item:"Frozen peas and carrots"},{qty:"1/3 cup",item:"Butter"},{qty:"1/3 cup",item:"Flour"},{qty:"1 3/4 cups",item:"Chicken broth"},{qty:"2/3 cup",item:"Milk"},{qty:"2",item:"Refrigerated pie crusts"}],
+    steps: ["Heat the oven to 425°F.","Melt the butter, stir in the flour, then whisk in the broth and milk and simmer until thick.","Stir in the chicken and vegetables.","Fill a crust-lined pie plate, top with the second crust, and cut a few slits.","Bake 30 to 35 minutes, until golden."] },
+  { title: "Banana Bread", time: "1 hr 10 min", serves: "1 loaf", tags: ["Baking","Breakfast"],
+    ingredients: [{qty:"3",item:"Ripe bananas"},{qty:"1/3 cup",item:"Butter, melted"},{qty:"3/4 cup",item:"Sugar"},{qty:"1",item:"Egg"},{qty:"1 tsp",item:"Baking soda"},{qty:"1 1/2 cups",item:"Flour"}],
+    steps: ["Heat the oven to 350°F and grease a loaf pan.","Mash the bananas and stir in the butter, sugar and egg.","Mix in the baking soda, then fold in the flour.","Bake 55 to 65 minutes."] }
+];
+let recipes = null;
+const TAG_COLORS = { Dinner:"#2C66D4", Breakfast:"#E9A82B", Baking:"#C43C6E", Dessert:"#C43C6E", Thanksgiving:"#A8670F", Quick:"#178A62", "Slow cooker":"#7A4CD0", Side:"#0F8A9A" };
+
+async function loadRecipes(){
+  if (recipes) return recipes;
+  try{
+    const r = await fetch("recipes.json", { cache: "no-cache" });
+    recipes = await r.json();
+  }catch(e){ recipes = STARTER_RECIPES; }
+  return recipes;
+}
+function recipeMatches(r, q){
+  if (!q) return true;
+  const hay = [r.title, ...(r.tags || []), ...r.ingredients.map(i => i.item)].join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+async function renderRecipes(){
+  await loadRecipes();
+  const q = $("recQ").value.trim();
+  const found = recipes.map((r, i) => [r, i]).filter(([r]) => recipeMatches(r, q));
+  let html = found.map(([r, i]) => `<button class="rec-card" data-i="${i}" style="--c:${TAG_COLORS[(r.tags || [])[0]] || "var(--gold)"}">
+      <h3>${esc(r.title)}</h3><span class="meta">${esc(r.time || "")}${r.serves ? `, serves ${esc(r.serves)}` : ""}</span>
+      <span class="tags">${(r.tags || []).map(t => `<span>${esc(t)}</span>`).join("")}</span></button>`).join("");
+  if (!found.length) html = `<p class="web-hint">Nothing in the recipe box matches “${esc(q)}”. Tap Search the web to look online.</p>`;
+  $("recGrid").innerHTML = html;
+}
+$("recQ").addEventListener("input", renderRecipes);
+$("recGrid").addEventListener("click", e => {
+  const c = e.target.closest(".rec-card"); if (c) openRecipe(Number(c.dataset.i));
+});
+$("recWeb").addEventListener("click", () => webSearch(($("recQ").value.trim() || "easy dinner") + " recipe"));
+
+let openRecipeIndex = -1;
+function openRecipe(i){
+  const r = recipes[i]; if (!r) return;
+  openRecipeIndex = i; recipeOpen = true;
+  const shop = shoppingList();
+  $("recDetail").innerHTML = `
+    <div class="rec-top">
+      <button class="btn" id="recBack">Back</button>
+      <div style="flex:1"><h2>${esc(r.title)}</h2><div class="meta">${esc(r.time || "")}${r.serves ? `, serves ${esc(r.serves)}` : ""}</div></div>
+      ${youTubeId(r.video) ? `<button class="btn" id="recVideo">Watch video</button>` : ""}
+    </div>
+    <div class="rec-body">
+      <section>
+        <h4>Ingredients</h4>
+        <ul class="ing">${r.ingredients.map((g, k) => `<li><span class="q">${esc(g.qty || "")}</span><span class="i">${esc(g.item)}</span>
+          <button data-k="${k}" aria-label="Add ${esc(g.item)} to ${esc(shop ? shop.title : "the list")}">+</button></li>`).join("")}</ul>
+        <button class="btn primary add-all" id="addAll">Add all to ${esc(shop ? shop.title : "Shopping")}</button>
+      </section>
+      <section>
+        <h4>Steps</h4>
+        <ol class="steps">${r.steps.map((st, k) => { const m = stepMinutes(st);
+          return `<li><span>${esc(st)}${m ? `<br><button class="step-timer" data-min="${m}" data-k="${k}">Start ${m >= 60 && m % 60 === 0 ? m / 60 + " hr" : m + " min"} timer</button>` : ""}</span></li>`; }).join("")}</ol>
+      </section>
+    </div>`;
+  $("recBrowse").hidden = true; $("recDetail").hidden = false;
+  wake();
+}
+function closeRecipe(){
+  recipeOpen = false; openRecipeIndex = -1; lastTouch = Date.now();
+  $("recDetail").hidden = true; $("recBrowse").hidden = false;
+}
+function ingredientTitle(g){ return g.item.replace(/,.*$/, "").trim(); }
+$("recDetail").addEventListener("click", async e => {
+  if (e.target.closest("#recBack")) return closeRecipe();
+  if (e.target.closest("#recVideo")) return openVideo(recipes[openRecipeIndex].video, recipes[openRecipeIndex].title);
+  const st = e.target.closest(".step-timer");
+  if (st){
+    const r0 = recipes[openRecipeIndex];
+    addTimer(`${r0.title}, step ${Number(st.dataset.k) + 1}`, Number(st.dataset.min) * 60);
+    st.classList.add("on"); st.textContent = "Timer running";
+    return;
+  }
+  const r = recipes[openRecipeIndex], shop = shoppingList(); if (!r || !shop) return;
+  const one = e.target.closest(".ing button");
+  if (one && !one.classList.contains("added")){
+    const g = r.ingredients[Number(one.dataset.k)];
+    one.classList.add("added"); one.textContent = "✓";
+    await addItems(shop, [ingredientTitle(g)], () => g.qty ? `${g.qty}, for ${r.title}` : `For ${r.title}`);
+  }
+  if (e.target.closest("#addAll")){
+    const btns = [...document.querySelectorAll(".ing button:not(.added)")];
+    const gs = btns.map(b => r.ingredients[Number(b.dataset.k)]);
+    btns.forEach(b => { b.classList.add("added"); b.textContent = "✓"; });
+    const byTitle = Object.fromEntries(gs.map(g => [ingredientTitle(g), g]));
+    await addItems(shop, Object.keys(byTitle), t => byTitle[t].qty ? `${byTitle[t].qty}, for ${r.title}` : `For ${r.title}`);
+    $("addAll").textContent = `Added to ${shop.title}`;
+  }
+});
+
+/* ===================== Homework on the board ===================== */
+/* { student, classes:[{id,name}], items:[{id, cls, title, due, done, missing, source}] }, entered on the phone or read from school emails */
+const BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C6.5 4.3 9.5 4.3 12 6c2.5-1.7 5.5-1.7 8-.5v13c-2.5-1.2-5.5-1.2-8 .5-2.5-1.7-5.5-1.7-8-.5z"/><path d="M12 6v13"/></svg>';
+function sampleHomework(){
+  const t = startOfDay(new Date()), d = n => ymd(addDays(t, n));
+  return { student: "Billy",
+    classes: [{ id: "bio", name: "Bio" }, { id: "eng", name: "English" }, { id: "alg", name: "Algebra" }, { id: "his", name: "History" }, { id: "spa", name: "Spanish" }],
+    items: [
+      { id: "h1", cls: "eng", title: "Essay on The Outsiders", due: d(-1), missing: true, source: "school" },
+      { id: "h2", cls: "bio", title: "Lab report: enzymes", due: d(2) },
+      { id: "h3", cls: "alg", title: "Worksheet 4.3", due: d(2) },
+      { id: "h4", cls: "his", title: "Read chapter 9", due: d(3) },
+      { id: "h5", cls: "spa", title: "Vocab quiz", due: d(3), source: "school" },
+      { id: "h6", cls: "bio", title: "Study for unit test", due: d(10) }
+    ] };
+}
+function getHomework(){
+  if (!board) return { student: "", classes: [], items: [] };
+  if (!board.homework) board.homework = DEMO ? sampleHomework() : { student: "", classes: [], items: [] };
+  return board.homework;
+}
+const homeworkFor = day => { const hw = getHomework(), d = ymd(day); return hw.items.filter(h => !h.done && !h.missing && h.due === d && h.due >= ymd(new Date())); };
+const homeworkMissing = () => { const hw = getHomework(), t = ymd(new Date()); return hw.items.filter(h => !h.done && (h.missing || h.due < t)); };
+function hwHTML(h, missing){
+  const hw = getHomework(), cls = (hw.classes.find(c => c.id === h.cls) || { name: "Homework" }).name;
+  const who = Object.values(calMap()).find(c => c.name === hw.student);
+  const color = who ? who.color : "#7A4CD0";
+  return `<div class="ev hw${missing ? " missing" : ""}" style="--c:${missing ? "#C2402A" : color}">
+    <span class="ev-time">${BOOK}${missing ? `Missing, ${esc(cls)}` : `${esc(cls)} due`}</span>
+    <span class="ev-title">${esc(h.title)}</span></div>`;
+}
+
+/* ===================== Bills ===================== */
+/* Each bill: { id, name, amount (number or null), due "yyyy-mm-dd", autopay, repeats, paid, source "email" | "manual" } */
+let revealUntil = 0;
+const amountsShown = () => !S.hideAmounts || Date.now() < revealUntil;
+function maskTitle(t){ return amountsShown() ? t : t.replace(/\s*\$\s?[\d,]+(?:\.\d{2})?/g, "").replace(/\s{2,}/g, " ").trim(); }
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function sampleBills(){
+  const t = startOfDay(new Date()), d = n => ymd(addDays(t, n));
+  return [
+    { id: "b0", name: "Gas & heat",    amount: 118.40, due: d(-2), grace: 10, repeats: true },
+    { id: "b1", name: "Electric",      amount: 142.18, due: d(3),  grace: 10, repeats: true },
+    { id: "b2", name: "Car payment",   amount: 389.00, due: d(4),  autopay: true, repeats: true },
+    { id: "b3", name: "Phone",         amount: 96.40,  due: d(6),  grace: 10, repeats: true },
+    { id: "b5", name: "Water",         amount: 61.25,  due: d(8),  grace: 15 },
+    { id: "b8", name: "Car insurance", amount: 210.00, due: d(9),  grace: 15, repeats: true },
+    { id: "b4", name: "Mortgage",      amount: 1850.00, due: d(10), autopay: true, repeats: true },
+    { id: "b6", name: "Credit card",   amount: null,   due: d(17) },
+    { id: "b7", name: "Internet",      amount: 89.99,  due: d(-3), paid: true, repeats: true }
+  ].map(x => ({ ...x, payOn: x.due }));
+}
+function getBills(){
+  if (!board) return [];
+  if (!board.bills) board.bills = DEMO ? sampleBills() : [];
+  return board.bills;
+}
+function getPay(){
+  if (board && board.pay) return board.pay;
+  return DEMO ? { paydays: [{ name: "Dad", dow: 5, amount: 1450 }, { name: "Mom", dow: 5, amount: 620 }], overrides: {} } : { paydays: [], overrides: {} };
+}
+
+/* The plan: unpaid bills grouped by the pay week they'll be paid in, payday to payday. */
+const ymdDate = v => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
+const shortDay = v => { const d = ymdDate(v); return `${DAYSHORT[d.getDay()]}, ${MONSHORT[d.getMonth()]} ${d.getDate()}`; };
+const graceEnd = b => ymd(addDays(ymdDate(b.due), b.grace || 0));
+function payWeekOf(p, day){
+  const main = p.paydays[0], d = startOfDay(day);
+  const start = addDays(d, -((d.getDay() - main.dow + 7) % 7)), s0 = ymd(start);
+  let income = p.paydays.reduce((t, x) => t + (Number(x.amount) || 0), 0);
+  if (p.overrides && p.overrides[s0] != null) income = Number(p.overrides[s0]);
+  return { start: s0, end: ymd(addDays(start, 7)), startDate: start, income };
+}
+function billPlan(weeks = 3){
+  const pay = getPay(), hasPay = pay.paydays.length > 0;
+  const P = hasPay ? pay : { paydays: [{ dow: new Date().getDay(), amount: 0 }], overrides: {} };
+  const periods = []; let w = payWeekOf(P, new Date());
+  for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
+  const later = [];
+  for (const b of getBills().filter(x => !x.paid)){
+    const on = b.payOn || b.due;
+    const p = on < periods[0].start ? periods[0] : periods.find(x => on >= x.start && on < x.end);
+    (p ? p.bills : later).push(b);
+  }
+  for (const p of periods){
+    p.bills.sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due));
+    p.total = p.bills.reduce((t, b) => t + (b.amount || 0), 0);
+    p.left = p.income - p.total;
+  }
+  return { hasPay, periods, later };
+}
+function renderBills(){
+  const plan = billPlan(3), cur = plan.periods[0], shown = amountsShown(), t = ymd(new Date());
+  const amt = n => shown ? money(n) : "$ • • •";
+  $("billSum").innerHTML = plan.hasPay ? `
+    <div><div class="k">This paycheck, ${shortDay(cur.start)}</div><div class="v">${amt(cur.income)}</div><div class="s">coming in</div></div>
+    <div><div class="k">Bills this week</div><div class="v">${amt(cur.total)}</div><div class="s">${cur.bills.length} bill${cur.bills.length === 1 ? "" : "s"}</div></div>
+    <div><div class="k">${cur.left < 0 ? "Short" : "Left"}</div><div class="v" style="color:${cur.left < 0 ? "#C2402A" : "#178A62"}">${amt(Math.abs(cur.left))}</div><div class="s">${cur.left < 0 ? "move a bill to next week" : "after bills"}</div></div>
+    ${S.hideAmounts ? `<button class="btn reveal" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`
+    : `<div><div class="k">Bills in the next 7 days</div><div class="v">${amt(cur.total)}</div><div class="s">Add paychecks in the phone app to see what’s left each week.</div></div>
+    ${S.hideAmounts ? `<button class="btn reveal" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`;
+
+  const row = b => {
+    const on = b.payOn || b.due, dt = ymdDate(b.paid ? b.due : on), n = daysBetween(t, on), ge = graceEnd(b);
+    const cls = b.paid ? "paid" : t > ge && !b.autopay ? "late" : n <= 2 ? "soon" : "";
+    const tags = [];
+    if (!b.paid){
+      if (t > b.due) tags.push(t <= ge ? `<span class="warn">Late, grace until ${shortDay(ge)}</span>` : `<span class="warn">Past due</span>`);
+      if (on !== b.due) tags.push(`<span>Due ${shortDay(b.due)}</span>`);
+      if (on > ge && !b.autopay) tags.push(`<span class="warn">After the grace period</span>`);
+    }
+    if (b.autopay) tags.push("<span>Autopay</span>");
+    if (b.amount == null) tags.push(`<span class="warn">Check amount</span>`);
+    const a = b.amount == null ? `<span class="amt hidden">—</span>` : shown ? `<span class="amt">${money(b.amount)}</span>` : `<span class="amt hidden">• • •</span>`;
+    return `<div class="bill ${cls}" data-id="${esc(b.id)}">
+      <div class="when"><span>${DAYSHORT[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${MONSHORT[dt.getMonth()]}</span></div>
+      <div><div class="name">${esc(b.name)}</div>${tags.length ? `<div class="tags">${tags.join("")}</div>` : ""}</div>
+      ${a}
+      <button class="pay" aria-pressed="${!!b.paid}" aria-label="${b.paid ? "Mark " + esc(b.name) + " not paid" : "Mark " + esc(b.name) + " paid"}">${CHECK}</button>
+    </div>`;
+  };
+  let html = "";
+  plan.periods.forEach((p, i) => {
+    if (!p.bills.length && i > 0) return;
+    const head = !plan.hasPay ? "Coming up" : i === 0 ? "This week’s bills" : i === 1 ? `Next paycheck, ${shortDay(p.start)}` : `Paycheck ${shortDay(p.start)}`;
+    const sum = plan.hasPay && shown ? ` <span style="font-weight:400">${money(p.total)} of ${money(p.income)}${p.left < 0 ? `, <b style="color:#C2402A">short ${money(-p.left)}</b>` : ""}</span>` : "";
+    html += `<div class="bill-group">${head}${sum}</div>` + (p.bills.length ? p.bills.map(row).join("") : `<p class="empty" style="margin:.6rem .3rem">Nothing planned.</p>`);
+  });
+  if (plan.later.length) html += `<div class="bill-group">Later</div>` + plan.later.map(row).join("");
+  const paid = getBills().filter(b => b.paid && daysBetween(b.due, t) <= 30).sort((a, b) => b.due.localeCompare(a.due));
+  if (paid.length) html += `<div class="bill-group">Paid</div>` + paid.map(row).join("");
+  if (!getBills().length) html = `<p class="empty">No bills yet. Add one from Bills in the phone app.</p>`;
+  $("billList").innerHTML = html;
+}
+$("billsView").addEventListener("click", async e => {
+  if (e.target.closest("#revealBtn")){
+    revealUntil = amountsShown() ? 0 : Date.now() + 30000;
+    renderBills(); renderWeek();
+    if (revealUntil) setTimeout(() => { if (view === "bills") renderBills(); renderWeek(); }, 30500);
+    return;
+  }
+  const btn = e.target.closest(".pay"); if (!btn) return;
+  const b = getBills().find(x => x.id === btn.closest(".bill").dataset.id); if (!b) return;
+  b.paid = !b.paid; renderBills();
+  if (DEMO) return;
+  try{ await post({ action: "billPaid", id: b.id, paid: b.paid }); }
+  catch(err){ b.paid = !b.paid; renderBills(); }
+});
+
+/* ===================== Photo screensaver ===================== */
+let photoList = [], photoIdx = 0, slideFlip = 0, photoTimer = null;
+const driveImage = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1920`;
+async function loadPhotos(){
+  if (DEMO) return;
+  try{
+    const data = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=photos&key=" + encodeURIComponent(API_KEY));
+    if (!data.ok) return;
+    const list = (data.photos || []).map(p => driveImage(p.id));
+    for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    photoList = list;
+  }catch(e){ /* keep what we had */ }
+}
+const usePhotos = () => S.screensaver === "photos" && photoList.length > 0;
+function loadImg(src){
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+}
+const isPortrait = im => im.naturalHeight > im.naturalWidth * 1.05;
+async function showNextPhoto(){
+  if (!photoList.length) return;
+  let a = null, tries = 0;
+  while (!a && tries++ < photoList.length){ a = await loadImg(photoList[photoIdx++ % photoList.length]); }
+  if (!a) return;
+  let html;
+  if (isPortrait(a)){
+    const b = photoList.length > 2 ? await loadImg(photoList[photoIdx % photoList.length]) : null;
+    if (b && isPortrait(b)){
+      photoIdx++;
+      html = `<div class="bg" style="background-image:url('${a.src}')"></div><div class="fg pair"><img class="cover" src="${a.src}" alt=""><img class="cover" src="${b.src}" alt=""></div>`;
+    } else {
+      html = `<div class="bg" style="background-image:url('${a.src}')"></div><div class="fg"><img class="contain" src="${a.src}" alt=""></div>`;
+    }
+  } else {
+    html = `<div class="fg"><img class="cover" src="${a.src}" alt=""></div>`;
+  }
+  const slides = document.querySelectorAll(".slide");
+  const next = slides[slideFlip], prev = slides[1 - slideFlip];
+  next.innerHTML = html; void next.offsetWidth;
+  next.classList.add("on"); prev.classList.remove("on");
+  slideFlip = 1 - slideFlip;
+}
+function startPhotos(){
+  if (!usePhotos()) return;
+  document.body.classList.add("photo-mode");
+  showNextPhoto();
+  clearInterval(photoTimer);
+  photoTimer = setInterval(showNextPhoto, S.photoSeconds * 1000);
+}
+function stopPhotos(){
+  clearInterval(photoTimer); photoTimer = null;
+  document.body.classList.remove("photo-mode");
+}
+
+/* ===================== Pop-up sheets and toast ===================== */
+function openSheet(id){ $(id).hidden = false; wake(); }
+function closeSheet(id){
+  $(id).hidden = true; lastTouch = Date.now();
+  if (id === "videoSheet") $("videoFrame").src = "about:blank";
+}
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheet(b.closest(".setup").id)));
+let boardToastT;
+function boardToast(t){ const el = $("boardToast"); el.textContent = t; el.classList.add("on"); clearTimeout(boardToastT); boardToastT = setTimeout(() => el.classList.remove("on"), 3200); }
+
+/* ===================== Kitchen timers ===================== */
+/* Saved with their end times, so a reload or a trip to another app doesn't lose them. */
+let timers = recall("timers", true) || [];
+let audioCtx = null, ringT = null, ringStarted = 0;
+function ensureAudio(){
+  try{ audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); }catch(e){}
+}
+function chime(){
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [880, 1175, 1568].forEach((f, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + i * 0.18); g.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.18 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
+    o.connect(g).connect(audioCtx.destination); o.start(t0 + i * 0.18); o.stop(t0 + i * 0.18 + 0.55);
+  });
+}
+function ring(){
+  if (ringT) return;
+  ringStarted = Date.now(); chime();
+  ringT = setInterval(() => {
+    if (!timers.some(t => t.done) || Date.now() - ringStarted > 5 * 60000){ clearInterval(ringT); ringT = null; return; }   // rings up to 5 minutes
+    chime();
+  }, 2500);
+}
+const fmtLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`; };
+function addTimer(label, secs){
+  if (!(secs > 0)) return;
+  ensureAudio();
+  timers.push({ id: "t" + Date.now() + Math.random().toString(36).slice(2, 5), label: label || "Timer", dur: secs, end: Date.now() + secs * 1000, done: false });
+  store("timers", timers); renderTimers();
+  boardToast(`${label || "Timer"}: ${fmtDur(secs)} started.`);
+}
+const fmtDur = secs => { const h = Math.floor(secs / 3600), m = Math.round(secs % 3600 / 60);
+  return [h ? `${h} hr` : "", m ? `${m} min` : ""].filter(Boolean).join(" ") || `${secs} sec`; };
+function renderTimers(){
+  const now = Date.now();
+  $("timers").innerHTML = timers.map(t => t.done
+    ? `<div class="timer done" data-id="${t.id}"><span class="tl">${esc(t.label)}</span><span class="tt">Done</span>
+        <span class="acts"><button data-act="more">+1 min</button><button class="stop" data-act="stop">Stop</button></span></div>`
+    : `<div class="timer" data-id="${t.id}"><span class="tl">${esc(t.label)}${t.by ? `, from ${esc(t.by)}` : ""}</span><span class="tt">${fmtLeft(t.end - now)}</span>
+        <button class="tx" data-act="stop" aria-label="Cancel ${esc(t.label)} timer">×</button></div>`).join("");
+  const n = timers.length;
+  $("timerCount").hidden = !n; $("timerCount").textContent = n;
+  $("timerRunning").hidden = !n;
+  $("runList").innerHTML = timers.map(t => `<div class="run-row" data-id="${t.id}"><b>${t.done ? "Done" : fmtLeft(t.end - now)}</b><span>${esc(t.label)}</span>
+    <button class="btn" data-act="stop">${t.done ? "Stop" : "Cancel"}</button></div>`).join("");
+}
+function timerTick(){
+  if (!timers.length) return;
+  const now = Date.now();
+  let changed = false;
+  for (const t of timers){
+    if (!t.done && now >= t.end){ t.done = true; changed = true; }
+  }
+  if (changed){
+    store("timers", timers); wake(); ring();
+    try{ if (window.fully && fully.turnScreenOn) fully.turnScreenOn(); }catch(e){}
+    renderTimers(); return;
+  }
+  document.querySelectorAll(".timer:not(.done)").forEach(el => {
+    const t = timers.find(x => x.id === el.dataset.id); if (t) el.querySelector(".tt").textContent = fmtLeft(t.end - now);
+  });
+  document.querySelectorAll("#runList .run-row").forEach(el => {
+    const t = timers.find(x => x.id === el.dataset.id); if (t && !t.done) el.querySelector("b").textContent = fmtLeft(t.end - now);
+  });
+}
+function timerAction(e){
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const id = b.closest("[data-id]").dataset.id, t = timers.find(x => x.id === id); if (!t) return;
+  e.stopPropagation();
+  if (b.dataset.act === "stop"){
+    timers = timers.filter(x => x !== t);
+    if (t.by && !DEMO) post({ action: "timerStop", id: t.id }).catch(() => {});
+  }
+  if (b.dataset.act === "more"){ t.done = false; t.end = Date.now() + 60000; }
+  store("timers", timers); renderTimers();
+}
+$("timers").addEventListener("pointerdown", e => e.stopPropagation());
+$("timers").addEventListener("click", timerAction);
+$("runList").addEventListener("click", timerAction);
+
+/* Timers started from the phone app arrive through the family script; the board checks every 15 seconds. */
+async function pollTimers(){
+  if (DEMO) return;
+  try{
+    const d = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=timers&key=" + encodeURIComponent(API_KEY));
+    if (!d.ok) return;
+    let added = false;
+    for (const r of d.timers || []){
+      if (timers.some(t => t.id === r.id) || r.end < Date.now() - 60000) continue;
+      timers.push({ id: r.id, label: r.label || "Timer", by: r.by || "", dur: r.dur, end: r.end, done: false });
+      boardToast(`${r.by || "Someone"} started a ${fmtDur(r.dur)} timer: ${r.label || "Timer"}`);
+      added = true;
+    }
+    if (added){ ensureAudio(); store("timers", timers); renderTimers(); }
+  }catch(e){}
+}
+setInterval(pollTimers, 15000);
+
+/* "pasta 9 minutes", "an hour and a half for the roast", "set a 5 minute timer for eggs" */
+function parseTimer(text){
+  const words = { a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12,
+    fifteen:15, twenty:20, "twenty-five":25, thirty:30, forty:40, "forty-five":45, fifty:50, sixty:60, ninety:90 };
+  const num = w => words[w] ?? parseFloat(w);
+  let t = " " + text.toLowerCase().replace(/[.,!?]/g, " ") + " ", secs = 0;
+  t = t.replace(/\s(an?\s+)?hour and a half\s/g, () => { secs += 5400; return " "; })
+       .replace(/\shalf an hour\s/g, () => { secs += 1800; return " "; });
+  const unit = (re, k) => { t = t.replace(re, (m, n) => { const v = num(n); if (isFinite(v)) secs += v * k; return " "; }); };
+  unit(/\s([\d.]+|an?|[a-z-]+)\s*(?:-\s*)?(?:hours?|hrs?)\s/g, 3600);
+  unit(/\s([\d.]+|an?|[a-z-]+)\s*(?:-\s*)?(?:minutes?|mins?)\s/g, 60);
+  unit(/\s([\d.]+|an?|[a-z-]+)\s*(?:-\s*)?(?:seconds?|secs?)\s/g, 1);
+  let label = t.replace(/\b(hey google|please|set|start|a|an|timer|for|the|and|of)\b/g, " ").replace(/\s+/g, " ").trim();
+  label = label ? label.charAt(0).toUpperCase() + label.slice(1) : "";
+  return { label, secs: Math.round(secs) };
+}
+function renderPresets(){
+  $("presets").innerHTML = [1, 3, 5, 10, 15, 20, 30, 45, 60].map(m => `<button data-min="${m}">${m === 60 ? "1 hr" : m + " min"}</button>`).join("");
+}
+$("presets").addEventListener("click", e => {
+  const b = e.target.closest("[data-min]"); if (!b) return;
+  const p = parseTimer($("timerLabel").value);
+  addTimer(p.label || $("timerLabel").value.trim() || "Timer", Number(b.dataset.min) * 60);
+  $("timerLabel").value = "";
+});
+function startFromInputs(){
+  const typed = $("timerLabel").value.trim(), p = parseTimer(typed), mins = parseFloat($("timerMin").value);
+  const secs = p.secs || (mins > 0 ? Math.round(mins * 60) : 0);
+  if (!secs){ $("timerMsg").textContent = "Pick a time, or say something like “pasta 9 minutes”."; return; }
+  addTimer(p.secs ? (p.label || "Timer") : (typed || "Timer"), secs);
+  $("timerLabel").value = ""; $("timerMin").value = ""; $("timerMsg").textContent = "";
+}
+$("timerStart").addEventListener("click", startFromInputs);
+$("timerLabel").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); startFromInputs(); } });
+$("timerMin").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); startFromInputs(); } });
+$("timerMic").addEventListener("click", () => {
+  ensureAudio();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = $("timerMic");
+  if (!SR){ $("timerLabel").focus(); $("timerMsg").textContent = "Tap the keyboard’s microphone and say something like “pasta 9 minutes”."; return; }
+  const rec = new SR(); rec.lang = "en-US";
+  btn.classList.add("listening"); $("timerMsg").textContent = "Listening…";
+  rec.onresult = ev => { $("timerLabel").value = ev.results[0][0].transcript; $("timerMsg").textContent = ""; if (parseTimer($("timerLabel").value).secs) startFromInputs(); };
+  rec.onerror = () => { $("timerMsg").textContent = "Couldn’t hear that. Try the keyboard’s microphone."; $("timerLabel").focus(); };
+  rec.onend = () => btn.classList.remove("listening");
+  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); }
+});
+$("openTimers").addEventListener("click", () => { ensureAudio(); renderPresets(); renderTimers(); $("timerMsg").textContent = ""; openSheet("timerSheet"); });
+
+function stepMinutes(text){
+  const m = text.match(/(\d+)(?:\s*(?:to|-|–)\s*\d+)?\s*(minutes?|mins?|hours?|hrs?)\b/i);
+  if (!m) return 0;
+  return Number(m[1]) * (/^h/i.test(m[2]) ? 60 : 1);
+}
+
+/* ===================== Apps (launches through Fully Kiosk) ===================== */
+const APP_COLORS = ["#2C66D4", "#C43C6E", "#178A62", "#A8670F", "#7A4CD0", "#0F8A9A", "#D0481F", "#5B6B7C"];
+function parseApps(){
+  return (S.apps || "").split("\n").map(l => l.split("=").map(x => x.trim())).filter(([n, p]) => n && p).map(([name, pkg]) => ({ name, pkg }));
+}
+function renderApps(){
+  const apps = parseApps();
+  $("appGrid").innerHTML = apps.length ? apps.map((a, i) => `<button class="app" data-pkg="${esc(a.pkg)}" data-name="${esc(a.name)}" style="--c:${APP_COLORS[i % APP_COLORS.length]}"><i>${esc(a.name.charAt(0))}</i>${esc(a.name)}</button>`).join("")
+    : `<p class="empty">No apps yet. Add them in Settings, under Tablet extras.</p>`;
+}
+function launchApp(pkg, name){
+  try{
+    if (window.fully && typeof fully.startApplication === "function"){ fully.startApplication(pkg); return; }
+  }catch(e){}
+  if (/Android/i.test(navigator.userAgent)){ location.href = `intent://#Intent;package=${pkg};end`; return; }
+  boardToast(`${name} opens on the tablet.`);
+}
+$("openApps").addEventListener("click", () => { renderApps(); openSheet("appsSheet"); });
+$("appGrid").addEventListener("click", e => {
+  const b = e.target.closest(".app"); if (!b) return;
+  closeSheet("appsSheet"); launchApp(b.dataset.pkg, b.dataset.name);
+});
+
+/* ===================== Video pop-up (YouTube) ===================== */
+function youTubeId(url){
+  if (!url) return "";
+  const m = String(url).match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([\w-]{11})/);
+  return m ? m[1] : "";
+}
+function openVideo(url, title){
+  const id = youTubeId(url); if (!id) return;
+  $("videoTitle").textContent = title || "Video";
+  $("videoFrame").src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+  openSheet("videoSheet");
+}
+
+/* ===================== Web search on the board ===================== */
+/* With a Programmable Search Engine ID in Settings, results show in a pop-up; without one, Google opens in the browser. */
+let cseLoad = null, cseRendered = false;
+function loadCSE(){
+  if (cseLoad) return cseLoad;
+  cseLoad = new Promise(res => {
+    window.__gcse = { parsetags: "explicit", callback: () => res(true) };
+    const sc = document.createElement("script");
+    sc.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(S.pseId); sc.async = true;
+    sc.onerror = () => res(false);
+    document.head.appendChild(sc);
+    setTimeout(() => res(false), 12000);
+  });
+  return cseLoad;
+}
+async function webSearch(q){
+  if (!S.pseId){ window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank"); return; }
+  openSheet("searchSheet"); $("cseMsg").textContent = "Loading Google search…";
+  const ok = await loadCSE();
+  if (!ok || !window.google?.search?.cse){ $("cseMsg").textContent = "Google search didn’t load. Check the search engine ID in Settings and the internet connection."; return; }
+  if (!cseRendered){
+    google.search.cse.element.render({ div: "cseBox", tag: "search", gname: "board", attributes: { linkTarget: "_self" } });
+    cseRendered = true;
+  }
+  $("cseMsg").textContent = "";
+  google.search.cse.element.getElement("board").execute(q);
+}
+
+/* ===================== Settings screen ===================== */
+const PALETTE = ["#2C66D4","#C43C6E","#7A4CD0","#178A62","#A8670F","#D0481F","#0F8A9A","#B5308F","#4E7A1E","#5B6B7C"];
+let setupOpen = false, D = null, setupCals = [], openPalette = null;
+
+function seg(key, options){
+  return `<div class="seg" role="group" data-key="${key}">` + options.map(([v, label]) =>
+    `<button type="button" data-v="${v}" aria-pressed="${String(D[key]) === v}">${label}</button>`).join("") + `</div>`;
+}
+function renderDisplayOptions(){
+  const rows = [
+    ["Temperature", "units", [["f","°F"],["c","°C"]]],
+    ["Clock", "clock24", [["false","12-hour"],["true","24-hour"]]],
+    ["Days shown", "days", [["5","5 days"],["7","7 days"]]],
+    ["Screensaver after", "idleMinutes", [["2","2 min"],["5","5 min"],["10","10 min"],["15","15 min"],["0","Never"]]],
+    ["Colors", "theme", [["auto","Follow the sky"],["light","Always light"],["dark","Always dark"]]],
+    ["Verse of the day", "showVerse", [["true","Show"],["false","Hide"]]],
+    ["Countdowns", "showCountdowns", [["true","Show"],["false","Hide"]]],
+    ["Screensaver shows", "screensaver", [["photos","Photos"],["clock","Clock and verse"]]],
+    ["Bill amounts on the board", "hideAmounts", [["false","Show"],["true","Hide"]]],
+    ["Each photo for", "photoSeconds", [["10","10 sec"],["20","20 sec"],["45","45 sec"]]]
+  ];
+  $("sDisplay").innerHTML = rows.map(([label, key, opts]) => `<div class="seg-row"><span>${label}</span>${seg(key, opts)}</div>`).join("");
+}
+$("sDisplay").addEventListener("click", e => {
+  const b = e.target.closest(".seg button"); if (!b) return;
+  const key = b.parentElement.dataset.key, raw = b.dataset.v, kind = typeof DEFAULTS[key];
+  D[key] = kind === "boolean" ? raw === "true" : kind === "number" ? Number(raw) : raw;
+  b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+
+function renderPeople(){
+  const el = $("sPeople");
+  if (!setupCals.length){ el.innerHTML = `<p class="hint">Connect to the calendar above and each calendar will appear here.</p>`; return; }
+  el.innerHTML = setupCals.map(c => {
+    const id = c.id || c.key, o = D.people[id] || {};
+    const color = o.color || c.color, name = o.name || c.name, hidden = !!o.hidden;
+    if (c.missing) return `<div class="person off" data-id="${esc(id)}"><span class="swatch" style="--c:#888"></span><span>${esc(c.name)} wasn’t found. Check its ID in Code.gs.</span></div>`;
+    return `<div class="person${hidden ? " off" : ""}" data-id="${esc(id)}">
+        <button type="button" class="swatch" style="--c:${color}" aria-label="Change color for ${esc(name)}" aria-expanded="${openPalette === id}"></button>
+        <input type="text" value="${esc(name)}" data-default="${esc(c.name)}" aria-label="Name for ${esc(c.name)}" autocomplete="off">
+        <div class="seg"><button type="button" data-show="1" aria-pressed="${!hidden}">Show</button><button type="button" data-show="0" aria-pressed="${hidden}">Hide</button></div>
+        ${openPalette === id ? `<div class="palette">${PALETTE.map(p =>
+          `<button type="button" style="--c:${p}" data-color="${p}" aria-pressed="${p.toLowerCase() === String(color).toLowerCase()}" aria-label="Use color ${p}"></button>`).join("")}</div>` : ""}
+      </div>`;
+  }).join("");
+}
+function personOf(el){
+  const id = el.closest(".person").dataset.id;
+  D.people[id] = D.people[id] || {};
+  return D.people[id];
+}
+$("sPeople").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  const id = t.closest(".person").dataset.id, o = personOf(t);
+  if (t.classList.contains("swatch")) openPalette = openPalette === id ? null : id;
+  else if (t.dataset.color){ o.color = t.dataset.color; openPalette = null; }
+  else if (t.dataset.show){ o.hidden = t.dataset.show === "0"; }
+  else return;
+  renderPeople();
+});
+$("sPeople").addEventListener("input", e => {
+  if (e.target.tagName !== "INPUT") return;
+  const o = personOf(e.target), v = e.target.value.trim();
+  o.name = v && v !== e.target.dataset.default ? v : "";
+});
+
+async function testConnection(){
+  const url = $("sApi").value.trim(), key = $("sKey").value.trim(), msg = $("sTestMsg");
+  const say = (text, cls = "") => { msg.className = "msg" + (cls ? " " + cls : ""); msg.textContent = text; };
+  if (!url){ say("No link entered. The board will keep showing sample data."); setupCals = sampleBoard().calendars; renderPeople(); return; }
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return say("That isn’t an Apps Script web app link. It starts with https://script.google.com/ and ends in /exec.", "bad");
+  say("Checking…");
+  try{
+    const data = await fetchJson(url + (url.includes("?") ? "&" : "?") + "action=board&nocache=1&key=" + encodeURIComponent(key));
+    if (!data.ok) throw new Error(data.error || "error");
+    setupCals = data.calendars || [];
+    const found = setupCals.filter(c => !c.missing).length, missing = setupCals.length - found;
+    say(`Connected. Found ${found} calendar${found === 1 ? "" : "s"}` + (missing ? `, and ${missing} couldn’t be found.` : "."), missing ? "bad" : "ok");
+    renderPeople();
+  }catch(e){
+    if (/unauthorized/.test(e.message)) say("The link works, but the key doesn’t match. Run setup in Apps Script to see the key.", "bad");
+    else say("Couldn’t reach that link. Check that the web app is deployed with access set to Anyone.", "bad");
+  }
+}
+
+function showPlace(){
+  $("sPlaceNow").textContent = D.place ? `Weather for ${D.place}.`
+    : (Number.isFinite(D.lat) ? "Using a location from the board link." : "No location chosen yet.");
+}
+async function findPlace(){
+  const q = $("sPlaceQ").value.trim(), out = $("sPlaceResults");
+  if (q.length < 2){ out.innerHTML = ""; return; }
+  out.innerHTML = `<p class="msg">Searching…</p>`;
+  try{
+    const data = await fetchJson("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + encodeURIComponent(q));
+    const results = data.results || [];
+    if (!results.length){ out.innerHTML = `<p class="msg bad">No places match “${esc(q)}”. Try the town name.</p>`; return; }
+    out.innerHTML = results.map((r, i) => `<button type="button" data-i="${i}">${esc([r.name, r.admin1, r.country_code === "US" ? "" : r.country].filter(Boolean).join(", "))}</button>`).join("");
+    out.onclick = e => {
+      const b = e.target.closest("button"); if (!b) return;
+      const r = results[b.dataset.i];
+      D.lat = r.latitude; D.lon = r.longitude; D.place = b.textContent;
+      out.innerHTML = ""; $("sPlaceQ").value = ""; showPlace();
+    };
+  }catch(e){
+    out.innerHTML = `<p class="msg bad">Couldn’t search right now. Check the internet connection.</p>`;
+  }
+}
+
+function openSetup(){
+  D = JSON.parse(JSON.stringify(S)); D.people = D.people || {};
+  setupCals = board?.calendars || [];
+  openPalette = null;
+  $("sApi").value = D.apiUrl || ""; $("sKey").value = D.apiKey || "";
+  $("sPse").value = D.pseId || ""; $("sApps").value = D.apps || "";
+  $("sTestMsg").textContent = ""; $("sTestMsg").className = "msg";
+  $("sPlaceQ").value = ""; $("sPlaceResults").innerHTML = "";
+  $("setupCancel").textContent = S.setupDone ? "Cancel" : "Skip for now";
+  showPlace(); renderPeople(); renderDisplayOptions();
+  wake();
+  $("setup").hidden = false; setupOpen = true;
+}
+function closeSetup(){
+  $("setup").hidden = true; setupOpen = false; lastTouch = Date.now();
+  if (!S.setupDone){ S.setupDone = true; store("settings", S); }
+}
+function saveSetup(){
+  D.apiUrl = $("sApi").value.trim();
+  D.apiKey = $("sKey").value.trim();
+  D.pseId = $("sPse").value.trim();
+  D.apps = $("sApps").value.trim();
+  D.setupDone = true;
+  for (const [id, o] of Object.entries(D.people)){ if (!o.name && !o.color && !o.hidden) delete D.people[id]; }
+  if (D.apiUrl !== S.apiUrl){ try{ localStorage.removeItem("fb.board"); }catch(e){} }
+  if (D.lat !== S.lat || D.lon !== S.lon || D.units !== S.units){ try{ localStorage.removeItem("fb.weather"); }catch(e){} }
+  store("settings", D);
+  location.replace(location.pathname);   // restart the board with the new settings
+}
+
+$("openSetup").addEventListener("click", openSetup);
+$("setupClose").addEventListener("click", closeSetup);
+$("setupCancel").addEventListener("click", closeSetup);
+$("setupSave").addEventListener("click", saveSetup);
+$("sTest").addEventListener("click", testConnection);
+$("sPlaceFind").addEventListener("click", findPlace);
+$("sPlaceQ").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); findPlace(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && setupOpen) closeSetup(); });
+
+/* ===================== Start ===================== */
+renderClock(); renderVerse(); renderWeather(); updateSky(); Sky.start();
+if (board) renderAll();
+loadBoard(); loadWeather(); keepAwake(); loadLists(); loadPhotos();
+if (!S.setupDone) openSetup();
+setInterval(tick, 1000);
+setInterval(timerTick, 500);
+renderTimers();
+setInterval(() => loadBoard(), CONFIG.REFRESH_MINUTES * 60000);
+setInterval(loadWeather, CONFIG.WEATHER_MINUTES * 60000);
+let listTick = 0;
+setInterval(() => { if (view === "lists" || ++listTick % 3 === 0) loadLists(); }, 60000);
+setInterval(loadPhotos, 60 * 60000);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderWeek);
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
