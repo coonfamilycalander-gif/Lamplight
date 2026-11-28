@@ -2099,6 +2099,26 @@ function openVideo(url, title){
 }
 
 /* ===================== Web search on the board ===================== */
+/* YouTube results play in the board's video pop-up instead of leaving the board. */
+function realHref(a){
+  const raw = a.getAttribute("data-ctorig") || a.href || "";
+  try{
+    const u = new URL(raw, location.href);
+    if (/(^|\.)google\./.test(u.hostname) && u.pathname === "/url") return u.searchParams.get("q") || u.searchParams.get("url") || raw;
+  }catch(e){}
+  return raw;
+}
+["mousedown", "click"].forEach(type => $("cseBox").addEventListener(type, e => {
+  const a = e.target.closest("a"); if (!a) return;
+  const href = realHref(a);
+  if (!youTubeId(href)) return;
+  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+  if (type === "click"){
+    closeSheet("searchSheet");
+    openVideo(href, (a.textContent || "Video").replace(/\s*-\s*YouTube\s*$/i, "").trim().slice(0, 80));
+  }
+}, true));
+
 /* With a Programmable Search Engine ID in Settings, results show in a pop-up; without one, Google opens in the browser. */
 let cseLoad = null, cseRendered = false;
 function loadCSE(){
