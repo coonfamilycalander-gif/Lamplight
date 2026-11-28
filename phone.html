@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lamplight</title>
+<meta name="theme-color" content="#1D2B3A">
+<link rel="manifest" href="phone-manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --font-display:"Literata", Georgia, serif;
+  --font-ui:"Atkinson Hyperlegible", "Segoe UI", Roboto, system-ui, sans-serif;
+  --ink:#1D2B3A; --ink-2:#4E5E70; --ink-3:#7C8A99;
+  --bg:#E6EEF5; --card:#FFFFFF; --line:rgba(29,43,58,.12);
+  --gold:#E9A82B; --green:#178A62; --red:#C2402A;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ink:#E8EEF6; --ink-2:#AEBACA; --ink-3:#7F8CA0;
+    --bg:#0F1729; --card:#1A2440; --line:rgba(232,238,246,.12);
+    --gold:#F0C35A; --red:#F08A73;
+    color-scheme:dark;
+  }
+}
+[hidden]{ display:none !important; }
+*{ box-sizing:border-box; }
+html{ font-size:17px; }
+body{
+  margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:var(--font-ui);
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+}
+button{ font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+button:focus-visible, input:focus-visible{ outline:3px solid var(--gold); outline-offset:2px; }
+
+.page{ padding:calc(env(safe-area-inset-top,0px) + 1.3rem) .9rem calc(env(safe-area-inset-bottom,0px) + 6.5rem); }
+.page > header{ padding:0 .3rem .4rem; }
+h1{ margin:0; font-family:var(--font-display); font-weight:600; font-size:2.1rem; line-height:1.05; }
+.sub{ margin-top:.45rem; color:var(--ink-2); font-size:1.02rem; }
+.sub b{ color:var(--ink); font-family:var(--font-display); font-weight:600; font-size:1.45rem; font-variant-numeric:lining-nums tabular-nums; }
+.group{ margin:1.3rem .3rem .5rem; font-weight:700; color:var(--ink-2); }
+.card{ background:var(--card); border-radius:18px; overflow:hidden; }
+.empty{ padding:1.2rem; color:var(--ink-2); margin:0; }
+
+/* Today */
+.ev{ display:grid; grid-template-columns:4.6rem 1fr; gap:.7rem; padding:.8rem 1rem; border-bottom:1px solid var(--line); align-items:start; }
+.ev:last-child{ border-bottom:0; }
+.ev .tm{ font-weight:700; font-size:.95rem; color:var(--ink-2); font-variant-numeric:tabular-nums; padding-top:.1rem; }
+.ev .ti{ font-size:1.08rem; font-weight:700; display:flex; gap:.55rem; align-items:baseline; }
+.ev .ti i{ width:.7rem; height:.7rem; border-radius:50%; background:var(--c); flex:none; transform:translateY(-.05rem); }
+.ev .wh{ font-size:.88rem; color:var(--ink-2); margin:.15rem 0 0 1.25rem; }
+.ev.past{ opacity:.45; }
+.chips-row{ display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.2rem; }
+.mini{ background:var(--card); border-radius:16px; padding:.8rem 1rem; display:flex; align-items:center; gap:.8rem; flex:1 1 10rem; }
+.mini .n{ font-family:var(--font-display); font-weight:600; font-size:1.8rem; line-height:1; font-variant-numeric:lining-nums tabular-nums; }
+.mini .l{ font-size:.9rem; color:var(--ink-2); line-height:1.25; }
+.mini .l b{ display:block; color:var(--ink); font-size:1rem; }
+
+/* Lists */
+.list-tabs{ display:flex; flex-wrap:wrap; gap:.45rem; margin:1rem 0 .8rem; }
+.list-tabs button{ min-height:44px; padding:.4rem 1rem; border-radius:999px; font-weight:700; background:var(--card); color:var(--ink-2); }
+.list-tabs button[aria-selected="true"]{ background:var(--ink); color:var(--card); }
+.list-tabs .n{ font-weight:400; margin-left:.3rem; opacity:.75; }
+.adder{ display:flex; gap:.5rem; margin-bottom:.9rem; }
+.adder input{ flex:1; min-width:0; }
+.adder .btn{ min-height:56px; padding:0 1.2rem; border-radius:14px; font-weight:700; background:var(--ink); color:var(--card); }
+.item{ width:100%; display:flex; align-items:center; gap:.85rem; padding:.85rem 1rem; border-bottom:1px solid var(--line); text-align:left; font-size:1.12rem; }
+.item:last-child{ border-bottom:0; }
+.item .check{ width:1.7rem; height:1.7rem; border-radius:50%; border:2.5px solid var(--ink-3); flex:none; display:grid; place-items:center; }
+.item .check svg{ width:1rem; height:1rem; opacity:0; }
+.item small{ display:block; color:var(--ink-2); font-size:.85rem; }
+.item.done{ color:var(--ink-3); }
+.item.done .t{ text-decoration:line-through; }
+.item.done .check{ background:var(--green); border-color:var(--green); color:#fff; }
+.item.done .check svg{ opacity:1; }
+.item .who{ margin-left:auto; font-size:.78rem; font-weight:700; color:var(--ink-3); }
+
+/* Forms */
+input[type=text], input[type=date], .money input{
+  width:100%; min-height:56px; border-radius:14px; border:2px solid var(--line); background:var(--card); color:var(--ink);
+  font:inherit; font-size:1.12rem; padding:.6rem .9rem;
+}
+input:focus{ outline:none; border-color:var(--gold); }
+.field{ margin:1.1rem 0; }
+.lbl{ display:block; font-weight:700; margin:0 0 .5rem .2rem; }
+.chips{ display:flex; flex-wrap:wrap; gap:.45rem; }
+.chips button{ min-height:44px; padding:.4rem .95rem; border-radius:999px; font-weight:700; background:var(--card); color:var(--ink-2); display:flex; align-items:center; gap:.45rem; }
+.chips button i{ width:.7rem; height:.7rem; border-radius:50%; background:var(--c); }
+.chips button[aria-pressed="true"]{ background:var(--ink); color:var(--card); }
+.seg{ display:flex; gap:4px; padding:4px; border-radius:14px; background:color-mix(in srgb, var(--ink) 8%, transparent); margin:1rem 0 .2rem; }
+.seg button{ flex:1; min-height:44px; border-radius:11px; font-weight:700; color:var(--ink-2); }
+.seg button[aria-pressed="true"]{ background:var(--card); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.preview{ background:var(--card); border-radius:16px; padding:1rem 1.1rem; border-left:6px solid var(--c, var(--gold)); }
+.preview .pt{ font-family:var(--font-display); font-weight:600; font-size:1.4rem; }
+.preview .pw{ margin-top:.3rem; color:var(--ink-2); font-size:1rem; }
+.preview .ph{ color:var(--ink-2); font-size:.98rem; }
+.hint{ margin:.4rem .2rem 0; font-size:.9rem; color:var(--ink-2); }
+.preview .big-time{ font-family:var(--font-display); font-weight:600; font-size:2.4rem; line-height:1.1; font-variant-numeric:lining-nums tabular-nums; }
+.err{ color:var(--red); font-weight:700; margin:.2rem .2rem 0; min-height:1.2em; }
+.big{ width:100%; min-height:58px; border-radius:16px; font-weight:700; font-size:1.15rem; background:var(--gold); color:#1D2B3A; }
+.big.dark{ background:var(--ink); color:var(--card); }
+
+/* Photos */
+.photo-grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; border-radius:18px; overflow:hidden; }
+.photo-grid div{ position:relative; aspect-ratio:1; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.photo-grid img{ width:100%; height:100%; object-fit:cover; display:block; }
+.photo-grid .up img{ opacity:.55; }
+.photo-grid .badge{ position:absolute; left:.4rem; bottom:.4rem; font-size:.72rem; font-weight:700; padding:.15rem .5rem; border-radius:999px; background:rgba(0,0,0,.6); color:#fff; }
+.photo-grid .badge.ok{ background:var(--green); }
+.file-btn{ position:relative; overflow:hidden; display:grid; place-items:center; }
+.file-btn input{ position:absolute; inset:0; opacity:0; cursor:pointer; }
+
+/* Bills */
+.bill{ display:grid; grid-template-columns:3.3rem 1fr auto 2.8rem; align-items:center; gap:.75rem; padding:.8rem; border-bottom:1px solid var(--line); }
+.bill:last-child{ border-bottom:0; }
+.when{ text-align:center; border-radius:11px; padding:.3rem 0; background:color-mix(in srgb, var(--ink) 6%, transparent); line-height:1.05; }
+.when b{ display:block; font-family:var(--font-display); font-weight:600; font-size:1.4rem; font-variant-numeric:lining-nums; }
+.when span{ font-size:.72rem; font-weight:700; color:var(--ink-2); }
+.bill.soon .when{ background:var(--gold); }
+.bill.soon .when span, .bill.soon .when b{ color:#1D2B3A; }
+.bill.late .when{ background:var(--red); }
+.bill.late .when span, .bill.late .when b{ color:#fff; }
+.bname{ font-weight:700; font-size:1.08rem; }
+.tags{ display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.3rem; }
+.tags span{ font-size:.74rem; font-weight:700; padding:.15rem .5rem; border-radius:999px; background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink-2); }
+.tags .warn{ background:color-mix(in srgb, var(--red) 15%, transparent); color:var(--red); }
+.amt{ font-family:var(--font-display); font-weight:600; font-size:1.2rem; font-variant-numeric:lining-nums tabular-nums; }
+.amt.none{ color:var(--ink-3); font-family:var(--font-ui); }
+.pay{ width:2.6rem; height:2.6rem; border-radius:50%; border:2.5px solid var(--ink-3); display:grid; place-items:center; justify-self:end; }
+.pay svg{ width:1.2rem; height:1.2rem; opacity:0; }
+.bill.paid{ color:var(--ink-3); }
+.bill.paid .bname{ text-decoration:line-through; }
+.bill.paid .pay{ background:var(--green); border-color:var(--green); color:#fff; }
+.bill.paid .pay svg{ opacity:1; }
+.money{ position:relative; }
+.money span{ position:absolute; left:1rem; top:50%; transform:translateY(-50%); font-family:var(--font-display); font-size:1.7rem; color:var(--ink-2); }
+.money input{ padding-left:2.2rem; font-family:var(--font-display); font-weight:600; font-size:1.8rem; font-variant-numeric:lining-nums tabular-nums; }
+.toggle{ display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--card); border-radius:14px; padding:.8rem 1rem; margin-bottom:.6rem; min-height:60px; width:100%; text-align:left; }
+.toggle b{ display:block; }
+.toggle small{ color:var(--ink-2); font-size:.88rem; }
+.switch{ width:3.2rem; height:1.9rem; border-radius:999px; background:color-mix(in srgb, var(--ink) 18%, transparent); position:relative; flex:none; transition:background .2s; }
+.switch::after{ content:""; position:absolute; top:.2rem; left:.2rem; width:1.5rem; height:1.5rem; border-radius:50%; background:#fff; transition:transform .2s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+.toggle[aria-checked="true"] .switch{ background:var(--green); }
+.toggle[aria-checked="true"] .switch::after{ transform:translateX(1.3rem); }
+.sheet{ position:fixed; inset:0; z-index:5; background:var(--bg); overflow:auto; padding:calc(env(safe-area-inset-top,0px) + 1rem) 1rem 8rem; }
+.sheet-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:.4rem; }
+.sheet-top h2{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.8rem; }
+.link{ font-weight:700; color:var(--ink-2); min-height:44px; padding:0 .4rem; }
+.sheet .bar{ position:fixed; left:0; right:0; bottom:0; padding:.8rem 1rem calc(env(safe-area-inset-bottom,0px) + 1rem); background:linear-gradient(to top, var(--bg) 70%, transparent); }
+
+/* Homework */
+.hw{ padding:.85rem .9rem; border-bottom:1px solid var(--line); }
+.hw:last-child{ border-bottom:0; }
+.hw-row{ display:grid; grid-template-columns:1fr auto; gap:.7rem; align-items:center; }
+.cls{ display:inline-block; font-size:.76rem; font-weight:700; padding:.12rem .55rem; border-radius:999px; color:#fff; background:var(--k); margin-right:.35rem; }
+.hw .ht{ font-size:1.08rem; font-weight:700; margin-top:.3rem; }
+.hw .hd{ font-size:.88rem; color:var(--ink-2); margin-top:.15rem; }
+.hw .hd .warn{ color:var(--red); font-weight:700; }
+.hw.done{ color:var(--ink-3); }
+.hw.done .ht{ text-decoration:line-through; }
+.hw .tick{ width:2.6rem; height:2.6rem; border-radius:50%; border:2.5px solid var(--ink-3); display:grid; place-items:center; }
+.hw .tick svg{ width:1.2rem; height:1.2rem; opacity:0; }
+.hw.done .tick{ background:var(--green); border-color:var(--green); color:#fff; }
+.hw.done .tick svg{ opacity:1; }
+.hw .state{ font-size:.8rem; font-weight:700; padding:.3rem .65rem; border-radius:999px; background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink-2); }
+.hw.done .state{ background:color-mix(in srgb, var(--green) 16%, transparent); color:var(--green); }
+.hw .remind{ min-height:40px; padding:.35rem .9rem; border-radius:999px; font-weight:700; background:var(--gold); color:#1D2B3A; font-size:.9rem; }
+.hw .remind[disabled]{ background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink-3); }
+.hw .acts{ display:flex; flex-direction:column; align-items:flex-end; gap:.4rem; }
+.note{ margin-top:.55rem; background:color-mix(in srgb, var(--gold) 20%, transparent); border-radius:12px; padding:.5rem .7rem; font-size:.92rem; }
+.note b{ display:block; font-size:.78rem; color:var(--ink-2); }
+.missing-card{ border:2px solid color-mix(in srgb, var(--red) 55%, transparent); }
+.quick-msgs{ display:flex; flex-direction:column; gap:.45rem; }
+.quick-msgs button{ text-align:left; min-height:52px; padding:.6rem 1rem; border-radius:14px; background:var(--card); font-weight:700; border:2px solid transparent; }
+.quick-msgs button[aria-pressed="true"]{ border-color:var(--ink); }
+.qh{ font-size:.92rem; color:var(--ink-2); margin:.6rem .2rem 0; }
+
+/* Bill plan */
+.plan{ background:var(--card); border-radius:18px; padding:1rem 1.1rem; margin-top:.8rem; }
+.plan h3{ margin:0 0 .7rem; font-size:1rem; color:var(--ink-2); }
+.plan .stats{ display:grid; grid-template-columns:repeat(3, 1fr); gap:.5rem; }
+.plan .stats div{ display:flex; flex-direction:column; }
+.plan .stats small{ font-size:.82rem; font-weight:700; color:var(--ink-2); }
+.plan .stats b{ font-family:var(--font-display); font-weight:600; font-size:1.2rem; white-space:nowrap; font-variant-numeric:lining-nums tabular-nums; }
+.plan .stats .short b{ color:var(--red); }
+.plan .stats .ok b{ color:var(--green); }
+.plan .note2{ margin-top:.6rem; font-size:.9rem; color:var(--red); font-weight:700; }
+.plan .setup{ margin-top:.6rem; font-size:.92rem; color:var(--ink-2); }
+.wk-head{ display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; margin:1.3rem .3rem .5rem; }
+.wk-head b{ color:var(--ink-2); }
+.wk-head span{ font-size:.85rem; font-weight:700; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+.wk-head span.short{ color:var(--red); }
+.bill .open{ text-align:left; display:contents; }
+.two-btn{ display:grid; grid-template-columns:1fr 1fr; gap:.6rem; margin-top:1.2rem; }
+.big.ghost{ background:var(--card); color:var(--ink); }
+.pay-row{ background:var(--card); border-radius:16px; padding:.9rem; margin-bottom:.7rem; }
+.pay-row .top{ display:flex; gap:.5rem; align-items:center; margin-bottom:.6rem; }
+.pay-row .top input{ flex:1; }
+.pay-row .rm{ min-width:44px; min-height:44px; border-radius:12px; font-weight:700; color:var(--ink-2); }
+.pay-row .chips button{ min-width:3rem; justify-content:center; padding:.4rem .6rem; background:color-mix(in srgb, var(--ink) 7%, transparent); }
+.pay-row .chips button[aria-pressed="true"]{ background:var(--ink); color:var(--card); }
+.link-add{ font-weight:700; color:var(--ink-2); min-height:44px; margin:.2rem 0 1rem; }
+
+/* Tab bar */
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
+  padding:.4rem .4rem calc(env(safe-area-inset-bottom,0px) + .5rem); background:var(--card); border-top:1px solid var(--line);
+}
+.tabbar button{ flex:1; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; font-size:.78rem; font-weight:700; color:var(--ink-3); }
+.tabbar svg{ width:1.55rem; height:1.55rem; }
+.tabbar button[aria-selected="true"]{ color:var(--ink); }
+.tabbar .plus{ flex:none; width:3.6rem; height:3.6rem; min-height:0; border-radius:50%; background:var(--gold); color:#1D2B3A; margin:0 .3rem; }
+.tabbar .plus svg{ width:1.8rem; height:1.8rem; }
+.tabbar .plus[aria-selected="true"]{ box-shadow:0 0 0 4px color-mix(in srgb, var(--gold) 35%, transparent); }
+
+.toast{
+  position:fixed; left:1rem; right:1rem; bottom:calc(env(safe-area-inset-bottom,0px) + 6rem); z-index:6;
+  background:var(--ink); color:var(--card); border-radius:14px; padding:.9rem 1.1rem; font-weight:700;
+  opacity:0; transform:translateY(10px); transition:opacity .25s, transform .25s; pointer-events:none;
+}
+.toast.on{ opacity:1; transform:none; }
+@media (prefers-reduced-motion: reduce){ .toast, .switch, .switch::after{ transition:none; } }
+</style>
+</head>
+<body>
+
+<!-- Today -->
+<section class="page" id="p-today">
+  <header><h1 id="hello"></h1><div class="sub" id="todayDate"></div></header>
+  <div class="group">Today</div>
+  <div class="card" id="todayList"></div>
+  <div class="group">Tomorrow</div>
+  <div class="card" id="tomorrowList"></div>
+  <div class="group">Coming up</div>
+  <div class="chips-row" id="minis"></div>
+</section>
+
+<!-- Lists -->
+<section class="page" id="p-lists" hidden>
+  <header><h1>Lists</h1></header>
+  <div class="list-tabs" id="listTabs" role="tablist"></div>
+  <form class="adder" id="adder" autocomplete="off">
+    <input type="text" id="addItem" enterkeyhint="done" aria-label="Item to add">
+    <button class="btn" type="submit">Add</button>
+  </form>
+  <div class="card" id="items"></div>
+</section>
+
+<!-- Add -->
+<section class="page" id="p-add" hidden>
+  <header><h1 id="addTitle">Add to the calendar</h1></header>
+  <div class="seg" role="group">
+    <button type="button" data-kind="event" aria-pressed="true">Event</button>
+    <button type="button" data-kind="countdown" aria-pressed="false">Countdown</button>
+    <button type="button" data-kind="timer" aria-pressed="false">Timer</button>
+  </div>
+  <div class="field">
+    <label class="lbl" for="quick" id="quickLbl">What and when?</label>
+    <input type="text" id="quick" autocomplete="off" placeholder="Dentist Tuesday at 3">
+    <p class="hint" id="quickHint">Type it the way you’d say it.</p>
+  </div>
+  <div class="field" id="cdDateField" hidden>
+    <label class="lbl" for="cdDate">Date</label>
+    <input type="date" id="cdDate">
+  </div>
+  <div class="field" id="timerField" hidden>
+    <span class="lbl">How long?</span>
+    <div class="chips" id="tPresets"></div>
+  </div>
+  <div class="field" id="whoseField">
+    <span class="lbl">Whose calendar?</span>
+    <div class="chips" id="cals"></div>
+  </div>
+  <div class="preview" id="preview"></div>
+  <p class="err" id="addErr" aria-live="polite"></p>
+  <button class="big dark" id="saveEvent">Add to calendar</button>
+</section>
+
+<!-- Photos -->
+<section class="page" id="p-photos" hidden>
+  <header><h1>Photos</h1><div class="sub" id="photoCount"></div></header>
+  <div style="margin:1rem 0">
+    <label class="big file-btn">Add photos<input type="file" id="photoInput" accept="image/*" multiple></label>
+  </div>
+  <div class="group">Recently added</div>
+  <div class="photo-grid" id="photoGrid"></div>
+</section>
+
+<!-- Homework -->
+<section class="page" id="p-homework" hidden>
+  <header><h1 id="hwTitle">Homework</h1><div class="sub" id="hwSub"></div></header>
+  <div id="hwList"></div>
+  <div style="margin-top:1.2rem" id="hwAddWrap"><button class="big" id="openHw">Add homework</button></div>
+</section>
+
+<section class="sheet" id="hwSheet" hidden aria-labelledby="hwSheetTitle">
+  <div class="sheet-top"><h2 id="hwSheetTitle">Add homework</h2><button class="link" id="cancelHw">Cancel</button></div>
+  <div class="field"><span class="lbl">Which class?</span><div class="chips" id="hwClasses"></div>
+    <input type="text" id="newClass" placeholder="Class name, like Chemistry" autocomplete="off" hidden aria-label="New class name" style="margin-top:.55rem"></div>
+  <div class="field"><label class="lbl" for="hwText">What’s due, and when?</label>
+    <input type="text" id="hwText" autocomplete="off" placeholder="Lab report Monday">
+    <p class="hint">Type it the way you’d say it.</p></div>
+  <div class="preview" id="hwPreview"></div>
+  <p class="err" id="hwErr" aria-live="polite"></p>
+  <div class="bar"><button class="big dark" id="saveHw">Add homework</button></div>
+</section>
+
+<section class="sheet" id="remindSheet" hidden aria-labelledby="remindTitle">
+  <div class="sheet-top"><h2 id="remindTitle">Send a reminder</h2><button class="link" id="cancelRemind">Cancel</button></div>
+  <div class="preview" id="remindItem"></div>
+  <div class="field"><span class="lbl">Message</span><div class="quick-msgs" id="remindMsgs"></div>
+    <input type="text" id="remindCustom" placeholder="Or write your own" autocomplete="off" style="margin-top:.55rem" aria-label="Your own message"></div>
+  <p class="qh" id="remindWhen"></p>
+  <div class="bar"><button class="big dark" id="sendRemind">Send reminder</button></div>
+</section>
+
+<!-- Bills -->
+<section class="page" id="p-bills" hidden>
+  <header><h1>Bills</h1><div class="sub" id="dueLine"></div></header>
+  <div id="billList"></div>
+  <div class="two-btn"><button class="big" id="openAddBill">Add a bill</button><button class="big ghost" id="openPay">Paychecks</button></div>
+</section>
+
+<section class="sheet" id="billDetail" hidden aria-labelledby="bdTitle">
+  <div class="sheet-top"><h2 id="bdTitle">Bill</h2><button class="link" id="bdCancel">Cancel</button></div>
+  <div class="preview" id="bdInfo"></div>
+  <div class="field"><label class="lbl" for="bdAmount">Amount</label>
+    <div class="money"><span>$</span><input id="bdAmount" inputmode="decimal" placeholder="0.00" autocomplete="off"></div></div>
+  <div class="field"><span class="lbl">Pay it with</span><div class="chips" id="bdPayOn"></div><p class="hint" id="bdPayHint"></p></div>
+  <div class="field"><span class="lbl">Grace period</span><div class="chips" id="bdGrace"></div>
+    <p class="hint">How many days after the due date it can be paid without a late fee.</p></div>
+  <div class="bar"><button class="big dark" id="bdSave">Save</button></div>
+</section>
+
+<section class="sheet" id="paySheet" hidden aria-labelledby="payTitle">
+  <div class="sheet-top"><h2 id="payTitle">Paychecks</h2><button class="link" id="payCancel">Cancel</button></div>
+  <p class="hint" style="margin:0 .2rem 1rem">Weekly paychecks. Bills are planned from one payday to the next.</p>
+  <div id="payRows"></div>
+  <button class="link-add" id="payAddRow">+ Add another paycheck</button>
+  <div class="field"><label class="lbl" for="payThisWeek">This week’s total, if it’s different</label>
+    <div class="money"><span>$</span><input id="payThisWeek" inputmode="decimal" autocomplete="off"></div>
+    <p class="hint">Leave it blank to use the usual amounts.</p></div>
+  <p class="err" id="payErr" aria-live="polite"></p>
+  <div class="bar"><button class="big dark" id="paySave">Save paychecks</button></div>
+</section>
+
+<section class="sheet" id="billSheet" hidden aria-labelledby="billSheetTitle">
+  <div class="sheet-top"><h2 id="billSheetTitle">Add a bill</h2><button class="link" id="cancelBill">Cancel</button></div>
+  <div class="field"><span class="lbl">Who’s it from?</span><div class="chips" id="billers"></div>
+    <input type="text" id="otherName" placeholder="Another biller" autocomplete="off" hidden aria-label="Biller name" style="margin-top:.55rem"></div>
+  <div class="field"><label class="lbl" for="amount">Amount</label>
+    <div class="money"><span>$</span><input id="amount" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+    <p class="hint">Leave it blank if you don’t know yet.</p></div>
+  <div class="field"><label class="lbl" for="due">Due date</label><input type="date" id="due"></div>
+  <div class="field"><span class="lbl">Grace period</span><div class="chips" id="addGrace"></div></div>
+  <div class="field">
+    <button class="toggle" id="tAuto" role="switch" aria-checked="false"><span><b>Autopay</b><small>It pays itself. You’ll just see it.</small></span><span class="switch"></span></button>
+    <button class="toggle" id="tRepeat" role="switch" aria-checked="false"><span><b>Repeats every month</b><small>Next month’s is added for you.</small></span><span class="switch"></span></button>
+  </div>
+  <p class="err" id="billErr" aria-live="polite"></p>
+  <div class="bar"><button class="big dark" id="saveBill">Save bill</button></div>
+</section>
+
+<nav class="tabbar" id="tabbar" role="tablist" aria-label="Sections"></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* Lamplight phone app.
+   Each person opens it once with their own link: phone.html?api=<web app link>&key=<their key>
+   The board decides what each key can see (a student's has no Bills).
+   With no link it runs on sample data; add ?who=billy to see the student's version. */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+function setting(name){
+  const v = params.get(name);
+  try{ if (v !== null) localStorage.setItem("fbp." + name, v); return v ?? localStorage.getItem("fbp." + name) ?? ""; }catch(e){ return v || ""; }
+}
+const API = setting("api"), KEY = setting("key"), DEMO = !API;
+
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const daysTo = s => { const [y, m, d] = s.split("-").map(Number); return Math.round((new Date(y, m - 1, d) - today()) / 86400000); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DSHORT = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MONS = MONTHS.map(m => m.slice(0, 3));
+function fmtTime(d){ let h = d.getHours(); const m = d.getMinutes(), p = h < 12 ? "am" : "pm"; h = h % 12 || 12; return (m ? `${h}:${pad(m)}` : `${h}`) + " " + p; }
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+async function api(body){
+  const r = await fetch(API, { method: "POST", body: JSON.stringify({ key: KEY, ...body }) });
+  const data = await r.json();
+  if (!data.ok) throw new Error(data.error || "error");
+  return data;
+}
+let toastT;
+function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 3400); }
+
+/* ===================== Sample data ===================== */
+const SAMPLE_PEOPLE = {
+  mom:   { name: "Mom",   can: ["today","lists","add","homework","photos","bills"], homework: "parent", student: "Billy" },
+  dad:   { name: "Dad",   can: ["today","lists","add","homework","photos","bills"], homework: "parent", student: "Billy" },
+  billy: { name: "Billy", can: ["today","lists","add","homework","photos"], homework: "student", student: "Billy" }
+};
+const CALS = [
+  { id: "dad", name: "Dad", color: "#2C66D4" }, { id: "mom", name: "Mom", color: "#C43C6E" },
+  { id: "billy", name: "Billy", color: "#7A4CD0" }, { id: "family", name: "Family", color: "#178A62" },
+  { id: "church", name: "Church", color: "#A8670F" }
+];
+function sampleEvents(){
+  const t = today(), at = (d, h, m = 0, dur = 60) => { const s = addDays(t, d); s.setHours(h, m, 0, 0); return [s, new Date(s.getTime() + dur * 60000)]; };
+  const ev = (cal, title, [s, e], where = "") => ({ cal, title, start: s, end: e, where });
+  return [
+    ev("family", "Christmas tree farm", at(0, 10, 0, 120)), ev("mom", "Grocery run", at(0, 13)),
+    ev("billy", "Basketball practice", at(0, 15, 0, 90), "Middle school gym"), ev("billy", "Youth group game night", at(0, 18, 30, 120), "Church"),
+    ev("dad", "Pick up Billy", at(0, 20, 30, 15)),
+    ev("church", "Sunday School", at(1, 9, 30)), ev("church", "Morning Worship", at(1, 10, 45, 75)),
+    ev("billy", "Choir practice", at(1, 16)), ev("church", "Evening Service", at(1, 18, 0, 75))
+  ];
+}
+function sampleBills(){
+  const d = n => ymd(addDays(today(), n));
+  return [
+    { id: "b0", name: "Gas & heat", amount: 118.40, due: d(-2), grace: 10, repeats: true },
+    { id: "b1", name: "Electric", amount: 142.18, due: d(3), grace: 10, repeats: true },
+    { id: "b2", name: "Car payment", amount: 389.00, due: d(4), autopay: true, repeats: true },
+    { id: "b3", name: "Phone", amount: 96.40, due: d(6), grace: 10, repeats: true },
+    { id: "b5", name: "Water", amount: 61.25, due: d(8), grace: 15 },
+    { id: "b8", name: "Car insurance", amount: 210.00, due: d(9), grace: 15, repeats: true },
+    { id: "b4", name: "Mortgage", amount: 1850.00, due: d(10), autopay: true, repeats: true },
+    { id: "b6", name: "Credit card", amount: null, due: d(17), grace: 0 },
+    { id: "b7", name: "Internet", amount: 89.99, due: d(-3), paid: true, repeats: true }
+  ].map(b => ({ ...b, payOn: b.due }));
+}
+function samplePay(){
+  const fri = 5;
+  return { paydays: [{ name: "Dad", dow: fri, amount: 1450 }, { name: "Mom", dow: fri, amount: 620 }], overrides: {} };
+}
+function sampleLists(){
+  let n = 0; const it = (title, by = "", done = false, notes = "") => ({ id: "i" + (++n), title, by, done, notes });
+  return [
+    { id: "shopping", title: "Shopping", items: [ it("Milk", "Mom"), it("Eggs", "Mom", false, "1 dozen"), it("Bread", "Dad"), it("Bananas", "Mom"),
+      it("Shredded cheddar", "Mom"), it("Coffee", "Dad"), it("Stuffing mix", "Mom"), it("Butter", "Mom", true) ] },
+    { id: "todo", title: "To-do", items: [ it("Call about the furnace", "Dad"), it("Return library books", "Billy"), it("Sign field trip form", "Mom", true) ] },
+    { id: "christmas", title: "Christmas", items: [ it("Wrapping paper", "Mom"), it("Cards and stamps", "Mom") ] }
+  ];
+}
+
+let me = DEMO ? (SAMPLE_PEOPLE[(params.get("who") || "mom").toLowerCase()] || SAMPLE_PEOPLE.mom) : { name: "", can: ["today"] };
+let events = DEMO ? sampleEvents() : [];
+let lists = DEMO ? sampleLists() : [];
+let bills = DEMO ? sampleBills() : [];
+let pay = DEMO ? samplePay() : { paydays: [], overrides: {} };
+let countdowns = DEMO ? [{ title: "Thanksgiving", date: ymd(addDays(today(), 5)) }, { title: "Christmas", date: ymd(new Date(today().getFullYear(), 11, 25)) }] : [];
+let photos = DEMO ? { count: 128, recent: [] } : { count: 0, recent: [] };
+let homework = DEMO ? sampleHomework() : { classes: [], items: [] };
+function sampleHomework(){
+  const d = n => ymd(addDays(today(), n));
+  const ago = mins => new Date(Date.now() - mins * 60000).toISOString();
+  return {
+    classes: [
+      { id: "bio", name: "Bio", color: "#178A62" }, { id: "eng", name: "English", color: "#C43C6E" },
+      { id: "alg", name: "Algebra", color: "#2C66D4" }, { id: "his", name: "History", color: "#A8670F" },
+      { id: "spa", name: "Spanish", color: "#D0481F" }
+    ],
+    items: [
+      { id: "h1", cls: "eng", title: "Essay on The Outsiders", due: d(-1), missing: true, source: "school" },
+      { id: "h2", cls: "bio", title: "Lab report: enzymes", due: d(2), reminders: [{ from: "Mom", text: "Don’t forget the lab report", at: ago(75) }] },
+      { id: "h3", cls: "alg", title: "Worksheet 4.3", due: d(2) },
+      { id: "h4", cls: "his", title: "Read chapter 9", due: d(3) },
+      { id: "h5", cls: "spa", title: "Vocab quiz", due: d(3), source: "school" },
+      { id: "h6", cls: "bio", title: "Study for unit test", due: d(10) },
+      { id: "h7", cls: "alg", title: "Worksheet 4.2", due: d(-1), done: true }
+    ]
+  };
+}
+
+async function load(){
+  if (!DEMO){
+    try{
+      const r = await fetch(API + (API.includes("?") ? "&" : "?") + "action=phone&key=" + encodeURIComponent(KEY), { cache: "no-store" });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error);
+      me = d.me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
+      pay = d.pay || pay;
+      homework = d.homework || homework;
+      photos = d.photos || photos;
+      events = (d.events || []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
+      if (d.calendars) CALS.splice(0, CALS.length, ...d.calendars);
+    }catch(e){ toast(/unauthorized/.test(e.message) ? "This link isn’t working anymore. Ask for a new one." : "Can’t reach the board right now."); }
+  }
+  buildTabs(); renderAll();
+}
+
+/* ===================== Tabs ===================== */
+const ICONS = {
+  today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  lists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>',
+  add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  photos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M3.5 17l5-4.5 4 3.5 3-2.5 5 4"/></svg>',
+  bills: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8.5v7M14.2 10.2c-.4-.8-1.2-1.2-2.2-1.2-1.3 0-2.2.7-2.2 1.6 0 2.1 4.6 1.2 4.6 3.4 0 1-1 1.7-2.4 1.7-1.1 0-2-.5-2.4-1.3"/></svg>'
+};
+ICONS.homework = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4.3 9.5 4.3 12 6c2.5-1.7 5.5-1.7 8-.5v13c-2.5-1.2-5.5-1.2-8 .5-2.5-1.7-5.5-1.7-8-.5z"/><path d="M12 6v13"/></svg>';
+const LABELS = { today: "Today", lists: "Lists", add: "Add", homework: "Homework", photos: "Photos", bills: "Bills" };
+let tab = "today";
+function buildTabs(){
+  $("tabbar").innerHTML = ["today","lists","add","homework","photos","bills"].filter(t => me.can.includes(t)).map(t =>
+    t === "add" ? `<button class="plus" role="tab" data-tab="add" aria-selected="${tab === "add"}" aria-label="Add to the calendar">${ICONS.add}</button>`
+    : `<button role="tab" data-tab="${t}" aria-selected="${tab === t}">${ICONS[t]}${LABELS[t]}</button>`).join("");
+}
+function show(t){
+  if (!me.can.includes(t)) t = "today";
+  tab = t;
+  document.querySelectorAll(".page").forEach(p => p.hidden = p.id !== "p-" + t);
+  document.querySelectorAll("#tabbar button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  window.scrollTo(0, 0);
+  if (t === "add") renderAdd();
+}
+$("tabbar").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); });
+
+function renderAll(){ renderToday(); renderLists(); renderHomework(); renderPhotos(); renderBills(); renderAdd(); }
+
+/* ===================== Today ===================== */
+function renderToday(){
+  const now = new Date(), h = now.getHours();
+  $("hello").textContent = `${h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"}, ${me.name}`;
+  $("todayDate").textContent = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+  const cal = id => CALS.find(c => c.id === id) || { name: "", color: "#888" };
+  const day = n => events.filter(e => ymd(e.start) === ymd(addDays(today(), n))).sort((a, b) => a.start - b.start);
+  const row = e => `<div class="ev${e.end <= now ? " past" : ""}" style="--c:${cal(e.cal).color}">
+      <span class="tm">${e.allDay ? "All day" : fmtTime(e.start)}</span>
+      <div><div class="ti"><i></i><span>${esc(e.title)}</span></div><div class="wh">${esc(cal(e.cal).name)}${e.where ? `, ${esc(e.where)}` : ""}</div></div></div>`;
+  const t0 = day(0), t1 = day(1);
+  $("todayList").innerHTML = t0.length ? t0.map(row).join("") : `<p class="empty">Nothing on the calendar today.</p>`;
+  $("tomorrowList").innerHTML = t1.length ? t1.map(row).join("") : `<p class="empty">Nothing on the calendar tomorrow.</p>`;
+
+  const minis = [];
+  const cd = countdowns.map(c => ({ ...c, n: daysTo(c.date) })).filter(c => c.n >= 0).sort((a, b) => a.n - b.n)[0];
+  if (cd) minis.push(`<div class="mini"><span class="n">${cd.n}</span><span class="l"><b>${esc(cd.title)}</b>days to go</span></div>`);
+  if (me.can.includes("bills")){
+    const nb = bills.filter(b => !b.paid).sort((a, b) => a.due.localeCompare(b.due))[0];
+    if (nb){ const n = daysTo(nb.due); minis.push(`<div class="mini"><span class="n">${n <= 0 ? "!" : n}</span><span class="l"><b>${esc(nb.name)}${nb.amount != null ? " " + money(nb.amount) : ""}</b>${n < 0 ? "overdue" : n === 0 ? "due today" : n === 1 ? "day until it’s due" : "days until it’s due"}</span></div>`); }
+  }
+  if (me.can.includes("homework")){
+    const open = homework.items.filter(h => !h.done), miss = open.filter(h => h.missing || daysTo(h.due) < 0);
+    const next = open.filter(h => daysTo(h.due) >= 0 && daysTo(h.due) <= 2);
+    if (miss.length) minis.push(`<div class="mini missing-card"><span class="n" style="color:var(--red)">${miss.length}</span><span class="l"><b>${me.homework === "parent" ? esc(me.student) + "’s homework" : "Homework"}</b>missing</span></div>`);
+    if (next.length) minis.push(`<div class="mini"><span class="n">${next.length}</span><span class="l"><b>${me.homework === "parent" ? esc(me.student) + "’s homework" : "Homework"}</b>due in the next 2 days</span></div>`);
+  }
+  const shop = lists.find(l => /shop|grocer/i.test(l.title));
+  if (shop){ const n = shop.items.filter(i => !i.done).length; minis.push(`<div class="mini"><span class="n">${n}</span><span class="l"><b>Shopping list</b>item${n === 1 ? "" : "s"} to get</span></div>`); }
+  $("minis").innerHTML = minis.join("");
+}
+
+/* ===================== Lists ===================== */
+let currentList = null;
+function activeList(){ return lists.find(l => l.id === currentList) || lists.find(l => /shop|grocer/i.test(l.title)) || lists[0]; }
+function renderLists(){
+  const l = activeList();
+  $("listTabs").innerHTML = lists.map(x => `<button role="tab" data-list="${esc(x.id)}" aria-selected="${l && x.id === l.id}">${esc(x.title)}<span class="n">${x.items.filter(i => !i.done).length}</span></button>`).join("");
+  if (!l){ $("items").innerHTML = `<p class="empty">No lists yet.</p>`; return; }
+  $("addItem").placeholder = `Add to ${l.title}`;
+  const sorted = [...l.items.filter(i => !i.done), ...l.items.filter(i => i.done)];
+  $("items").innerHTML = sorted.length ? sorted.map(i => `<button class="item${i.done ? " done" : ""}" data-id="${esc(i.id)}" aria-pressed="${i.done}">
+      <span class="check">${CHECK}</span><span><span class="t">${esc(i.title)}</span>${i.notes ? `<small>${esc(i.notes)}</small>` : ""}</span>
+      ${i.by && i.by !== me.name ? `<span class="who">${esc(i.by)}</span>` : ""}</button>`).join("")
+    : `<p class="empty">${esc(l.title)} is all clear.</p>`;
+}
+$("listTabs").addEventListener("click", e => { const b = e.target.closest("[data-list]"); if (b){ currentList = b.dataset.list; renderLists(); } });
+$("items").addEventListener("click", async e => {
+  const b = e.target.closest(".item"); if (!b) return;
+  const l = activeList(), it = l.items.find(i => i.id === b.dataset.id); if (!it) return;
+  it.done = !it.done; renderLists(); renderToday();
+  if (DEMO) return;
+  try{ await api({ action: "toggle", listId: l.id, taskId: it.id, done: it.done }); }
+  catch(err){ it.done = !it.done; renderLists(); toast("That didn’t save. Try again."); }
+});
+$("adder").addEventListener("submit", async e => {
+  e.preventDefault();
+  const titles = $("addItem").value.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean).map(s => s[0].toUpperCase() + s.slice(1));
+  const l = activeList(); if (!titles.length || !l) return;
+  $("addItem").value = "";
+  const added = titles.map(t => ({ id: "n" + Math.random().toString(36).slice(2, 8), title: t, by: me.name, done: false }));
+  l.items.unshift(...added); renderLists(); renderToday();
+  toast(titles.length === 1 ? `${titles[0]} added to ${l.title}.` : `${titles.length} items added to ${l.title}.`);
+  if (DEMO) return;
+  for (const it of added){
+    try{ const r = await api({ action: "add", listId: l.id, title: it.title }); it.id = r.task.id; }
+    catch(err){ l.items = l.items.filter(x => x !== it); renderLists(); toast(`${it.title} didn’t save. Try again.`); }
+  }
+});
+
+/* ===================== Add to the calendar ===================== */
+let addKind = "event", addCal = null;
+/* Reads "Dentist Tuesday at 3", "Movie night Friday 7pm", "Haircut Dec 3 at 10:30". */
+function parseQuick(text){
+  let rest = " " + text.trim() + " ", date = null, h = null, m = 0;
+  const t0 = today();
+  const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], " "); return x; };
+  let x;
+  if ((x = take(/\s(today|tonight)\s/i))) date = t0;
+  else if ((x = take(/\stomorrow\s/i))) date = addDays(t0, 1);
+  else if ((x = take(/\s(?:on\s+)?(?:next\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?\s/i))){
+    const want = ["sun","mon","tue","wed","thu","fri","sat"].findIndex(d => x[1].toLowerCase().startsWith(d));
+    date = addDays(t0, ((want - t0.getDay() + 7) % 7) || 7);
+  } else if ((x = take(/\s(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s/i))){
+    const mo = MONS.findIndex(s => s.toLowerCase() === x[1].toLowerCase().slice(0, 3));
+    date = new Date(t0.getFullYear(), mo, Number(x[2]));
+    if (date < t0) date = new Date(t0.getFullYear() + 1, mo, Number(x[2]));
+  }
+  if ((x = take(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\s/i)) || (x = take(/\sat\s+(\d{1,2})(?::(\d{2}))?\s/i))){
+    h = Number(x[1]); m = Number(x[2] || 0);
+    const p = (x[3] || "").toLowerCase();
+    if (p.startsWith("p") && h < 12) h += 12;
+    else if (p.startsWith("a") && h === 12) h = 0;
+    else if (!p && h >= 1 && h <= 6) h += 12;
+  }
+  if (/\btonight\b/i.test(text) && h !== null && h < 12) h += 12;
+  let title = rest.replace(/\s(at|on)\s*$/i, " ").replace(/\s+/g, " ").trim();
+  title = title ? title[0].toUpperCase() + title.slice(1) : "";
+  return { title, date, h, m };
+}
+/* Timers started here run on the kitchen board. "pasta 9 minutes" fills in both parts. */
+let tMins = 0;
+function parseTimerText(text){
+  const words = { a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, fifteen:15, twenty:20, thirty:30, forty:40, "forty-five":45, sixty:60 };
+  let t = " " + text.toLowerCase().replace(/[.,!?]/g, " ") + " ", secs = 0;
+  t = t.replace(/\shalf an hour\s/g, () => { secs += 1800; return " "; });
+  const unit = (re, k) => { t = t.replace(re, (m, n) => { const v = words[n] ?? parseFloat(n); if (isFinite(v)) secs += v * k; return " "; }); };
+  unit(/\s([\d.]+|an?|[a-z-]+)\s*(?:hours?|hrs?)\s/g, 3600);
+  unit(/\s([\d.]+|an?|[a-z-]+)\s*(?:minutes?|mins?)\s/g, 60);
+  let label = t.replace(/\b(set|start|a|an|timer|for|the|on|board)\b/g, " ").replace(/\s+/g, " ").trim();
+  return { label: label ? label[0].toUpperCase() + label.slice(1) : "", secs: Math.round(secs) };
+}
+function timerFromInputs(){
+  const p = parseTimerText($("quick").value);
+  const secs = p.secs || tMins * 60;
+  const label = p.secs ? (p.label || "Timer") : ($("quick").value.trim() || "Timer");
+  return { label: label[0].toUpperCase() + label.slice(1), secs };
+}
+function renderAdd(){
+  if (addKind === "timer"){
+    $("addTitle").textContent = "Timer on the board";
+    $("quickLbl").textContent = "What’s it for?";
+    $("quick").placeholder = "Pasta, or say “pasta 9 minutes”";
+    $("quickHint").hidden = false; $("quickHint").textContent = "It runs and chimes on the kitchen board.";
+    $("cdDateField").hidden = true; $("whoseField").hidden = true; $("timerField").hidden = false;
+    $("tPresets").innerHTML = [1, 3, 5, 9, 10, 15, 20, 30, 45, 60].map(m => `<button type="button" data-min="${m}" aria-pressed="${m === tMins}">${m === 60 ? "1 hr" : m + " min"}</button>`).join("");
+    $("saveEvent").textContent = "Start on the board";
+    const t = timerFromInputs(), pv = $("preview"); pv.style.setProperty("--c", "var(--gold)");
+    pv.innerHTML = t.secs ? `<div class="pw">${esc(t.label)}</div><div class="big-time">${Math.floor(t.secs / 60)}:${pad(t.secs % 60)}</div><div class="pw">On the kitchen board, from ${esc(me.name)}</div>`
+      : `<div class="ph">Pick how long, or type it with the name.</div>`;
+    return;
+  }
+  $("addTitle").textContent = "Add to the calendar";
+  $("quickHint").textContent = "Type it the way you’d say it.";
+  $("timerField").hidden = true;
+  if (!addCal) addCal = (CALS.find(c => c.name === me.name) || CALS[0])?.id;
+  $("cals").innerHTML = CALS.map(c => `<button type="button" data-cal="${esc(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === addCal}"><i></i>${esc(c.name)}</button>`).join("");
+  const isEvent = addKind === "event";
+  $("quickLbl").textContent = isEvent ? "What and when?" : "What are you counting down to?";
+  $("quick").placeholder = isEvent ? "Dentist Tuesday at 3" : "Beach trip";
+  $("quickHint").hidden = !isEvent;
+  $("cdDateField").hidden = isEvent; $("whoseField").hidden = !isEvent;
+  $("saveEvent").textContent = isEvent ? "Add to calendar" : "Add countdown";
+  const c = CALS.find(c => c.id === addCal) || { color: "var(--gold)", name: "" };
+  const pv = $("preview"); pv.style.setProperty("--c", isEvent ? c.color : "var(--gold)");
+  const text = $("quick").value.trim();
+  if (!text){ pv.innerHTML = `<div class="ph">${isEvent ? "Your event will look like this on the board." : "The board will count the days for you."}</div>`; return; }
+  if (!isEvent){
+    const d = $("cdDate").value;
+    pv.innerHTML = `<div class="pt">${esc(text)}</div><div class="pw">${d ? `${daysTo(d)} days to go` : "Pick the date."}</div>`;
+    return;
+  }
+  const q = parseQuick(text);
+  let when = "Add a day, like “Friday” or “Dec 3”.";
+  if (q.date){
+    when = `${DSHORT[q.date.getDay()]}, ${MONS[q.date.getMonth()]} ${q.date.getDate()}`;
+    if (q.h !== null){ const d = new Date(q.date); d.setHours(q.h, q.m); when += ` at ${fmtTime(d)}`; } else when += ", all day";
+  }
+  pv.innerHTML = `<div class="pt">${esc(q.title || "Untitled")}</div><div class="pw">${when}</div><div class="pw">${esc(c.name)}’s calendar</div>`;
+}
+document.querySelector("#p-add .seg").addEventListener("click", e => {
+  const b = e.target.closest("[data-kind]"); if (!b) return;
+  addKind = b.dataset.kind;
+  document.querySelectorAll("#p-add .seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  $("addErr").textContent = ""; renderAdd();
+});
+$("cals").addEventListener("click", e => { const b = e.target.closest("[data-cal]"); if (b){ addCal = b.dataset.cal; renderAdd(); } });
+$("tPresets").addEventListener("click", e => { const b = e.target.closest("[data-min]"); if (b){ tMins = Number(b.dataset.min); renderAdd(); } });
+$("quick").addEventListener("input", renderAdd);
+$("cdDate").addEventListener("input", renderAdd);
+$("saveEvent").addEventListener("click", async () => {
+  if (addKind === "timer"){
+    const t = timerFromInputs();
+    if (!t.secs) return $("addErr").textContent = "Pick how long the timer should run.";
+    $("quick").value = ""; tMins = 0; $("addErr").textContent = ""; renderAdd();
+    toast(`${t.label} timer started on the board.`);
+    if (!DEMO) try{ await api({ action: "addTimer", label: t.label, secs: t.secs }); }catch(err){ toast("The board didn’t get that timer. Try again."); }
+    return;
+  }
+  const text = $("quick").value.trim();
+  if (!text) return $("addErr").textContent = addKind === "event" ? "Type what’s happening and when." : "Name the countdown.";
+  if (addKind === "countdown"){
+    const d = $("cdDate").value; if (!d) return $("addErr").textContent = "Pick the date.";
+    countdowns.push({ title: text, date: d });
+    $("quick").value = ""; $("cdDate").value = ""; $("addErr").textContent = ""; renderAdd(); renderToday();
+    toast(`${text} added. The board is counting down.`);
+    if (!DEMO) try{ await api({ action: "addCountdown", title: text, date: d }); }catch(err){ toast("That didn’t save. Try again."); }
+    return;
+  }
+  const q = parseQuick(text);
+  if (!q.date) return $("addErr").textContent = "Add a day, like “Friday” or “Dec 3”.";
+  const c = CALS.find(x => x.id === addCal);
+  const start = new Date(q.date); if (q.h !== null) start.setHours(q.h, q.m);
+  events.push({ cal: addCal, title: q.title || "Untitled", start, end: new Date(start.getTime() + 3600000), allDay: q.h === null });
+  $("quick").value = ""; $("addErr").textContent = ""; renderAdd(); renderToday();
+  toast(`Added to ${c.name}’s calendar.`);
+  if (!DEMO) try{ await api({ action: "addEvent", calendarId: addCal, text }); }catch(err){ toast("That didn’t save. Try again."); }
+});
+
+/* ===================== Photos ===================== */
+function renderPhotos(){
+  $("photoCount").textContent = photos.count ? `${photos.count} photos on the board` : "No photos on the board yet.";
+  $("photoGrid").innerHTML = photos.recent.length ? photos.recent.map(p => `<div class="${p.state === "up" ? "up" : ""}"><img src="${p.src}" alt="">${p.state === "up" ? `<span class="badge">Adding…</span>` : p.state === "ok" ? `<span class="badge ok">Added</span>` : ""}</div>`).join("")
+    : `<p class="empty" style="grid-column:1/-1;background:var(--card)">Photos you add show up here, then on the board.</p>`;
+  $("photoGrid").style.display = photos.recent.length ? "grid" : "block";
+}
+/* Shrinks each photo to 2048 px before sending, so uploads are quick on cell data. */
+function shrink(file){
+  return new Promise(res => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", .85));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); res(null); };
+    im.src = url;
+  });
+}
+$("photoInput").addEventListener("change", async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  if (!files.length) return;
+  const items = [];
+  for (const f of files){ const data = await shrink(f); if (data){ const p = { src: data, state: "up" }; photos.recent.unshift(p); items.push(p); } }
+  renderPhotos();
+  let ok = 0;
+  for (const p of items){
+    try{
+      if (!DEMO) await api({ action: "addPhoto", data: p.src.split(",")[1] });
+      else await new Promise(r => setTimeout(r, 900));
+      p.state = "ok"; ok++; photos.count++;
+    }catch(err){ photos.recent = photos.recent.filter(x => x !== p); }
+    renderPhotos();
+  }
+  toast(ok === items.length ? `${ok} photo${ok === 1 ? "" : "s"} added. They’ll show on the board soon.` : `${items.length - ok} photo${items.length - ok === 1 ? "" : "s"} didn’t upload. Try again.`);
+});
+
+/* ===================== Homework ===================== */
+/* The student adds and checks off. Parents see everything and can send a reminder.
+   Reminders respect quiet hours (school day and after 9 pm) and go out at most once per item per day. */
+const QUIET = { schoolStart: 7.5, schoolEnd: 14.5, night: 21, morning: 7 };
+const isParent = () => me.homework === "parent";
+const clsOf = id => homework.classes.find(c => c.id === id) || { name: "Class", color: "#7C8A99" };
+function dueLabel(s){
+  const n = daysTo(s), [y, m, d] = s.split("-").map(Number), dt = new Date(y, m - 1, d);
+  if (n === 0) return "Due today";
+  if (n === 1) return "Due tomorrow";
+  if (n > 1 && n < 7) return `Due ${DAYS[dt.getDay()]}`;
+  if (n < 0) return `Was due ${DSHORT[dt.getDay()]}, ${MONS[dt.getMonth()]} ${dt.getDate()}`;
+  return `Due ${DSHORT[dt.getDay()]}, ${MONS[dt.getMonth()]} ${dt.getDate()}`;
+}
+const lowerFirst = t => t.charAt(0).toLowerCase() + t.slice(1);
+function sentToday(h){ return (h.reminders || []).some(r => ymd(new Date(r.at)) === ymd(new Date())); }
+function nextSendTime(){
+  const now = new Date(), hr = now.getHours() + now.getMinutes() / 60, wk = now.getDay() >= 1 && now.getDay() <= 5;
+  if (hr >= QUIET.night || hr < QUIET.morning){ const t = addDays(today(), hr >= QUIET.night ? 1 : 0); t.setHours(QUIET.morning, 0); return t; }
+  if (wk && hr >= QUIET.schoolStart && hr < QUIET.schoolEnd){ const t = today(); t.setHours(Math.floor(QUIET.schoolEnd), (QUIET.schoolEnd % 1) * 60); return t; }
+  return null;
+}
+function timeAgo(iso){
+  const d = new Date(iso), mins = Math.round((Date.now() - d) / 60000);
+  if (mins < 1) return "just now";
+  if (ymd(d) === ymd(new Date())) return `today at ${fmtTime(d)}`;
+  return `${DSHORT[d.getDay()]} at ${fmtTime(d)}`;
+}
+function renderHomework(){
+  if (!me.can.includes("homework")) return;
+  const parent = isParent();
+  $("hwTitle").textContent = parent ? `${me.student}’s homework` : "Homework";
+  $("hwAddWrap").hidden = parent;
+  const open = homework.items.filter(h => !h.done).sort((a, b) => a.due.localeCompare(b.due));
+  const done = homework.items.filter(h => h.done && daysTo(h.due) >= -7);
+  const missing = open.filter(h => h.missing || daysTo(h.due) < 0);
+  const soon = open.filter(h => !missing.includes(h) && daysTo(h.due) <= 7);
+  const later = open.filter(h => !missing.includes(h) && daysTo(h.due) > 7);
+  const n = soon.length;
+  $("hwSub").innerHTML = missing.length ? `<span style="color:var(--red);font-weight:700">${missing.length} missing</span>, ${n} due this week` : `${n} due this week`;
+
+  const row = h => {
+    const c = clsOf(h.cls), last = (h.reminders || []).slice(-1)[0];
+    const miss = !h.done && (h.missing || daysTo(h.due) < 0);
+    const meta = [`<span class="${miss ? "warn" : ""}">${miss ? "Missing. " : ""}${dueLabel(h.due)}</span>`];
+    if (h.source === "school") meta.push("from school");
+    let right;
+    if (!parent) right = `<button class="tick" aria-pressed="${!!h.done}" aria-label="${h.done ? "Mark not done" : "Mark done"}">${CHECK}</button>`;
+    else {
+      const status = `<span class="state">${h.done ? "Done" : "Not done"}</span>`;
+      right = h.done ? status : `<div class="acts">${status}${sentToday(h)
+        ? `<button class="remind" disabled>Reminded</button>` : `<button class="remind">Remind</button>`}</div>`;
+    }
+    const note = last && !h.done ? `<div class="note"><b>${parent ? `You reminded ${esc(me.student)}` : `From ${esc(last.from)}`}, ${timeAgo(last.at)}</b>${esc(last.text)}</div>` : "";
+    return `<div class="hw${h.done ? " done" : ""}" data-id="${esc(h.id)}"><div class="hw-row">
+      <div><span class="cls" style="--k:${c.color}">${esc(c.name)}</span><div class="ht">${esc(h.title)}</div><div class="hd">${meta.join(", ")}</div></div>
+      ${right}</div>${note}</div>`;
+  };
+  let html = "";
+  if (missing.length) html += `<div class="group" style="color:var(--red)">Missing</div><div class="card missing-card">${missing.map(row).join("")}</div>`;
+  if (soon.length) html += `<div class="group">This week</div><div class="card">${soon.map(row).join("")}</div>`;
+  if (later.length) html += `<div class="group">Later</div><div class="card">${later.map(row).join("")}</div>`;
+  if (done.length) html += `<div class="group">Done</div><div class="card">${done.map(row).join("")}</div>`;
+  if (!html) html = `<div class="card" style="margin-top:1rem"><p class="empty">${parent ? "Nothing on the list right now." : "No homework on the list. Tap Add homework when you get some."}</p></div>`;
+  $("hwList").innerHTML = html;
+}
+$("hwList").addEventListener("click", async e => {
+  const row = e.target.closest(".hw"); if (!row) return;
+  const h = homework.items.find(x => x.id === row.dataset.id); if (!h) return;
+  if (e.target.closest(".tick")){
+    h.done = !h.done; if (h.done) h.missing = false;
+    renderHomework(); renderToday();
+    if (h.done) toast(`Nice. ${h.title} is done.`);
+    if (!DEMO) try{ await api({ action: "hwDone", id: h.id, done: h.done }); }catch(err){ h.done = !h.done; renderHomework(); toast("That didn’t save. Try again."); }
+    return;
+  }
+  if (e.target.closest(".remind:not([disabled])")) openRemind(h);
+});
+
+/* Add homework (student) */
+let hwCls = "";
+function renderHwClasses(){
+  $("hwClasses").innerHTML = homework.classes.map(c => `<button type="button" data-cls="${esc(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === hwCls}"><i></i>${esc(c.name)}</button>`).join("")
+    + `<button type="button" data-cls="__new" aria-pressed="${hwCls === "__new"}">New class</button>`;
+  $("newClass").hidden = hwCls !== "__new";
+}
+function renderHwPreview(){
+  const text = $("hwText").value.trim(), pv = $("hwPreview");
+  const c = hwCls === "__new" ? { name: $("newClass").value.trim() || "New class", color: "#7C8A99" } : clsOf(hwCls);
+  pv.style.setProperty("--c", hwCls ? c.color : "var(--gold)");
+  if (!text){ pv.innerHTML = `<div class="ph">It’ll show on the board in your color.</div>`; return; }
+  const q = parseQuick(text);
+  pv.innerHTML = `<div class="pt">${esc(q.title || "Homework")}</div><div class="pw">${hwCls ? esc(c.name) + ", " : ""}${q.date ? lowerFirst(dueLabel(ymd(q.date))) : "add a day, like “Monday” or “Dec 3”"}</div>`;
+}
+$("openHw").addEventListener("click", () => {
+  hwCls = ""; $("hwText").value = ""; $("newClass").value = ""; $("hwErr").textContent = "";
+  renderHwClasses(); renderHwPreview(); $("hwSheet").hidden = false;
+});
+$("cancelHw").addEventListener("click", () => $("hwSheet").hidden = true);
+$("hwClasses").addEventListener("click", e => {
+  const b = e.target.closest("[data-cls]"); if (!b) return;
+  hwCls = b.dataset.cls; renderHwClasses(); renderHwPreview();
+  if (hwCls === "__new") $("newClass").focus();
+});
+$("hwText").addEventListener("input", renderHwPreview);
+$("newClass").addEventListener("input", renderHwPreview);
+$("saveHw").addEventListener("click", async () => {
+  const text = $("hwText").value.trim();
+  if (!hwCls) return $("hwErr").textContent = "Pick the class.";
+  if (hwCls === "__new" && !$("newClass").value.trim()) return $("hwErr").textContent = "Name the new class.";
+  if (!text) return $("hwErr").textContent = "Type what’s due and when.";
+  const q = parseQuick(text);
+  if (!q.date) return $("hwErr").textContent = "Add a day, like “Monday” or “Dec 3”.";
+  if (hwCls === "__new"){
+    const palette = ["#178A62","#C43C6E","#2C66D4","#A8670F","#D0481F","#0F8A9A","#7A4CD0","#4E7A1E"];
+    const c = { id: "c" + Date.now(), name: $("newClass").value.trim(), color: palette[homework.classes.length % palette.length] };
+    homework.classes.push(c); hwCls = c.id;
+    if (!DEMO) try{ await api({ action: "hwClass", cls: c }); }catch(err){}
+  }
+  const h = { id: "n" + Date.now(), cls: hwCls, title: q.title || "Homework", due: ymd(q.date), source: "student" };
+  homework.items.push(h); $("hwSheet").hidden = true; renderHomework(); renderToday();
+  toast(`Added. ${clsOf(h.cls).name}, ${lowerFirst(dueLabel(h.due))}.`);
+  if (!DEMO) try{ const r = await api({ action: "hwAdd", item: h }); h.id = r.item.id; }catch(err){ homework.items = homework.items.filter(x => x !== h); renderHomework(); toast("That didn’t save. Try again."); }
+});
+
+/* Remind (parent) */
+let remindFor = null, remindPick = "";
+function openRemind(h){
+  remindFor = h;
+  const c = clsOf(h.cls), when = lowerFirst(dueLabel(h.due));
+  const msgs = [`Don’t forget: ${h.title}`, `Is ${h.title} done?`, daysTo(h.due) < 0 ? "This one shows as missing. Can you check on it?" : `Reminder, it’s ${when}.`];
+  remindPick = msgs[0];
+  $("remindTitle").textContent = `Remind ${me.student}`;
+  $("remindItem").style.setProperty("--c", c.color);
+  $("remindItem").innerHTML = `<div class="pt">${esc(h.title)}</div><div class="pw">${esc(c.name)}, ${when}</div>`;
+  $("remindMsgs").innerHTML = msgs.map(m => `<button type="button" aria-pressed="${m === remindPick}">${esc(m)}</button>`).join("");
+  $("remindCustom").value = "";
+  const later = nextSendTime();
+  $("remindWhen").textContent = later
+    ? `${me.student} is ${later.getHours() === QUIET.morning ? "probably asleep" : "in school"}, so it will arrive at ${fmtTime(later)}${ymd(later) !== ymd(new Date()) ? " tomorrow" : ""}.`
+    : `It goes to ${me.student}’s phone right away and stays pinned to this item until it’s done.`;
+  $("sendRemind").textContent = later ? `Send at ${fmtTime(later)}` : "Send reminder";
+  $("remindSheet").hidden = false;
+}
+$("remindMsgs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  remindPick = b.textContent; $("remindCustom").value = "";
+  document.querySelectorAll("#remindMsgs button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+$("remindCustom").addEventListener("input", () => {
+  if ($("remindCustom").value.trim()) document.querySelectorAll("#remindMsgs button").forEach(x => x.setAttribute("aria-pressed", "false"));
+});
+$("cancelRemind").addEventListener("click", () => $("remindSheet").hidden = true);
+$("sendRemind").addEventListener("click", async () => {
+  const h = remindFor; if (!h) return;
+  const text = $("remindCustom").value.trim() || remindPick;
+  const r = { from: me.name, text, at: new Date().toISOString() };
+  (h.reminders = h.reminders || []).push(r);
+  $("remindSheet").hidden = true; renderHomework();
+  const later = nextSendTime();
+  toast(later ? `Reminder will go to ${me.student} at ${fmtTime(later)}.` : `Reminder sent to ${me.student}.`);
+  if (!DEMO) try{ await api({ action: "hwRemind", id: h.id, text }); }catch(err){ h.reminders.pop(); renderHomework(); toast("That didn’t send. Try again."); }
+});
+
+/* ===================== Bills: a weekly plan, payday to payday ===================== */
+const ymdToDate = v => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
+const shortDate = v => { const d = ymdToDate(v); return `${DSHORT[d.getDay()]}, ${MONS[d.getMonth()]} ${d.getDate()}`; };
+const graceEnd = b => ymd(addDays(ymdToDate(b.due), b.grace || 0));
+function payWeekOf(p, day){
+  const main = p.paydays[0], d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const start = addDays(d, -((d.getDay() - main.dow + 7) % 7)), s = ymd(start), e = ymd(addDays(start, 7));
+  let income = p.paydays.reduce((t, x) => t + (Number(x.amount) || 0), 0);
+  if (p.overrides && p.overrides[s] != null) income = Number(p.overrides[s]);
+  return { start: s, end: e, startDate: start, income };
+}
+/* Groups unpaid bills by the pay week they're planned in ("pay on" date). Anything behind lands in this week. */
+function billPlan(weeks = 4){
+  const hasPay = !!(pay && pay.paydays && pay.paydays.length);
+  const P = hasPay ? pay : { paydays: [{ name: "", dow: new Date().getDay(), amount: 0 }], overrides: {} };
+  const periods = []; let w = payWeekOf(P, new Date());
+  for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
+  const later = [];
+  for (const b of bills.filter(x => !x.paid)){
+    const on = b.payOn || b.due;
+    const p = on < periods[0].start ? periods[0] : periods.find(x => on >= x.start && on < x.end);
+    (p ? p.bills : later).push(b);
+  }
+  for (const p of periods){
+    p.bills.sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due));
+    p.total = p.bills.reduce((t, b) => t + (b.amount || 0), 0);
+    p.unknown = p.bills.filter(b => b.amount == null).length;
+    p.left = p.income - p.total;
+  }
+  return { hasPay, periods, later };
+}
+function billTags(b){
+  const t = ymd(today()), tags = [], ge = graceEnd(b), on = b.payOn || b.due;
+  if (b.paid) return tags;
+  if (t > b.due) tags.push(t <= ge ? `<span class="warn">Late, grace until ${shortDate(ge)}</span>` : `<span class="warn">Past due</span>`);
+  if (on !== b.due) tags.push(`<span>Due ${shortDate(b.due)}</span>`);
+  if (on > ge && !b.autopay) tags.push(`<span class="warn">After the grace period</span>`);
+  if (b.autopay) tags.push("<span>Autopay</span>");
+  if (b.repeats) tags.push("<span>Every month</span>");
+  if (b.amount == null) tags.push(`<span class="warn">Check amount</span>`);
+  return tags;
+}
+function billRow(b){
+  const on = b.payOn || b.due, dt = ymdToDate(b.paid ? b.due : on), n = daysTo(on);
+  const cls = b.paid ? "paid" : ymd(today()) > graceEnd(b) && !b.autopay ? "late" : n <= 2 ? "soon" : "";
+  const tags = billTags(b);
+  return `<div class="bill ${cls}" data-id="${esc(b.id)}">
+    <div class="when"><span>${DSHORT[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${MONS[dt.getMonth()]}</span></div>
+    <div><div class="bname">${esc(b.name)}</div>${tags.length ? `<div class="tags">${tags.join("")}</div>` : ""}</div>
+    <span class="amt${b.amount == null ? " none" : ""}">${b.amount == null ? "—" : money(b.amount)}</span>
+    <button class="pay" aria-pressed="${!!b.paid}" aria-label="${b.paid ? "Mark " + esc(b.name) + " not paid" : "Mark " + esc(b.name) + " paid"}">${CHECK}</button></div>`;
+}
+function renderBills(){
+  if (!me.can.includes("bills")) return;
+  const plan = billPlan(4), cur = plan.periods[0];
+  $("dueLine").textContent = plan.hasPay ? `Paycheck ${shortDate(cur.start)}` : "This week";
+  const leftCls = cur.left < 0 ? "short" : "ok";
+  let html = `<div class="plan"><h3>${plan.hasPay ? "This paycheck" : "Next 7 days"}</h3><div class="stats">
+      ${plan.hasPay ? `<div><small>Coming in</small><b>${money(cur.income)}</b></div>` : ""}
+      <div><small>Bills</small><b>${money(cur.total)}</b></div>
+      ${plan.hasPay ? `<div class="${leftCls}"><small>${cur.left < 0 ? "Short" : "Left"}</small><b>${money(Math.abs(cur.left))}</b></div>` : ""}</div>
+      ${cur.unknown ? `<div class="setup">${cur.unknown} bill${cur.unknown === 1 ? " needs" : "s need"} an amount.</div>` : ""}
+      ${cur.left < 0 && plan.hasPay ? `<div class="note2">Tap a bill to move it to the next paycheck.</div>` : ""}
+      ${plan.hasPay ? "" : `<div class="setup">Tap Paychecks to add your paydays and see what’s left each week.</div>`}</div>`;
+  plan.periods.forEach((p, i) => {
+    if (!p.bills.length && i > 0) return;
+    const head = i === 0 ? "This week’s bills" : i === 1 ? `Next paycheck, ${shortDate(p.start)}` : `Paycheck ${shortDate(p.start)}`;
+    const sum = !plan.hasPay ? `<span>${money(p.total)}</span>` : p.left < 0 ? `<span class="short">Short ${money(-p.left)}</span>` : `<span>${money(p.total)} of ${money(p.income)}</span>`;
+    html += `<div class="wk-head"><b>${head}</b>${sum}</div><div class="card">${p.bills.length ? p.bills.map(billRow).join("") : `<p class="empty">Nothing planned.</p>`}</div>`;
+  });
+  if (plan.later.length) html += `<div class="wk-head"><b>Later</b></div><div class="card">${plan.later.map(billRow).join("")}</div>`;
+  const paid = bills.filter(b => b.paid && daysTo(b.due) >= -30).sort((a, b) => b.due.localeCompare(a.due));
+  if (paid.length) html += `<div class="wk-head"><b>Paid</b></div><div class="card">${paid.map(billRow).join("")}</div>`;
+  $("billList").innerHTML = html;
+}
+$("billList").addEventListener("click", async e => {
+  const row = e.target.closest(".bill"); if (!row) return;
+  const b = bills.find(x => x.id === row.dataset.id); if (!b) return;
+  if (!e.target.closest(".pay")) return openBill(b);
+  b.paid = !b.paid; renderBills(); renderToday();
+  if (b.paid) toast(`${b.name} marked paid.`);
+  if (DEMO) return;
+  try{ await api({ action: "billPaid", id: b.id, paid: b.paid }); }catch(err){ b.paid = !b.paid; renderBills(); toast("That didn’t save. Try again."); }
+});
+
+/* One bill: amount, which paycheck pays it, grace period */
+let bd = null, bdPayOn = "", bdGrace = 0;
+const GRACE = [0, 5, 10, 15, 30];
+function openBill(b){
+  bd = b; bdPayOn = b.payOn || b.due; bdGrace = b.grace || 0;
+  $("bdTitle").textContent = b.name;
+  $("bdAmount").value = b.amount == null ? "" : b.amount.toFixed(2);
+  renderBillDetail(); $("billDetail").hidden = false; window.scrollTo(0, 0);
+}
+function renderBillDetail(){
+  const b = bd, ge = ymd(addDays(ymdToDate(b.due), bdGrace));
+  $("bdInfo").innerHTML = `<div class="pt">Due ${shortDate(b.due)}</div><div class="pw">${bdGrace ? `Grace period until ${shortDate(ge)}` : "No grace period"}${b.autopay ? ". Autopay." : ""}</div>`;
+  const choices = [{ v: b.due, l: `Due date, ${shortDate(b.due)}` }];
+  if (pay.paydays && pay.paydays.length){
+    let w = payWeekOf(pay, new Date());
+    for (let i = 0; i < 5; i++){
+      if (w.start >= ymd(today()) && w.start !== b.due) choices.push({ v: w.start, l: `Paycheck ${shortDate(w.start)}` });
+      w = payWeekOf(pay, addDays(w.startDate, 7));
+    }
+  }
+  if (!choices.some(c => c.v === bdPayOn)) choices.push({ v: bdPayOn, l: shortDate(bdPayOn) });
+  choices.sort((a, c) => a.v.localeCompare(c.v));
+  $("bdPayOn").innerHTML = choices.map(c => `<button type="button" data-v="${c.v}" aria-pressed="${c.v === bdPayOn}">${esc(c.l)}</button>`).join("");
+  const late = bdPayOn > ge;
+  $("bdPayHint").innerHTML = b.autopay ? "Autopay pays on the due date." : late
+    ? `<span style="color:var(--red);font-weight:700">That’s after the grace period, so a late fee is likely.</span>`
+    : bdPayOn > b.due ? "That’s inside the grace period." : "";
+  $("bdGrace").innerHTML = GRACE.map(g => `<button type="button" data-g="${g}" aria-pressed="${g === bdGrace}">${g ? g + " days" : "None"}</button>`).join("");
+}
+$("bdPayOn").addEventListener("click", e => { const c = e.target.closest("[data-v]"); if (c){ bdPayOn = c.dataset.v; renderBillDetail(); } });
+$("bdGrace").addEventListener("click", e => { const c = e.target.closest("[data-g]"); if (c){ bdGrace = Number(c.dataset.g); renderBillDetail(); } });
+$("bdCancel").addEventListener("click", () => $("billDetail").hidden = true);
+$("bdSave").addEventListener("click", async () => {
+  const b = bd, raw = $("bdAmount").value.replace(/[$,\s]/g, "");
+  const amount = raw === "" ? null : Math.round(Number(raw) * 100) / 100;
+  if (raw !== "" && !(amount >= 0)) return toast("The amount should be a number, like 61.25.");
+  const before = { ...b };
+  Object.assign(b, { amount, payOn: bdPayOn, grace: bdGrace });
+  $("billDetail").hidden = true; renderBills(); renderToday();
+  toast(bdPayOn !== before.payOn ? `${b.name} moved to ${shortDate(bdPayOn)}.` : `${b.name} saved.`);
+  if (DEMO) return;
+  try{ await api({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace }); }
+  catch(err){ Object.assign(b, before); renderBills(); toast("That didn’t save. Try again."); }
+});
+
+/* Paychecks */
+const DOW1 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+let payDraft = null;
+function renderPayRows(){
+  $("payRows").innerHTML = payDraft.paydays.map((p, i) => `<div class="pay-row" data-i="${i}">
+      <div class="top"><input type="text" data-f="name" value="${esc(p.name)}" placeholder="Whose paycheck" aria-label="Whose paycheck">
+        ${payDraft.paydays.length > 1 ? `<button class="rm" data-rm="${i}" aria-label="Remove this paycheck">✕</button>` : ""}</div>
+      <div class="chips" style="margin-bottom:.6rem">${DOW1.map((d, k) => `<button type="button" data-dow="${k}" aria-pressed="${k === p.dow}">${d}</button>`).join("")}</div>
+      <div class="money"><span>$</span><input data-f="amount" inputmode="decimal" value="${p.amount ? Number(p.amount).toFixed(2) : ""}" placeholder="Usual amount" aria-label="Usual amount"></div>
+    </div>`).join("");
+}
+$("openPay").addEventListener("click", () => {
+  payDraft = JSON.parse(JSON.stringify(pay && pay.paydays && pay.paydays.length ? pay : { paydays: [{ name: me.name, dow: 5, amount: 0 }], overrides: {} }));
+  payDraft.overrides = payDraft.overrides || {};
+  const wk = payWeekOf(payDraft, new Date());
+  $("payThisWeek").value = payDraft.overrides[wk.start] != null ? Number(payDraft.overrides[wk.start]).toFixed(2) : "";
+  $("payErr").textContent = ""; renderPayRows(); $("paySheet").hidden = false; window.scrollTo(0, 0);
+});
+$("payRows").addEventListener("click", e => {
+  const row = e.target.closest(".pay-row"); if (!row) return;
+  const i = Number(row.dataset.i);
+  const dw = e.target.closest("[data-dow]"); if (dw){ payDraft.paydays[i].dow = Number(dw.dataset.dow); renderPayRows(); }
+  const rm = e.target.closest("[data-rm]"); if (rm){ payDraft.paydays.splice(i, 1); renderPayRows(); }
+});
+$("payRows").addEventListener("input", e => {
+  const row = e.target.closest(".pay-row"); if (!row) return;
+  const p = payDraft.paydays[Number(row.dataset.i)];
+  if (e.target.dataset.f === "name") p.name = e.target.value;
+  if (e.target.dataset.f === "amount") p.amount = Number(e.target.value.replace(/[$,\s]/g, "")) || 0;
+});
+$("payAddRow").addEventListener("click", () => { payDraft.paydays.push({ name: "", dow: payDraft.paydays[0]?.dow ?? 5, amount: 0 }); renderPayRows(); });
+$("payCancel").addEventListener("click", () => $("paySheet").hidden = true);
+$("paySave").addEventListener("click", async () => {
+  if (!payDraft.paydays.length) return $("payErr").textContent = "Add at least one paycheck.";
+  const wk = payWeekOf(payDraft, new Date()), raw = $("payThisWeek").value.replace(/[$,\s]/g, "");
+  if (raw === "") delete payDraft.overrides[wk.start]; else payDraft.overrides[wk.start] = Number(raw) || 0;
+  payDraft.paydays.forEach(p => p.name = p.name.trim() || "Paycheck");
+  const before = pay; pay = payDraft;
+  $("paySheet").hidden = true; renderBills(); toast("Paychecks saved.");
+  if (DEMO) return;
+  try{ const r = await api({ action: "setPay", pay }); pay = r.pay || pay; renderBills(); }
+  catch(err){ pay = before; renderBills(); toast("That didn’t save. Try again."); }
+});
+
+const COMMON = ["Electric", "Water", "Phone", "Internet", "Car payment", "Mortgage", "Credit card", "Car insurance"];
+let picked = ""; const bf = { auto: false, repeat: false, grace: 0 };
+function renderAddGrace(){ $("addGrace").innerHTML = GRACE.map(g => `<button type="button" data-g="${g}" aria-pressed="${g === bf.grace}">${g ? g + " days" : "None"}</button>`).join(""); }
+$("addGrace").addEventListener("click", e => { const c = e.target.closest("[data-g]"); if (c){ bf.grace = Number(c.dataset.g); renderAddGrace(); } });
+function renderBillers(){
+  const names = [...new Set([...bills.map(b => b.name), ...COMMON])].slice(0, 10);
+  $("billers").innerHTML = names.map(n => `<button type="button" aria-pressed="${n === picked}">${esc(n)}</button>`).join("")
+    + `<button type="button" data-other="1" aria-pressed="${picked === "__other"}">Other</button>`;
+  $("otherName").hidden = picked !== "__other";
+}
+function syncToggles(){ $("tAuto").setAttribute("aria-checked", String(bf.auto)); $("tRepeat").setAttribute("aria-checked", String(bf.repeat)); }
+$("billers").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  picked = b.dataset.other ? "__other" : b.textContent;
+  const last = bills.filter(x => x.name === picked).sort((a, c) => c.due.localeCompare(a.due))[0];
+  if (last){ bf.auto = !!last.autopay; bf.repeat = !!last.repeats; bf.grace = last.grace || 0; syncToggles(); renderAddGrace(); }
+  renderBillers(); if (picked === "__other") $("otherName").focus();
+});
+$("tAuto").addEventListener("click", () => { bf.auto = !bf.auto; syncToggles(); });
+$("tRepeat").addEventListener("click", () => { bf.repeat = !bf.repeat; syncToggles(); });
+$("openAddBill").addEventListener("click", () => {
+  picked = ""; bf.auto = false; bf.repeat = false; bf.grace = 0; renderAddGrace();
+  $("otherName").value = ""; $("amount").value = ""; $("due").value = ""; $("billErr").textContent = "";
+  renderBillers(); syncToggles(); $("billSheet").hidden = false;
+});
+$("cancelBill").addEventListener("click", () => $("billSheet").hidden = true);
+$("saveBill").addEventListener("click", async () => {
+  const name = picked === "__other" ? $("otherName").value.trim() : picked;
+  const raw = $("amount").value.replace(/[$,\s]/g, ""), amount = raw === "" ? null : Number(raw), due = $("due").value;
+  if (!name) return $("billErr").textContent = "Pick who the bill is from.";
+  if (raw !== "" && !(amount >= 0)) return $("billErr").textContent = "The amount should be a number, like 61.25.";
+  if (!due) return $("billErr").textContent = "Choose the due date.";
+  const bill = { id: "n" + Date.now(), name, amount: amount == null ? null : Math.round(amount * 100) / 100, due, payOn: due, grace: bf.grace, autopay: bf.auto, repeats: bf.repeat, source: "manual" };
+  bills.push(bill); $("billSheet").hidden = true; renderBills(); renderToday();
+  const [, m, d] = due.split("-").map(Number);
+  toast(`${name} added for ${MONS[m - 1]} ${d}. It’s on the board now.`);
+  if (DEMO) return;
+  try{ const r = await api({ action: "addBill", bill }); bill.id = r.bill.id; }
+  catch(err){ bills = bills.filter(b => b !== bill); renderBills(); toast("That bill didn’t save. Try again."); }
+});
+
+load();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

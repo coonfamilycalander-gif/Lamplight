@@ -1,0 +1,162 @@
+[
+  {
+    "title": "Chicken Pot Pie",
+    "time": "1 hr", "serves": "6", "tags": ["Dinner", "Comfort food"],
+    "ingredients": [
+      {"qty": "2 cups", "item": "Cooked chicken, shredded"},
+      {"qty": "12 oz bag", "item": "Frozen peas and carrots"},
+      {"qty": "1/3 cup", "item": "Butter"},
+      {"qty": "1/3 cup", "item": "Flour"},
+      {"qty": "1/2", "item": "Onion, chopped"},
+      {"qty": "1 3/4 cups", "item": "Chicken broth"},
+      {"qty": "2/3 cup", "item": "Milk"},
+      {"qty": "2", "item": "Refrigerated pie crusts"},
+      {"qty": "", "item": "Salt and pepper"}
+    ],
+    "steps": [
+      "Heat the oven to 425°F.",
+      "Melt the butter in a saucepan and cook the onion for 2 minutes. Stir in the flour, salt and pepper.",
+      "Whisk in the broth and milk and simmer, stirring, until thick.",
+      "Stir in the chicken and the peas and carrots.",
+      "Line a pie plate with one crust, pour in the filling, and top with the second crust. Pinch the edges and cut a few slits.",
+      "Bake 30 to 35 minutes, until golden. Let it rest 5 minutes before serving."
+    ]
+  },
+  {
+    "title": "Banana Bread",
+    "time": "1 hr 10 min", "serves": "1 loaf", "tags": ["Baking", "Breakfast"],
+    "ingredients": [
+      {"qty": "3", "item": "Ripe bananas"},
+      {"qty": "1/3 cup", "item": "Butter, melted"},
+      {"qty": "3/4 cup", "item": "Sugar"},
+      {"qty": "1", "item": "Egg"},
+      {"qty": "1 tsp", "item": "Vanilla"},
+      {"qty": "1 tsp", "item": "Baking soda"},
+      {"qty": "pinch", "item": "Salt"},
+      {"qty": "1 1/2 cups", "item": "Flour"}
+    ],
+    "steps": [
+      "Heat the oven to 350°F and grease a loaf pan.",
+      "Mash the bananas in a bowl and stir in the melted butter.",
+      "Mix in the sugar, egg and vanilla, then the baking soda and salt.",
+      "Fold in the flour until just combined.",
+      "Bake 55 to 65 minutes, until a toothpick comes out clean."
+    ]
+  },
+  {
+    "title": "Baked Ziti",
+    "time": "50 min", "serves": "8", "tags": ["Dinner", "Feeds a crowd"],
+    "ingredients": [
+      {"qty": "1 lb", "item": "Ziti"},
+      {"qty": "1 lb", "item": "Italian sausage or ground beef"},
+      {"qty": "24 oz jar", "item": "Marinara sauce"},
+      {"qty": "15 oz", "item": "Ricotta"},
+      {"qty": "2 cups", "item": "Shredded mozzarella"},
+      {"qty": "1/2 cup", "item": "Grated Parmesan"},
+      {"qty": "1", "item": "Egg"}
+    ],
+    "steps": [
+      "Heat the oven to 375°F. Boil the ziti 2 minutes less than the package says and drain.",
+      "Brown the meat, drain the fat, and stir in the marinara.",
+      "Mix the ricotta, egg and half the Parmesan.",
+      "Layer pasta, meat sauce and ricotta in a 9×13 dish. Top with mozzarella and the rest of the Parmesan.",
+      "Cover with foil and bake 20 minutes, then uncover and bake 15 more."
+    ]
+  },
+  {
+    "title": "Buttermilk Pancakes",
+    "time": "25 min", "serves": "4", "tags": ["Breakfast"],
+    "ingredients": [
+      {"qty": "2 cups", "item": "Flour"},
+      {"qty": "2 tbsp", "item": "Sugar"},
+      {"qty": "2 tsp", "item": "Baking powder"},
+      {"qty": "1/2 tsp", "item": "Baking soda"},
+      {"qty": "1/2 tsp", "item": "Salt"},
+      {"qty": "2 cups", "item": "Buttermilk"},
+      {"qty": "2", "item": "Eggs"},
+      {"qty": "3 tbsp", "item": "Butter, melted"}
+    ],
+    "steps": [
+      "Whisk the flour, sugar, baking powder, baking soda and salt.",
+      "In another bowl, whisk the buttermilk, eggs and melted butter.",
+      "Stir the wet into the dry until just mixed. A few lumps are fine.",
+      "Cook 1/4 cup at a time on a buttered griddle over medium heat. Flip when bubbles form on top."
+    ]
+  },
+  {
+    "title": "Taco Night",
+    "time": "25 min", "serves": "4", "tags": ["Dinner", "Quick"],
+    "ingredients": [
+      {"qty": "1 lb", "item": "Ground beef"},
+      {"qty": "1 packet", "item": "Taco seasoning"},
+      {"qty": "12", "item": "Taco shells"},
+      {"qty": "", "item": "Shredded lettuce"},
+      {"qty": "2", "item": "Tomatoes, diced"},
+      {"qty": "1 cup", "item": "Shredded cheddar"},
+      {"qty": "", "item": "Sour cream"},
+      {"qty": "", "item": "Salsa"}
+    ],
+    "steps": [
+      "Brown the beef and drain the fat.",
+      "Stir in the taco seasoning and 2/3 cup water. Simmer 5 minutes.",
+      "Warm the shells in a 350°F oven for 5 minutes.",
+      "Set out the toppings and let everyone build their own."
+    ]
+  },
+  {
+    "title": "Sunday Pot Roast",
+    "time": "8 hr (slow cooker)", "serves": "6", "tags": ["Dinner", "Slow cooker", "Sunday"],
+    "ingredients": [
+      {"qty": "3 lb", "item": "Chuck roast"},
+      {"qty": "1 lb", "item": "Baby potatoes"},
+      {"qty": "4", "item": "Carrots, cut in chunks"},
+      {"qty": "1", "item": "Onion, quartered"},
+      {"qty": "1 cup", "item": "Beef broth"},
+      {"qty": "1 packet", "item": "Onion soup mix"},
+      {"qty": "", "item": "Salt and pepper"}
+    ],
+    "steps": [
+      "Season the roast and sear it on all sides in a hot pan.",
+      "Put the potatoes, carrots and onion in the slow cooker and set the roast on top.",
+      "Whisk the broth and soup mix and pour it over.",
+      "Cook on low 8 hours, before church, so it's ready when you get home."
+    ]
+  },
+  {
+    "title": "Chocolate Chip Cookies",
+    "time": "30 min", "serves": "3 dozen", "tags": ["Baking", "Dessert"],
+    "ingredients": [
+      {"qty": "1 cup", "item": "Butter, softened"},
+      {"qty": "3/4 cup", "item": "Sugar"},
+      {"qty": "3/4 cup", "item": "Brown sugar"},
+      {"qty": "2", "item": "Eggs"},
+      {"qty": "1 tsp", "item": "Vanilla"},
+      {"qty": "2 1/4 cups", "item": "Flour"},
+      {"qty": "1 tsp", "item": "Baking soda"},
+      {"qty": "1 tsp", "item": "Salt"},
+      {"qty": "2 cups", "item": "Chocolate chips"}
+    ],
+    "steps": [
+      "Heat the oven to 375°F.",
+      "Beat the butter and both sugars until creamy. Beat in the eggs and vanilla.",
+      "Mix in the flour, baking soda and salt, then stir in the chips.",
+      "Drop rounded tablespoons onto an ungreased sheet.",
+      "Bake 9 to 11 minutes, until golden at the edges."
+    ]
+  },
+  {
+    "title": "Cranberry Sauce",
+    "time": "15 min", "serves": "8", "tags": ["Thanksgiving", "Side"],
+    "ingredients": [
+      {"qty": "12 oz", "item": "Fresh cranberries"},
+      {"qty": "1 cup", "item": "Sugar"},
+      {"qty": "1 cup", "item": "Water"},
+      {"qty": "1", "item": "Orange, zested"}
+    ],
+    "steps": [
+      "Bring the sugar and water to a boil, stirring until the sugar dissolves.",
+      "Add the cranberries and simmer about 10 minutes, until most have popped.",
+      "Stir in the orange zest. It thickens as it cools."
+    ]
+  }
+]
