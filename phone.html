@@ -206,6 +206,18 @@ input:focus{ outline:none; border-color:var(--gold); }
 .pay-row .chips button[aria-pressed="true"]{ background:var(--ink); color:var(--card); }
 .link-add{ font-weight:700; color:var(--ink-2); min-height:44px; margin:.2rem 0 1rem; }
 
+/* Staples */
+.staples{ background:var(--card); border-radius:18px; padding:.8rem .9rem .9rem; margin-bottom:.9rem; }
+.st-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:.5rem; }
+.st-head b{ font-size:1.05rem; }
+.st-head small{ display:block; color:var(--ink-2); font-size:.85rem; font-weight:400; }
+.st-chips button{ background:color-mix(in srgb, var(--ink) 7%, transparent); }
+.st-chips button[aria-pressed="true"]{ background:var(--green); color:#fff; }
+.st-chips button[aria-pressed="true"]::before{ content:"✓"; margin-right:.1rem; }
+.st-chips.editing button::after{ content:"✕"; margin-left:.35rem; opacity:.7; }
+.st-add{ margin:.7rem 0 0; }
+.list-label{ margin:.4rem .3rem .5rem; font-weight:700; color:var(--ink-2); }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -244,6 +256,15 @@ input:focus{ outline:none; border-color:var(--gold); }
 <section class="page" id="p-lists" hidden>
   <header><h1>Lists</h1></header>
   <div class="list-tabs" id="listTabs" role="tablist"></div>
+  <div class="staples" id="staples" hidden>
+    <div class="st-head"><span><b>Staples</b><small id="stHint">Tap what you need this trip.</small></span><button class="link" id="stEdit">Edit</button></div>
+    <div class="chips st-chips" id="stChips"></div>
+    <form class="adder st-add" id="stAdder" autocomplete="off" hidden>
+      <input type="text" id="stInput" placeholder="Add a staple, like Orange juice" aria-label="New staple">
+      <button class="btn" type="submit">Add</button>
+    </form>
+  </div>
+  <p class="list-label" id="oneOffLabel" hidden>Something else</p>
   <form class="adder" id="adder" autocomplete="off">
     <input type="text" id="addItem" enterkeyhint="done" aria-label="Item to add">
     <button class="btn" type="submit">Add</button>
@@ -455,6 +476,7 @@ function sampleLists(){
   ];
 }
 
+let staples = DEMO ? { id: "staples", items: ["Milk","Eggs","Bread","Butter","Cheese","Coffee","Bananas","Apples","Lettuce","Onions","Potatoes","Chicken","Ground beef","Pasta","Rice","Cereal","Yogurt","Paper towels","Toilet paper","Dish soap"].map((t, i) => ({ id: "st" + i, title: t })) } : null;
 let me = DEMO ? (SAMPLE_PEOPLE[(params.get("who") || "mom").toLowerCase()] || SAMPLE_PEOPLE.mom) : { name: "", can: ["today"] };
 let events = DEMO ? sampleEvents() : [];
 let lists = DEMO ? sampleLists() : [];
@@ -492,6 +514,7 @@ async function load(){
       if (!d.ok) throw new Error(d.error);
       me = d.me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
       pay = d.pay || pay;
+      staples = d.staples || null;
       homework = d.homework || homework;
       photos = d.photos || photos;
       events = (d.events || []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
@@ -568,7 +591,10 @@ function renderLists(){
   const l = activeList();
   $("listTabs").innerHTML = lists.map(x => `<button role="tab" data-list="${esc(x.id)}" aria-selected="${l && x.id === l.id}">${esc(x.title)}<span class="n">${x.items.filter(i => !i.done).length}</span></button>`).join("");
   if (!l){ $("items").innerHTML = `<p class="empty">No lists yet.</p>`; return; }
-  $("addItem").placeholder = `Add to ${l.title}`;
+  const isShop = /shop|grocer/i.test(l.title) && staples;
+  $("staples").hidden = !isShop; $("oneOffLabel").hidden = !isShop;
+  if (isShop) renderStaples(l);
+  $("addItem").placeholder = isShop ? "A one-off, like Birthday candles" : `Add to ${l.title}`;
   const sorted = [...l.items.filter(i => !i.done), ...l.items.filter(i => i.done)];
   $("items").innerHTML = sorted.length ? sorted.map(i => `<button class="item${i.done ? " done" : ""}" data-id="${esc(i.id)}" aria-pressed="${i.done}">
       <span class="check">${CHECK}</span><span><span class="t">${esc(i.title)}</span>${i.notes ? `<small>${esc(i.notes)}</small>` : ""}</span>
@@ -597,6 +623,52 @@ $("adder").addEventListener("submit", async e => {
     try{ const r = await api({ action: "add", listId: l.id, title: it.title }); it.id = r.task.id; }
     catch(err){ l.items = l.items.filter(x => x !== it); renderLists(); toast(`${it.title} didn’t save. Try again.`); }
   }
+});
+
+/* ---------- Staples: one tap adds to Shopping, tap again to take it off ---------- */
+let stEditing = false;
+const sameItem = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+function renderStaples(shop){
+  $("stChips").classList.toggle("editing", stEditing);
+  $("stEdit").textContent = stEditing ? "Done" : "Edit";
+  $("stHint").textContent = stEditing ? "Tap one to remove it, or add a new one." : "Tap what you need this trip.";
+  $("stAdder").hidden = !stEditing;
+  $("stChips").innerHTML = staples.items.map(st => {
+    const on = !stEditing && shop.items.some(i => !i.done && sameItem(i.title, st.title));
+    return `<button type="button" data-st="${esc(st.id)}" aria-pressed="${on}">${esc(st.title)}</button>`;
+  }).join("") || `<span class="hint">No staples yet. Tap Edit to add some.</span>`;
+}
+$("stEdit").addEventListener("click", () => { stEditing = !stEditing; renderLists(); });
+$("stChips").addEventListener("click", async e => {
+  const b = e.target.closest("[data-st]"); if (!b) return;
+  const st = staples.items.find(x => x.id === b.dataset.st); if (!st) return;
+  const shop = activeList();
+  if (stEditing){
+    staples.items = staples.items.filter(x => x !== st); renderLists();
+    toast(`${st.title} removed from staples.`);
+    if (!DEMO) try{ await api({ action: "remove", listId: staples.id, taskId: st.id }); }catch(err){ staples.items.push(st); renderLists(); toast("That didn’t save. Try again."); }
+    return;
+  }
+  const existing = shop.items.find(i => !i.done && sameItem(i.title, st.title));
+  if (existing){
+    shop.items = shop.items.filter(i => i !== existing); renderLists(); renderToday();
+    if (!DEMO) try{ await api({ action: "remove", listId: shop.id, taskId: existing.id }); }catch(err){ shop.items.unshift(existing); renderLists(); toast("That didn’t save. Try again."); }
+    return;
+  }
+  const it = { id: "n" + Math.random().toString(36).slice(2, 8), title: st.title, by: me.name, done: false };
+  shop.items.unshift(it); renderLists(); renderToday();
+  if (!DEMO) try{ const r = await api({ action: "add", listId: shop.id, title: it.title }); it.id = r.task.id; }
+    catch(err){ shop.items = shop.items.filter(x => x !== it); renderLists(); toast(`${it.title} didn’t save. Try again.`); }
+});
+$("stAdder").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("stInput").value.trim(); if (!v) return;
+  const title = v[0].toUpperCase() + v.slice(1);
+  if (staples.items.some(x => sameItem(x.title, title))) return toast(`${title} is already a staple.`);
+  const st = { id: "n" + Date.now(), title };
+  staples.items.push(st); $("stInput").value = ""; renderLists();
+  if (!DEMO) try{ const r = await api({ action: "add", listId: staples.id, title }); st.id = r.task.id; }
+    catch(err){ staples.items = staples.items.filter(x => x !== st); renderLists(); toast("That didn’t save. Try again."); }
 });
 
 /* ===================== Add to the calendar ===================== */
