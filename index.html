@@ -1762,18 +1762,10 @@ async function showNextPhoto(){
   let a = null, tries = 0;
   while (!a && tries++ < photoList.length){ a = await loadImg(photoList[photoIdx++ % photoList.length]); }
   if (!a) return;
-  let html;
-  if (isPortrait(a)){
-    const b = photoList.length > 2 ? await loadImg(photoList[photoIdx % photoList.length]) : null;
-    if (b && isPortrait(b)){
-      photoIdx++;
-      html = `<div class="bg" style="background-image:url('${a.src}')"></div><div class="fg pair"><img class="cover" src="${a.src}" alt=""><img class="cover" src="${b.src}" alt=""></div>`;
-    } else {
-      html = `<div class="bg" style="background-image:url('${a.src}')"></div><div class="fg"><img class="contain" src="${a.src}" alt=""></div>`;
-    }
-  } else {
-    html = `<div class="fg"><img class="cover" src="${a.src}" alt=""></div>`;
-  }
+  // Tall photos show whole, one at a time, over a soft blurred copy of themselves. Wide photos fill the screen.
+  const html = isPortrait(a)
+    ? `<div class="bg" style="background-image:url('${a.src}')"></div><div class="fg"><img class="contain" src="${a.src}" alt=""></div>`
+    : `<div class="fg"><img class="cover" src="${a.src}" alt=""></div>`;
   const slides = document.querySelectorAll(".slide");
   const next = slides[slideFlip], prev = slides[1 - slideFlip];
   next.innerHTML = html; void next.offsetWidth;
