@@ -96,6 +96,15 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .wx-day .pp{ font-size:.8rem; color:var(--rain); font-weight:700; min-height:1.1em; }
 .wx-empty{ color:var(--ink-2); font-size:.95rem; }
 
+/* Celebrations */
+.celebrate{ text-align:center; background:linear-gradient(160deg, color-mix(in srgb, var(--gold) 34%, var(--panel)), var(--panel)); }
+.cel-burst{ font-size:1.6rem; letter-spacing:.3rem; }
+.cel-title{ font-family:var(--font-display); font-weight:600; font-size:1.35rem; line-height:1.25; margin-top:.2rem; }
+.cel-sub{ font-size:.9rem; color:var(--ink-2); font-weight:700; margin-top:.15rem; }
+.cds.make-room{ display:none !important; }
+.side{ overflow:hidden; }
+.celebrate .cel-burst + .cel-title{ margin-top:.3rem; }
+
 /* Countdowns */
 .cds{ display:flex; flex-direction:column; gap:.55rem; }
 .cd{ display:flex; align-items:center; gap:.85rem; }
@@ -522,6 +531,7 @@ body.photo-mode .amb-corner{ display:block; }
       <div class="date" id="date"></div>
     </button>
     <section class="panel" id="weather" aria-label="Weather"></section>
+    <section class="panel celebrate" id="celebrate" aria-label="Celebrations" hidden></section>
     <section class="panel cds" id="countdowns" aria-label="Countdowns" hidden></section>
     <section class="panel verse" id="verse" aria-label="Verse of the day"></section>
   </aside>
@@ -1210,14 +1220,14 @@ function renderWeek(){
     for (const e of evs){
       const color = cals[e.calKey]?.color || "#888";
       if (e.allDay){
-        items += `<div class="ev allday" style="--c:${color}"><span class="ev-title">${esc(maskTitle(e.title))}</span></div>`;
+        items += `<div class="ev allday" style="--c:${color}"><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
         continue;
       }
       const past = isToday && new Date(e.end) <= now;
       if (isToday && !past && !nowPlaced){ items += `<div class="now" aria-hidden="true"></div>`; nowPlaced = true; }
       items += `<div class="ev${past ? " past" : ""}" style="--c:${color}">
           <span class="ev-time">${timeLabel(e, day, isToday)}</span>
-          <span class="ev-title">${esc(maskTitle(e.title))}</span>
+          <span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span>
           ${isToday && e.location ? `<span class="ev-loc">${esc(e.location)}</span>` : ""}
         </div>`;
     }
@@ -1281,9 +1291,9 @@ function renderCountdowns(){
   if (!list.length){ el.hidden = true; return; }
   el.hidden = false;
   el.innerHTML = list.map(c => {
-    if (c.n === 0) return `<div class="cd"><span class="cd-n word">Today</span><span class="cd-t"><b>${esc(c.title)}</b></span></div>`;
-    if (c.n === 1) return `<div class="cd"><span class="cd-n word">Tomorrow</span><span class="cd-t"><b>${esc(c.title)}</b></span></div>`;
-    return `<div class="cd"><span class="cd-n">${c.n}</span><span class="cd-t"><b>${esc(c.title)}</b><small>days to go</small></span></div>`;
+    if (c.n === 0) return `<div class="cd"><span class="cd-n word">Today</span><span class="cd-t"><b>${esc(decorate(c.title))}</b></span></div>`;
+    if (c.n === 1) return `<div class="cd"><span class="cd-n word">Tomorrow</span><span class="cd-t"><b>${esc(decorate(c.title))}</b></span></div>`;
+    return `<div class="cd"><span class="cd-n">${c.n}</span><span class="cd-t"><b>${esc(decorate(c.title))}</b><small>days to go</small></span></div>`;
   }).join("");
 }
 
@@ -1338,7 +1348,7 @@ function renderNext(){
   const s = new Date(upcoming.start), diff = Math.round((startOfDay(s) - today) / 86400000);
   const when = diff === 0 ? `today at ${fmtTime(s)}` : diff === 1 ? `tomorrow at ${fmtTime(s)}` : diff < 7 ? `${DAYNAMES[s.getDay()]} at ${fmtTime(s)}` : `${MONSHORT[s.getMonth()]} ${s.getDate()} at ${fmtTime(s)}`;
   el.style.setProperty("--c", cals[upcoming.calKey]?.color || "var(--gold)");
-  el.innerHTML = `<i></i><span>Next: ${esc(upcoming.title)}, ${when}</span>`;
+  el.innerHTML = `<i></i><span>Next: ${esc(decorate(upcoming.title))}, ${when}</span>`;
   corner.style.setProperty("--c", cals[upcoming.calKey]?.color || "var(--gold)");
   corner.innerHTML = el.innerHTML;
 }
@@ -1362,7 +1372,7 @@ $("status").addEventListener("click", () => { loadBoard(true); loadWeather(); })
 
 /* ===================== Render loop ===================== */
 function renderAll(){
-  renderWeek(); renderCountdowns(); renderLegend(); renderStatus(); renderNext();
+  renderWeek(); renderCountdowns(); renderLegend(); renderStatus(); renderNext(); renderCelebrate();
 }
 
 let lastMinute = -1, lastDay = ymd(new Date());
@@ -1387,6 +1397,39 @@ document.addEventListener("visibilitychange", () => {
 
 let resizeT;
 window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (view === "week") renderWeek(); }, 200); });
+
+/* ===================== Celebrations: emoji for birthdays, anniversaries and holidays ===================== */
+const CELEBRATE = [
+  // anywhere in the title
+  [/\b(birthday|bday|b-day)\b/i, "🎂"], [/\banniversary\b/i, "💍"], [/\bwedding\b/i, "💒"],
+  [/\bgraduation\b/i, "🎓"], [/\b(baby shower|bridal shower)\b/i, "🎁"], [/\bretirement\b/i, "🎉"], [/\bparty\b/i, "🎉"],
+  // holidays: only when the title is the holiday itself, so "Christmas shopping" stays plain
+  [/^christmas( eve| day)?$/i, "🎄"], [/^thanksgiving( day)?$/i, "🦃"], [/^new year[’']?s?( eve| day)?$/i, "🎆"],
+  [/^(independence day|fourth of july|4th of july)$/i, "🎆"], [/^valentine[’']?s day$/i, "❤️"],
+  [/^mother[’']?s day$/i, "💐"], [/^father[’']?s day$/i, "👔"], [/^easter( sunday)?$/i, "🌷"], [/^halloween$/i, "🎃"]
+];
+function celebrateEmoji(title){
+  for (const [re, em] of CELEBRATE) if (re.test(title)) return em;
+  return "";
+}
+function decorate(title){
+  const t = String(title || ""), em = celebrateEmoji(t);
+  if (!em || /^\p{Extended_Pictographic}/u.test(t)) return t;
+  return em + " " + t;
+}
+const isCelebration = title => /\b(birthday|bday|b-day|anniversary)\b/i.test(title || "");
+
+/* A celebration card in the sidebar on the day itself (and the day before). */
+function renderCelebrate(){
+  const el = $("celebrate"); if (!el) return;
+  const cals = calMap();
+  const now = eventsForDay(startOfDay(new Date())).filter(e => isCelebration(e.title) && !cals[e.calKey]?.hidden);
+  el.hidden = !now.length;
+  $("countdowns").classList.toggle("make-room", now.length > 0);   // the card takes the countdowns' spot for the day
+  if (!now.length) return;
+  el.innerHTML = `<div class="cel-burst" aria-hidden="true">🎉 🎈 🎊</div>` +
+    now.map(e => `<div class="cel-title">${esc(decorate(e.title))}</div>`).join("") + `<div class="cel-sub">Today</div>`;
+}
 
 /* ===================== Views: Week, Lists, Recipes ===================== */
 let view = "week", recipeOpen = false;
@@ -1900,7 +1943,7 @@ async function renderMonth(){
       const shown = evs.slice(0, 3);
       html += `<button class="mday${out ? " out" : ""}${ymd(day) === todayStr ? " today" : ""}" data-day="${ymd(day)}" aria-label="${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}, ${evs.length} event${evs.length === 1 ? "" : "s"}">
         <span class="n">${day.getDate()}</span>
-        ${shown.map(e => `<span class="me${e.allDay ? " all" : ""}" style="--c:${cals[e.calKey]?.color || "#888"}"><i></i>${e.allDay ? "" : `<b>${shortTime(new Date(e.start))}</b>`}<span>${esc(maskTitle(e.title))}</span></span>`).join("")}
+        ${shown.map(e => `<span class="me${e.allDay ? " all" : ""}" style="--c:${cals[e.calKey]?.color || "#888"}"><i></i>${e.allDay ? "" : `<b>${shortTime(new Date(e.start))}</b>`}<span>${esc(decorate(maskTitle(e.title)))}</span></span>`).join("")}
         ${evs.length > 3 ? `<span class="mm">+${evs.length - 3} more</span>` : ""}
       </button>`;
     }
@@ -1920,7 +1963,7 @@ $("monthGrid").addEventListener("click", e => {
   $("dayList").innerHTML = evs.length ? evs.map(ev => {
     const c = cals[ev.calKey] || {}, s0 = new Date(ev.start), e0 = new Date(ev.end);
     return `<div class="row" style="--c:${c.color || "#888"}"><span class="t">${ev.allDay ? "All day" : timeRange(s0, e0)}</span>
-      <div><div class="w"><i></i><span>${esc(maskTitle(ev.title))}</span></div><div class="l">${esc(c.name || "")}${ev.location ? ", " + esc(ev.location) : ""}</div></div></div>`;
+      <div><div class="w"><i></i><span>${esc(decorate(maskTitle(ev.title)))}</span></div><div class="l">${esc(c.name || "")}${ev.location ? ", " + esc(ev.location) : ""}</div></div></div>`;
   }).join("") : `<p class="empty">Nothing on the calendar.</p>`;
   openSheet("daySheet");
 });
