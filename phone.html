@@ -552,6 +552,27 @@ $("tabbar").addEventListener("click", e => { const b = e.target.closest("button[
 
 function renderAll(){ renderToday(); renderLists(); renderHomework(); renderPhotos(); renderBills(); renderAdd(); }
 
+/* ===================== Celebrations: emoji for birthdays, anniversaries and holidays ===================== */
+const CELEBRATE = [
+  // anywhere in the title
+  [/\b(birthday|bday|b-day)\b/i, "🎂"], [/\banniversary\b/i, "💍"], [/\bwedding\b/i, "💒"],
+  [/\bgraduation\b/i, "🎓"], [/\b(baby shower|bridal shower)\b/i, "🎁"], [/\bretirement\b/i, "🎉"], [/\bparty\b/i, "🎉"],
+  // holidays: only when the title is the holiday itself, so "Christmas shopping" stays plain
+  [/^christmas( eve| day)?$/i, "🎄"], [/^thanksgiving( day)?$/i, "🦃"], [/^new year[’']?s?( eve| day)?$/i, "🎆"],
+  [/^(independence day|fourth of july|4th of july)$/i, "🎆"], [/^valentine[’']?s day$/i, "❤️"],
+  [/^mother[’']?s day$/i, "💐"], [/^father[’']?s day$/i, "👔"], [/^easter( sunday)?$/i, "🌷"], [/^halloween$/i, "🎃"]
+];
+function celebrateEmoji(title){
+  for (const [re, em] of CELEBRATE) if (re.test(title)) return em;
+  return "";
+}
+function decorate(title){
+  const t = String(title || ""), em = celebrateEmoji(t);
+  if (!em || /^\p{Extended_Pictographic}/u.test(t)) return t;
+  return em + " " + t;
+}
+const isCelebration = title => /\b(birthday|bday|b-day|anniversary)\b/i.test(title || "");
+
 /* ===================== Today ===================== */
 function renderToday(){
   const now = new Date(), h = now.getHours();
@@ -561,7 +582,7 @@ function renderToday(){
   const day = n => events.filter(e => ymd(e.start) === ymd(addDays(today(), n))).sort((a, b) => a.start - b.start);
   const row = e => `<div class="ev${e.end <= now ? " past" : ""}" style="--c:${cal(e.cal).color}">
       <span class="tm">${e.allDay ? "All day" : fmtTime(e.start)}</span>
-      <div><div class="ti"><i></i><span>${esc(e.title)}</span></div><div class="wh">${esc(cal(e.cal).name)}${e.where ? `, ${esc(e.where)}` : ""}</div></div></div>`;
+      <div><div class="ti"><i></i><span>${esc(decorate(e.title))}</span></div><div class="wh">${esc(cal(e.cal).name)}${e.where ? `, ${esc(e.where)}` : ""}</div></div></div>`;
   const t0 = day(0), t1 = day(1);
   $("todayList").innerHTML = t0.length ? t0.map(row).join("") : `<p class="empty">Nothing on the calendar today.</p>`;
   $("tomorrowList").innerHTML = t1.length ? t1.map(row).join("") : `<p class="empty">Nothing on the calendar tomorrow.</p>`;
