@@ -173,16 +173,17 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .free{ margin:.2rem .3rem; color:var(--ink-3); font-size:1rem; }
 
 /* Footer */
-.foot{ grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:.4rem 1.3rem; font-size:.98rem; padding:0 .3rem; }
+.foot{ grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:.4rem .85rem; font-size:.98rem; padding:0 .3rem; }
 .who{ display:flex; align-items:center; gap:.45rem; font-weight:700; }
 .who i{ width:.85rem; height:.85rem; border-radius:50%; background:var(--c); }
 .status{ margin-left:auto; color:var(--ink-2); font-size:.92rem; padding:.3rem .2rem; }
 .status.warn{ color:var(--gold); font-weight:700; }
 .foot-btn{ color:var(--ink-2); font-size:.92rem; font-weight:700; padding:.3rem .2rem; }
 .tools{ display:flex; gap:4px; padding:4px; border-radius:14px; background:var(--panel); }
-.tools button{ min-height:48px; padding:.4rem 1rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); display:flex; align-items:center; gap:.4rem; }
+.tools button{ min-height:48px; padding:.4rem .85rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); display:flex; align-items:center; gap:.4rem; }
 .tools button .count{ min-width:1.4rem; height:1.4rem; border-radius:999px; background:var(--gold); color:#1D2B3A; font-size:.8rem; display:grid; place-items:center; padding:0 .3rem; }
-.foot .who{ font-size:.92rem; }
+.foot .who{ font-size:.88rem; gap:.35rem; }
+.foot .who i{ width:.7rem; height:.7rem; }
 
 /* Timers */
 .timers{
@@ -287,8 +288,35 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .view{ flex:1; min-height:0; display:flex; flex-direction:column; background:var(--today); border-radius:20px; padding:1.2rem 1.5rem 1rem; }
 
 .tabs{ display:flex; gap:4px; padding:4px; border-radius:14px; background:var(--panel); }
-.tabs button{ min-height:48px; padding:.4rem 1.2rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); }
+.tabs button{ min-height:48px; padding:.4rem .9rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); }
 .tabs button[aria-selected="true"]{ background:var(--gold); color:#1D2B3A; }
+
+/* Month */
+.month-head{ display:flex; align-items:center; gap:.6rem; margin-bottom:.7rem; }
+.month-head h2{ margin:0 auto 0 .3rem; font-family:var(--font-display); font-weight:600; font-size:2rem; }
+.month-head .nav{ min-width:52px; min-height:48px; border-radius:12px; font-size:1.4rem; font-weight:700; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.month-dow{ display:grid; grid-template-columns:repeat(7, 1fr); gap:.35rem; margin-bottom:.35rem; }
+.month-dow span{ font-size:.85rem; font-weight:700; color:var(--ink-2); padding-left:.4rem; }
+.month-grid{ flex:1; min-height:0; display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); grid-auto-rows:minmax(0,1fr); gap:.35rem; }
+.mday{
+  min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:.15rem; text-align:left;
+  padding:.35rem .4rem; border-radius:10px; background:var(--panel);
+}
+.mday.out{ opacity:.45; }
+.mday .n{ font-family:var(--font-display); font-weight:600; font-size:1.05rem; line-height:1; width:1.75rem; height:1.75rem; display:grid; place-items:center; border-radius:50%; flex:none; }
+.mday.today .n{ background:var(--gold); color:#1D2B3A; }
+.mday .me{ display:flex; align-items:center; gap:.3rem; font-size:.78rem; line-height:1.2; white-space:nowrap; overflow:hidden; }
+.mday .me i{ width:.5rem; height:.5rem; border-radius:50%; background:var(--c); flex:none; }
+.mday .me.all{ background:var(--c); color:#fff; border-radius:5px; padding:.05rem .35rem; font-weight:700; }
+.mday .me.all i{ display:none; }
+.mday .me b{ font-weight:700; color:color-mix(in srgb, var(--c) 70%, var(--ink)); }
+.mday .me span{ overflow:hidden; text-overflow:ellipsis; }
+.mday .mm{ font-size:.75rem; font-weight:700; color:var(--ink-2); }
+.day-list .row{ display:grid; grid-template-columns:6.5rem 1fr; gap:.8rem; padding:.7rem 0; border-bottom:1px solid var(--line); }
+.day-list .row .t{ font-weight:700; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+.day-list .row .w{ display:flex; align-items:baseline; gap:.5rem; font-size:1.15rem; font-weight:700; }
+.day-list .row .w i{ width:.75rem; height:.75rem; border-radius:50%; background:var(--c); flex:none; transform:translateY(-.05rem); }
+.day-list .row .l{ color:var(--ink-2); font-size:.95rem; margin:.15rem 0 0 1.25rem; }
 
 /* Lists */
 .list-tabs{ display:flex; flex-wrap:wrap; gap:.5rem; }
@@ -494,6 +522,17 @@ body.photo-mode .amb-corner{ display:block; }
   <div class="main">
     <section class="week" id="week" aria-label="This week"></section>
 
+    <section class="view" id="monthView" aria-label="Month" hidden>
+      <div class="month-head">
+        <h2 id="monthTitle"></h2>
+        <button class="btn" id="monthToday">Today</button>
+        <button class="nav" id="monthPrev" aria-label="Previous month">‹</button>
+        <button class="nav" id="monthNext" aria-label="Next month">›</button>
+      </div>
+      <div class="month-dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+      <div class="month-grid" id="monthGrid"></div>
+    </section>
+
     <section class="view" id="listsView" aria-label="Lists" hidden>
       <div class="list-tabs" id="listTabs" role="tablist" aria-label="Lists"></div>
       <form class="adder" id="adder" autocomplete="off">
@@ -525,6 +564,7 @@ body.photo-mode .amb-corner{ display:block; }
   <footer class="foot">
     <nav class="tabs" role="tablist" aria-label="Board views">
       <button role="tab" data-view="week" aria-selected="true">Week</button>
+      <button role="tab" data-view="month" aria-selected="false">Month</button>
       <button role="tab" data-view="lists" aria-selected="false">Lists</button>
       <button role="tab" data-view="recipes" aria-selected="false">Recipes</button>
       <button role="tab" data-view="bills" aria-selected="false">Bills</button>
@@ -572,6 +612,13 @@ body.photo-mode .amb-corner{ display:block; }
       </section>
       <section id="timerRunning" hidden><h3>Running</h3><div id="runList"></div></section>
     </div>
+  </div>
+</div>
+
+<div class="setup" id="daySheet" hidden role="dialog" aria-modal="true" aria-labelledby="dayTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="dayTitle">Day</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body"><div class="day-list" id="dayList"></div></div>
   </div>
 </div>
 
@@ -1338,12 +1385,14 @@ let view = "week", recipeOpen = false;
 function setView(v){
   view = v;
   $("week").hidden = v !== "week";
+  $("monthView").hidden = v !== "month";
   $("listsView").hidden = v !== "lists";
   $("recipesView").hidden = v !== "recipes";
   $("billsView").hidden = v !== "bills";
-  $("legend").hidden = v !== "week";
+  $("legend").hidden = v !== "week" && v !== "month";
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   if (v === "week") renderWeek();
+  if (v === "month"){ monthOffset = 0; renderMonth(); }
   if (v === "lists"){ renderLists(); loadLists(); }
   if (v === "recipes"){ closeRecipe(); renderRecipes(); }
   if (v === "bills") renderBills();
@@ -1783,6 +1832,69 @@ function stopPhotos(){
   clearInterval(photoTimer); photoTimer = null;
   document.body.classList.remove("photo-mode");
 }
+
+/* ===================== Month view ===================== */
+let monthOffset = 0;
+const monthCache = {};
+function monthGridRange(offset){
+  const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const start = addDays(first, -first.getDay());
+  return { first, start, end: addDays(start, 42) };
+}
+async function monthEvents(r){
+  const key = ymd(r.start);
+  if (DEMO) return board?.events || [];
+  if (monthCache[key] && Date.now() - monthCache[key].at < 5 * 60000) return monthCache[key].events;
+  const url = API_URL + (API_URL.includes("?") ? "&" : "?") + "action=events&key=" + encodeURIComponent(API_KEY) + "&from=" + ymd(r.start) + "&to=" + ymd(r.end);
+  const d = await fetchJson(url);
+  if (!d.ok) throw new Error(d.error || "error");
+  monthCache[key] = { at: Date.now(), events: d.events || [] };
+  return monthCache[key].events;
+}
+function eventsOn(list, day){
+  const dayStr = ymd(day), d0 = startOfDay(day), d1 = addDays(d0, 1), cals = calMap();
+  return list.filter(e => !cals[e.calKey]?.hidden).filter(e => e.allDay
+      ? (e.start <= dayStr && dayStr < e.end)
+      : (new Date(e.start) < d1 && new Date(e.end) > d0))
+    .sort((a, b) => (a.allDay === b.allDay) ? (a.allDay ? a.title.localeCompare(b.title) : new Date(a.start) - new Date(b.start)) : (a.allDay ? -1 : 1));
+}
+const shortTime = d => { let h = d.getHours(); const m = d.getMinutes(), p = h < 12 ? "a" : "p"; h = h % 12 || 12; return S.clock24 ? `${d.getHours()}:${pad(m)}` : (m ? `${h}:${pad(m)}${p}` : `${h}${p}`); };
+let monthList = [];
+async function renderMonth(){
+  const r = monthGridRange(monthOffset), cals = calMap(), todayStr = ymd(new Date());
+  $("monthTitle").textContent = `${MONTHS[r.first.getMonth()]} ${r.first.getFullYear()}`;
+  const draw = list => {
+    monthList = list;
+    let html = "";
+    for (let i = 0; i < 42; i++){
+      const day = addDays(r.start, i), evs = eventsOn(list, day), out = day.getMonth() !== r.first.getMonth();
+      const shown = evs.slice(0, 3);
+      html += `<button class="mday${out ? " out" : ""}${ymd(day) === todayStr ? " today" : ""}" data-day="${ymd(day)}" aria-label="${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}, ${evs.length} event${evs.length === 1 ? "" : "s"}">
+        <span class="n">${day.getDate()}</span>
+        ${shown.map(e => `<span class="me${e.allDay ? " all" : ""}" style="--c:${cals[e.calKey]?.color || "#888"}"><i></i>${e.allDay ? "" : `<b>${shortTime(new Date(e.start))}</b>`}<span>${esc(maskTitle(e.title))}</span></span>`).join("")}
+        ${evs.length > 3 ? `<span class="mm">+${evs.length - 3} more</span>` : ""}
+      </button>`;
+    }
+    $("monthGrid").innerHTML = html;
+  };
+  draw(monthCache[ymd(r.start)]?.events || (monthOffset === 0 ? (board?.events || []) : []));
+  try{ const list = await monthEvents(r); if (view === "month" && ymd(monthGridRange(monthOffset).start) === ymd(r.start)) draw(list); }
+  catch(e){ boardToast("Couldn’t load that month. Check the connection."); }
+}
+$("monthPrev").addEventListener("click", () => { monthOffset--; renderMonth(); });
+$("monthNext").addEventListener("click", () => { monthOffset++; renderMonth(); });
+$("monthToday").addEventListener("click", () => { monthOffset = 0; renderMonth(); });
+$("monthGrid").addEventListener("click", e => {
+  const b = e.target.closest(".mday"); if (!b) return;
+  const day = new Date(b.dataset.day + "T12:00:00"), evs = eventsOn(monthList, day), cals = calMap();
+  $("dayTitle").textContent = `${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}`;
+  $("dayList").innerHTML = evs.length ? evs.map(ev => {
+    const c = cals[ev.calKey] || {}, s0 = new Date(ev.start), e0 = new Date(ev.end);
+    return `<div class="row" style="--c:${c.color || "#888"}"><span class="t">${ev.allDay ? "All day" : timeRange(s0, e0)}</span>
+      <div><div class="w"><i></i><span>${esc(maskTitle(ev.title))}</span></div><div class="l">${esc(c.name || "")}${ev.location ? ", " + esc(ev.location) : ""}</div></div></div>`;
+  }).join("") : `<p class="empty">Nothing on the calendar.</p>`;
+  openSheet("daySheet");
+});
 
 /* ===================== Pop-up sheets and toast ===================== */
 function openSheet(id){ $(id).hidden = false; wake(); }
