@@ -247,6 +247,28 @@ input:focus{ outline:none; border-color:var(--gold); }
 .st-add{ margin:.7rem 0 0; }
 .list-label{ margin:.4rem .3rem .5rem; font-weight:700; color:var(--ink-2); }
 
+/* Bills: plan, all bills, history */
+.plan .stats4{ display:grid; grid-template-columns:1fr 1fr; gap:.6rem .8rem; }
+.plan .stats4 div{ display:flex; flex-direction:column; }
+.plan .stats4 small{ font-size:.82rem; font-weight:700; color:var(--ink-2); }
+.plan .stats4 b{ font-family:var(--font-display); font-weight:600; font-size:1.3rem; font-variant-numeric:lining-nums tabular-nums; white-space:nowrap; }
+.plan .stats4 .short b{ color:var(--red); }
+.plan .stats4 .ok b{ color:var(--green); }
+.bill.est{ opacity:.6; }
+.bill.est .when{ background:transparent; border:2px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+.bill.moved{ opacity:.55; }
+.bill.moved .when{ background:transparent; }
+.bill .pay.ghost{ border-style:dashed; opacity:.5; }
+.biller{ padding:.85rem 1rem; border-bottom:1px solid var(--line); }
+.biller:last-child{ border-bottom:0; }
+.biller .top{ display:flex; justify-content:space-between; align-items:baseline; gap:.6rem; }
+.biller .top b{ font-size:1.08rem; }
+.biller .top span{ font-family:var(--font-display); font-weight:600; font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.biller .meta{ font-size:.88rem; color:var(--ink-2); margin-top:.2rem; line-height:1.4; }
+.biller .meta .warn{ color:var(--red); font-weight:700; }
+.month-total{ display:flex; justify-content:space-between; margin:1.3rem .3rem .5rem; font-weight:700; color:var(--ink-2); }
+.month-total span{ font-variant-numeric:tabular-nums; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -378,6 +400,11 @@ input:focus{ outline:none; border-color:var(--gold); }
 <!-- Bills -->
 <section class="page" id="p-bills" hidden>
   <header><h1>Bills</h1><div class="sub" id="dueLine"></div></header>
+  <div class="seg" id="billSeg" role="group" aria-label="Bills view">
+    <button type="button" data-bv="plan" aria-pressed="true">Plan</button>
+    <button type="button" data-bv="all" aria-pressed="false">All bills</button>
+    <button type="button" data-bv="history" aria-pressed="false">History</button>
+  </div>
   <div id="billList"></div>
   <div class="two-btn"><button class="big" id="openAddBill">Add a bill</button><button class="big ghost" id="openPay">Paychecks</button></div>
 </section>
@@ -503,7 +530,13 @@ function sampleBills(){
     { id: "b8", name: "Car insurance", amount: 210.00, due: d(9), grace: 15, repeats: true },
     { id: "b4", name: "Mortgage", amount: 1850.00, due: d(10), autopay: true, repeats: true },
     { id: "b6", name: "Credit card", amount: null, due: d(17), grace: 0 },
-    { id: "b7", name: "Internet", amount: 89.99, due: d(-3), paid: true, repeats: true }
+    { id: "b7", name: "Internet", amount: 89.99, due: d(-3), paid: true, paidOn: d(-4), repeats: true },
+    { id: "h1", name: "Electric", amount: 138.40, due: d(-27), paid: true, paidOn: d(-28), grace: 10, repeats: true },
+    { id: "h2", name: "Car payment", amount: 389.00, due: d(-26), paid: true, paidOn: d(-26), autopay: true, repeats: true },
+    { id: "h3", name: "Phone", amount: 94.10, due: d(-24), paid: true, paidOn: d(-21), grace: 10, repeats: true },
+    { id: "h4", name: "Mortgage", amount: 1850.00, due: d(-20), paid: true, paidOn: d(-20), autopay: true, repeats: true },
+    { id: "h5", name: "Internet", amount: 89.99, due: d(-33), paid: true, paidOn: d(-33), repeats: true },
+    { id: "h6", name: "Water", amount: 58.75, due: d(-55), paid: true, paidOn: d(-40), grace: 15 }
   ].map(b => ({ ...b, payOn: b.due }));
 }
 function samplePay(){
@@ -1180,31 +1213,63 @@ function payWeekOf(p, day){
   if (p.overrides && p.overrides[s] != null) income = Number(p.overrides[s]);
   return { start: s, end: e, startDate: start, income };
 }
-/* Groups unpaid bills by the pay week they're planned in ("pay on" date). Anything behind lands in this week. */
+/* ---------- Estimates: repeating bills projected ahead (about three months) so future paychecks show them ---------- */
+function addMonthYmd(v){
+  const [y, m, d] = v.split("-").map(Number), dt = new Date(y, m, d);
+  if (dt.getDate() !== d) dt.setDate(0);
+  return ymd(dt);
+}
+function estimatedBills(horizon = 95){
+  const end = ymd(addDays(today(), horizon)), out = [], byName = {};
+  for (const b of bills) (byName[b.name.toLowerCase()] = byName[b.name.toLowerCase()] || []).push(b);
+  for (const key in byName){
+    const list = byName[key].sort((a, b) => a.due.localeCompare(b.due)), last = list[list.length - 1];
+    if (!last.repeats) continue;
+    let due = addMonthYmd(last.due);
+    while (due <= end){
+      const near = list.some(b => Math.abs((ymdToDate(b.due) - ymdToDate(due)) / 86400000) <= 10);
+      if (!near && due >= ymd(today())) out.push({ id: "est-" + key + due, name: last.name, amount: last.amount, due, payOn: due,
+        grace: last.grace || 0, autopay: last.autopay, repeats: true, est: true });
+      due = addMonthYmd(due);
+    }
+  }
+  return out;
+}
+
+/* Groups bills by the pay week they're planned in. Paid ones count in the week they were paid. */
 function billPlan(weeks = 4){
   const hasPay = !!(pay && pay.paydays && pay.paydays.length);
   const P = hasPay ? pay : { paydays: [{ name: "", dow: new Date().getDay(), amount: 0 }], overrides: {} };
   const periods = []; let w = payWeekOf(P, new Date());
-  for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
+  for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [], paidBills: [], moved: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
   const later = [];
-  for (const b of bills.filter(x => !x.paid)){
-    const on = b.payOn || b.due;
-    const p = on < periods[0].start ? periods[0] : periods.find(x => on >= x.start && on < x.end);
+  const find = on => on < periods[0].start ? periods[0] : periods.find(x => on >= x.start && on < x.end);
+  for (const b of bills.concat(estimatedBills())){
+    if (b.paid){ const p = b.paidOn && periods.find(x => b.paidOn >= x.start && b.paidOn < x.end); if (p) p.paidBills.push(b); continue; }
+    const on = b.payOn || b.due, p = find(on);
     (p ? p.bills : later).push(b);
+    if (on > b.due){ const pd = find(b.due); if (pd && pd !== p) pd.moved.push(b); }      // deferred: note it where it was due
   }
   for (const p of periods){
     p.bills.sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due));
     p.total = p.bills.reduce((t, b) => t + (b.amount || 0), 0);
+    p.paid = p.paidBills.reduce((t, b) => t + (b.amount || 0), 0);
     p.unknown = p.bills.filter(b => b.amount == null).length;
-    p.left = p.income - p.total;
+    p.left = p.income - p.total - p.paid;
   }
+  later.sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due));
   return { hasPay, periods, later };
 }
 function billTags(b){
   const t = ymd(today()), tags = [], ge = graceEnd(b), on = b.payOn || b.due;
-  if (b.paid) return tags;
+  if (b.est) return [`<span>Estimate</span>`].concat(b.autopay ? ["<span>Autopay</span>"] : []);
+  if (b.paid){
+    if (b.paidOn) tags.push(`<span>Paid ${shortDate(b.paidOn)}</span>`);
+    if (b.paidOn && b.paidOn > ge && !b.autopay) tags.push(`<span class="warn">Paid late</span>`);
+    return tags;
+  }
   if (t > b.due) tags.push(t <= ge ? `<span class="warn">Late, grace until ${shortDate(ge)}</span>` : `<span class="warn">Past due</span>`);
-  if (on !== b.due) tags.push(`<span>Due ${shortDate(b.due)}</span>`);
+  if (on > b.due) tags.push(`<span>Deferred from ${shortDate(b.due)}</span>`);
   if (on > ge && !b.autopay) tags.push(`<span class="warn">After the grace period</span>`);
   if (b.autopay) tags.push("<span>Autopay</span>");
   if (b.repeats) tags.push("<span>Every month</span>");
@@ -1212,43 +1277,95 @@ function billTags(b){
   return tags;
 }
 function billRow(b){
-  const on = b.payOn || b.due, dt = ymdToDate(b.paid ? b.due : on), n = daysTo(on);
-  const cls = b.paid ? "paid" : ymd(today()) > graceEnd(b) && !b.autopay ? "late" : n <= 2 ? "soon" : "";
+  const on = b.payOn || b.due, dt = ymdToDate(b.paid ? (b.paidOn || b.due) : on), n = daysTo(on);
+  const cls = b.est ? "est" : b.paid ? "paid" : ymd(today()) > graceEnd(b) && !b.autopay ? "late" : n <= 2 ? "soon" : "";
   const tags = billTags(b);
   return `<div class="bill ${cls}" data-id="${esc(b.id)}">
     <div class="when"><span>${DSHORT[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${MONS[dt.getMonth()]}</span></div>
     <div><div class="bname">${esc(b.name)}</div>${tags.length ? `<div class="tags">${tags.join("")}</div>` : ""}</div>
     <span class="amt${b.amount == null ? " none" : ""}">${b.amount == null ? "—" : money(b.amount)}</span>
-    <button class="pay" aria-pressed="${!!b.paid}" aria-label="${b.paid ? "Mark " + esc(b.name) + " not paid" : "Mark " + esc(b.name) + " paid"}">${CHECK}</button></div>`;
+    ${b.est ? `<span class="pay ghost" aria-hidden="true"></span>` : `<button class="pay" aria-pressed="${!!b.paid}" aria-label="${b.paid ? "Mark " + esc(b.name) + " not paid" : "Mark " + esc(b.name) + " paid"}">${CHECK}</button>`}</div>`;
 }
+function movedRow(b){
+  const d = ymdToDate(b.due);
+  return `<div class="bill moved" data-id="${esc(b.id)}">
+    <div class="when"><span>${DSHORT[d.getDay()]}</span><b>${d.getDate()}</b><span>${MONS[d.getMonth()]}</span></div>
+    <div><div class="bname">${esc(b.name)}</div><div class="tags"><span>Moved to ${shortDate(b.payOn)}</span></div></div>
+    <span class="amt">${b.amount == null ? "—" : money(b.amount)}</span><span></span></div>`;
+}
+let billView = "plan";
 function renderBills(){
   if (!me.can.includes("bills")) return;
+  if (billView === "all") return renderAllBills();
+  if (billView === "history") return renderBillHistory();
   const plan = billPlan(4), cur = plan.periods[0];
   $("dueLine").textContent = plan.hasPay ? `Paycheck ${shortDate(cur.start)}` : "This week";
-  const leftCls = cur.left < 0 ? "short" : "ok";
-  let html = `<div class="plan"><h3>${plan.hasPay ? "This paycheck" : "Next 7 days"}</h3><div class="stats">
+  let html = `<div class="plan"><h3>${plan.hasPay ? "This paycheck" : "Next 7 days"}</h3><div class="stats4">
       ${plan.hasPay ? `<div><small>Coming in</small><b>${money(cur.income)}</b></div>` : ""}
-      <div><small>Bills</small><b>${money(cur.total)}</b></div>
-      ${plan.hasPay ? `<div class="${leftCls}"><small>${cur.left < 0 ? "Short" : "Left"}</small><b>${money(Math.abs(cur.left))}</b></div>` : ""}</div>
+      <div><small>Paid so far</small><b>${money(cur.paid)}</b></div>
+      <div><small>Still to pay</small><b>${money(cur.total)}</b></div>
+      ${plan.hasPay ? `<div class="${cur.left < 0 ? "short" : "ok"}"><small>${cur.left < 0 ? "Short" : "Left"}</small><b>${money(Math.abs(cur.left))}</b></div>` : ""}</div>
       ${cur.unknown ? `<div class="setup">${cur.unknown} bill${cur.unknown === 1 ? " needs" : "s need"} an amount.</div>` : ""}
-      ${cur.left < 0 && plan.hasPay ? `<div class="note2">Tap a bill to move it to the next paycheck.</div>` : ""}
+      ${cur.left < 0 && plan.hasPay ? `<div class="note2">Tap a bill to defer it to a later paycheck.</div>` : ""}
       ${plan.hasPay ? "" : `<div class="setup">Tap Paychecks to add your paydays and see what’s left each week.</div>`}</div>`;
   plan.periods.forEach((p, i) => {
-    if (!p.bills.length && i > 0) return;
-    const head = i === 0 ? "This week’s bills" : i === 1 ? `Next paycheck, ${shortDate(p.start)}` : `Paycheck ${shortDate(p.start)}`;
-    const sum = !plan.hasPay ? `<span>${money(p.total)}</span>` : p.left < 0 ? `<span class="short">Short ${money(-p.left)}</span>` : `<span>${money(p.total)} of ${money(p.income)}</span>`;
-    html += `<div class="wk-head"><b>${head}</b>${sum}</div><div class="card">${p.bills.length ? p.bills.map(billRow).join("") : `<p class="empty">Nothing planned.</p>`}</div>`;
+    if (!p.bills.length && !p.paidBills.length && !p.moved.length && i > 0) return;
+    const head = i === 0 ? "This paycheck" : i === 1 ? `Next paycheck, ${shortDate(p.start)}` : `Paycheck ${shortDate(p.start)}`;
+    const out = p.total + p.paid;
+    const sum = !plan.hasPay ? `<span>${money(out)}</span>` : p.left < 0 ? `<span class="short">Short ${money(-p.left)}</span>` : `<span>${money(out)} of ${money(p.income)}</span>`;
+    html += `<div class="wk-head"><b>${head}</b>${sum}</div><div class="card">` +
+      (p.bills.map(billRow).join("") + p.moved.map(movedRow).join("") + p.paidBills.map(billRow).join("") || `<p class="empty">Nothing planned.</p>`) + `</div>`;
   });
   if (plan.later.length) html += `<div class="wk-head"><b>Later</b></div><div class="card">${plan.later.map(billRow).join("")}</div>`;
-  const paid = bills.filter(b => b.paid && daysTo(b.due) >= -30).sort((a, b) => b.due.localeCompare(a.due));
-  if (paid.length) html += `<div class="wk-head"><b>Paid</b></div><div class="card">${paid.map(billRow).join("")}</div>`;
+  html += `<p class="hint" style="margin:.8rem .3rem 0">Faded bills marked Estimate are next month’s repeating bills, using the last amount. They become real when the current one is paid.</p>`;
   $("billList").innerHTML = html;
 }
+function renderAllBills(){
+  $("dueLine").textContent = "Every biller, what’s next and when it was last paid";
+  const byName = {};
+  for (const b of bills) (byName[b.name.toLowerCase()] = byName[b.name.toLowerCase()] || []).push(b);
+  const names = Object.keys(byName).sort((a, b) => {
+    const nx = k => (byName[k].filter(x => !x.paid).map(x => x.payOn || x.due).sort()[0]) || "9999";
+    return nx(a).localeCompare(nx(b));
+  });
+  if (!names.length){ $("billList").innerHTML = `<div class="card" style="margin-top:1rem"><p class="empty">No bills yet.</p></div>`; return; }
+  $("billList").innerHTML = `<div class="card" style="margin-top:1rem">` + names.map(k => {
+    const list = byName[k], first = list[0];
+    const next = list.filter(x => !x.paid).sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due))[0];
+    const last = list.filter(x => x.paid).sort((a, b) => (b.paidOn || b.due).localeCompare(a.paidOn || a.due))[0];
+    const est = !next && first.repeats ? estimatedBills().find(x => x.name.toLowerCase() === k) : null;
+    const kind = [first.autopay ? "Autopay" : "", list.some(x => x.repeats) ? "Every month" : "", first.grace ? `${first.grace}-day grace` : ""].filter(Boolean).join(", ");
+    let nextTxt = next ? `Next: ${shortDate(next.payOn || next.due)}${(next.payOn || next.due) !== next.due ? ` (due ${shortDate(next.due)})` : ""}`
+                : est ? `Next (estimate): ${shortDate(est.due)}` : "Nothing due";
+    if (next && ymd(today()) > graceEnd(next) && !next.autopay) nextTxt = `<span class="warn">Past due since ${shortDate(next.due)}</span>`;
+    return `<div class="biller"><div class="top"><b>${esc(first.name)}</b><span>${next ? (next.amount == null ? "—" : money(next.amount)) : est && est.amount != null ? money(est.amount) : ""}</span></div>
+      <div class="meta">${nextTxt}<br>${last ? `Last paid ${shortDate(last.paidOn || last.due)}${last.amount != null ? ", " + money(last.amount) : ""}` : "Not paid yet in Lamplight"}${kind ? `<br>${kind}` : ""}</div></div>`;
+  }).join("") + `</div>`;
+}
+function renderBillHistory(){
+  $("dueLine").textContent = "Paid bills, newest first";
+  const paid = bills.filter(b => b.paid).sort((a, b) => (b.paidOn || b.due).localeCompare(a.paidOn || a.due));
+  if (!paid.length){ $("billList").innerHTML = `<div class="card" style="margin-top:1rem"><p class="empty">Nothing marked paid yet.</p></div>`; return; }
+  const groups = {};
+  for (const b of paid){ const k = (b.paidOn || b.due).slice(0, 7); (groups[k] = groups[k] || []).push(b); }
+  $("billList").innerHTML = Object.keys(groups).sort().reverse().map(k => {
+    const [y, m] = k.split("-").map(Number), list = groups[k];
+    return `<div class="month-total"><span>${MONTHS[m - 1]} ${y}</span><span>${money(list.reduce((t, b) => t + (b.amount || 0), 0))}</span></div>
+      <div class="card">${list.map(billRow).join("")}</div>`;
+  }).join("");
+}
+$("billSeg").addEventListener("click", e => {
+  const b = e.target.closest("[data-bv]"); if (!b) return;
+  billView = b.dataset.bv;
+  document.querySelectorAll("#billSeg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderBills();
+});
 $("billList").addEventListener("click", async e => {
   const row = e.target.closest(".bill"); if (!row) return;
-  const b = bills.find(x => x.id === row.dataset.id); if (!b) return;
+  const b = bills.find(x => x.id === row.dataset.id);
+  if (!b){ if (String(row.dataset.id).startsWith("est-")) toast("That’s an estimate from last month. It becomes a real bill when the current one is paid."); return; }
   if (!e.target.closest(".pay")) return openBill(b);
-  b.paid = !b.paid; renderBills(); renderToday();
+  b.paid = !b.paid; b.paidOn = b.paid ? ymd(today()) : ""; renderBills(); renderToday();
   if (b.paid) toast(`${b.name} marked paid.`);
   if (DEMO) return;
   try{ await api({ action: "billPaid", id: b.id, paid: b.paid }); }catch(err){ b.paid = !b.paid; renderBills(); toast("That didn’t save. Try again."); }

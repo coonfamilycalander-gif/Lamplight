@@ -442,6 +442,8 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .bill .pay{ width:3rem; height:3rem; border-radius:50%; border:2.5px solid var(--ink-3); display:grid; place-items:center; justify-self:end; }
 .bill .pay svg{ width:1.4rem; height:1.4rem; opacity:0; }
 .bill.paid{ color:var(--ink-3); }
+.bill.est{ opacity:.55; }
+.bill.est .when{ background:transparent; border:2px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
 .bill.paid .name{ text-decoration:line-through; text-decoration-thickness:2px; }
 .bill.paid .pay{ background:#178A62; border-color:#178A62; color:#fff; }
 .bill.paid .pay svg{ opacity:1; }
@@ -1786,22 +1788,42 @@ function payWeekOf(p, day){
   if (p.overrides && p.overrides[s0] != null) income = Number(p.overrides[s0]);
   return { start: s0, end: ymd(addDays(start, 7)), startDate: start, income };
 }
+/* Next month's repeating bills, estimated from the last amount, so later paychecks show them. */
+function boardEstimates(horizon = 60){
+  const end = ymd(addDays(new Date(), horizon)), out = [], byName = {};
+  const addM = v => { const [y, m, d] = v.split("-").map(Number), dt = new Date(y, m, d); if (dt.getDate() !== d) dt.setDate(0); return ymd(dt); };
+  for (const b of getBills()) (byName[b.name.toLowerCase()] = byName[b.name.toLowerCase()] || []).push(b);
+  for (const k in byName){
+    const list = byName[k].sort((a, b) => a.due.localeCompare(b.due)), last = list[list.length - 1];
+    if (!last.repeats) continue;
+    for (let due = addM(last.due); due <= end; due = addM(due)){
+      if (due < ymd(new Date())) continue;
+      if (list.some(b => Math.abs((ymdDate(b.due) - ymdDate(due)) / 86400000) <= 10)) continue;
+      out.push({ id: "est-" + k + due, name: last.name, amount: last.amount, due, payOn: due, grace: last.grace || 0, autopay: last.autopay, est: true });
+    }
+  }
+  return out;
+}
 function billPlan(weeks = 3){
   const pay = getPay(), hasPay = pay.paydays.length > 0;
   const P = hasPay ? pay : { paydays: [{ dow: new Date().getDay(), amount: 0 }], overrides: {} };
   const periods = []; let w = payWeekOf(P, new Date());
   for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
   const later = [];
-  for (const b of getBills().filter(x => !x.paid)){
-    const on = b.payOn || b.due;
-    const p = on < periods[0].start ? periods[0] : periods.find(x => on >= x.start && on < x.end);
+  periods.forEach(p => { p.paidBills = []; });
+  const find = on => on < periods[0].start ? periods[0] : periods.find(x => on >= x.start && on < x.end);
+  for (const b of getBills().concat(boardEstimates())){
+    if (b.paid){ const p = b.paidOn && periods.find(x => b.paidOn >= x.start && b.paidOn < x.end); if (p) p.paidBills.push(b); continue; }
+    const on = b.payOn || b.due, p = find(on);
     (p ? p.bills : later).push(b);
   }
   for (const p of periods){
     p.bills.sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due));
     p.total = p.bills.reduce((t, b) => t + (b.amount || 0), 0);
-    p.left = p.income - p.total;
+    p.paid = p.paidBills.reduce((t, b) => t + (b.amount || 0), 0);
+    p.left = p.income - p.total - p.paid;              // money already paid this week counts against this paycheck
   }
+  later.sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due));
   return { hasPay, periods, later };
 }
 function renderBills(){
@@ -1809,19 +1831,22 @@ function renderBills(){
   const amt = n => shown ? money(n) : "$ • • •";
   $("billSum").innerHTML = plan.hasPay ? `
     <div><div class="k">This paycheck, ${shortDay(cur.start)}</div><div class="v">${amt(cur.income)}</div><div class="s">coming in</div></div>
-    <div><div class="k">Bills this week</div><div class="v">${amt(cur.total)}</div><div class="s">${cur.bills.length} bill${cur.bills.length === 1 ? "" : "s"}</div></div>
+    <div><div class="k">Paid so far</div><div class="v">${amt(cur.paid)}</div><div class="s">${cur.paidBills.length} bill${cur.paidBills.length === 1 ? "" : "s"}</div></div>
+    <div><div class="k">Still to pay</div><div class="v">${amt(cur.total)}</div><div class="s">${cur.bills.length} bill${cur.bills.length === 1 ? "" : "s"}</div></div>
     <div><div class="k">${cur.left < 0 ? "Short" : "Left"}</div><div class="v" style="color:${cur.left < 0 ? "#C2402A" : "#178A62"}">${amt(Math.abs(cur.left))}</div><div class="s">${cur.left < 0 ? "move a bill to next week" : "after bills"}</div></div>
     ${S.hideAmounts ? `<button class="btn reveal" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`
     : `<div><div class="k">Bills in the next 7 days</div><div class="v">${amt(cur.total)}</div><div class="s">Add paychecks in the phone app to see what’s left each week.</div></div>
     ${S.hideAmounts ? `<button class="btn reveal" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`;
 
   const row = b => {
-    const on = b.payOn || b.due, dt = ymdDate(b.paid ? b.due : on), n = daysBetween(t, on), ge = graceEnd(b);
-    const cls = b.paid ? "paid" : t > ge && !b.autopay ? "late" : n <= 2 ? "soon" : "";
+    const on = b.payOn || b.due, dt = ymdDate(b.paid ? (b.paidOn || b.due) : on), n = daysBetween(t, on), ge = graceEnd(b);
+    const cls = b.est ? "est" : b.paid ? "paid" : t > ge && !b.autopay ? "late" : n <= 2 ? "soon" : "";
     const tags = [];
-    if (!b.paid){
+    if (b.est) tags.push("<span>Estimate</span>");
+    if (b.paid && b.paidOn) tags.push(`<span>Paid ${shortDay(b.paidOn)}</span>`);
+    if (!b.paid && !b.est){
       if (t > b.due) tags.push(t <= ge ? `<span class="warn">Late, grace until ${shortDay(ge)}</span>` : `<span class="warn">Past due</span>`);
-      if (on !== b.due) tags.push(`<span>Due ${shortDay(b.due)}</span>`);
+      if (on !== b.due) tags.push(`<span>Deferred from ${shortDay(b.due)}</span>`);
       if (on > ge && !b.autopay) tags.push(`<span class="warn">After the grace period</span>`);
     }
     if (b.autopay) tags.push("<span>Autopay</span>");
@@ -1831,19 +1856,17 @@ function renderBills(){
       <div class="when"><span>${DAYSHORT[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${MONSHORT[dt.getMonth()]}</span></div>
       <div><div class="name">${esc(b.name)}</div>${tags.length ? `<div class="tags">${tags.join("")}</div>` : ""}</div>
       ${a}
-      <button class="pay" aria-pressed="${!!b.paid}" aria-label="${b.paid ? "Mark " + esc(b.name) + " not paid" : "Mark " + esc(b.name) + " paid"}">${CHECK}</button>
+      ${b.est ? `<span></span>` : `<button class="pay" aria-pressed="${!!b.paid}" aria-label="${b.paid ? "Mark " + esc(b.name) + " not paid" : "Mark " + esc(b.name) + " paid"}">${CHECK}</button>`}
     </div>`;
   };
   let html = "";
   plan.periods.forEach((p, i) => {
-    if (!p.bills.length && i > 0) return;
+    if (!p.bills.length && !p.paidBills.length && i > 0) return;
     const head = !plan.hasPay ? "Coming up" : i === 0 ? "This week’s bills" : i === 1 ? `Next paycheck, ${shortDay(p.start)}` : `Paycheck ${shortDay(p.start)}`;
-    const sum = plan.hasPay && shown ? ` <span style="font-weight:400">${money(p.total)} of ${money(p.income)}${p.left < 0 ? `, <b style="color:#C2402A">short ${money(-p.left)}</b>` : ""}</span>` : "";
-    html += `<div class="bill-group">${head}${sum}</div>` + (p.bills.length ? p.bills.map(row).join("") : `<p class="empty" style="margin:.6rem .3rem">Nothing planned.</p>`);
+    const sum = plan.hasPay && shown ? ` <span style="font-weight:400">${money(p.total + p.paid)} of ${money(p.income)}${p.left < 0 ? `, <b style="color:#C2402A">short ${money(-p.left)}</b>` : ""}</span>` : "";
+    html += `<div class="bill-group">${head}${sum}</div>` + ((p.bills.map(row).join("") + p.paidBills.map(row).join("")) || `<p class="empty" style="margin:.6rem .3rem">Nothing planned.</p>`);
   });
   if (plan.later.length) html += `<div class="bill-group">Later</div>` + plan.later.map(row).join("");
-  const paid = getBills().filter(b => b.paid && daysBetween(b.due, t) <= 30).sort((a, b) => b.due.localeCompare(a.due));
-  if (paid.length) html += `<div class="bill-group">Paid</div>` + paid.map(row).join("");
   if (!getBills().length) html = `<p class="empty">No bills yet. Add one from Bills in the phone app.</p>`;
   $("billList").innerHTML = html;
 }
@@ -1856,7 +1879,7 @@ $("billsView").addEventListener("click", async e => {
   }
   const btn = e.target.closest(".pay"); if (!btn) return;
   const b = getBills().find(x => x.id === btn.closest(".bill").dataset.id); if (!b) return;
-  b.paid = !b.paid; renderBills();
+  b.paid = !b.paid; b.paidOn = b.paid ? ymd(new Date()) : ""; renderBills();
   if (DEMO) return;
   try{ await post({ action: "billPaid", id: b.id, paid: b.paid }); }
   catch(err){ b.paid = !b.paid; renderBills(); }
