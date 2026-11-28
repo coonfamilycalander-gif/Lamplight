@@ -320,6 +320,7 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .mday .me.all i{ display:none; }
 .mday .me b{ font-weight:700; color:color-mix(in srgb, var(--c) 70%, var(--ink)); }
 .mday .me span{ overflow:hidden; text-overflow:ellipsis; }
+.mday .me.done{ opacity:.45; }
 .mday .mm{ font-size:.75rem; font-weight:700; color:var(--ink-2); }
 .day-list .row{ display:grid; grid-template-columns:6.5rem 1fr; gap:.8rem; padding:.7rem 0; border-bottom:1px solid var(--line); }
 .day-list .row .t{ font-weight:700; color:var(--ink-2); font-variant-numeric:tabular-nums; }
@@ -1220,10 +1221,10 @@ function renderWeek(){
     for (const e of evs){
       const color = cals[e.calKey]?.color || "#888";
       if (e.allDay){
-        items += `<div class="ev allday" style="--c:${color}"><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
+        items += `<div class="ev allday${isDoneTitle(e.title) ? " past" : ""}" style="--c:${color}"><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
         continue;
       }
-      const past = isToday && new Date(e.end) <= now;
+      const past = (isToday && new Date(e.end) <= now) || isDoneTitle(e.title);
       if (isToday && !past && !nowPlaced){ items += `<div class="now" aria-hidden="true"></div>`; nowPlaced = true; }
       items += `<div class="ev${past ? " past" : ""}" style="--c:${color}">
           <span class="ev-time">${timeLabel(e, day, isToday)}</span>
@@ -1417,6 +1418,7 @@ function decorate(title){
   if (!em || /^\p{Extended_Pictographic}/u.test(t)) return t;
   return em + " " + t;
 }
+const isDoneTitle = title => /^\s*(✓|✔|☑)/.test(title || "");   // a paid bill, or anything marked done
 const isCelebration = title => /\b(birthday|bday|b-day|anniversary)\b/i.test(title || "");
 
 /* A celebration card in the sidebar on the day itself (and the day before). */
@@ -1943,7 +1945,7 @@ async function renderMonth(){
       const shown = evs.slice(0, 3);
       html += `<button class="mday${out ? " out" : ""}${ymd(day) === todayStr ? " today" : ""}" data-day="${ymd(day)}" aria-label="${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}, ${evs.length} event${evs.length === 1 ? "" : "s"}">
         <span class="n">${day.getDate()}</span>
-        ${shown.map(e => `<span class="me${e.allDay ? " all" : ""}" style="--c:${cals[e.calKey]?.color || "#888"}"><i></i>${e.allDay ? "" : `<b>${shortTime(new Date(e.start))}</b>`}<span>${esc(decorate(maskTitle(e.title)))}</span></span>`).join("")}
+        ${shown.map(e => `<span class="me${e.allDay ? " all" : ""}${isDoneTitle(e.title) ? " done" : ""}" style="--c:${cals[e.calKey]?.color || "#888"}"><i></i>${e.allDay ? "" : `<b>${shortTime(new Date(e.start))}</b>`}<span>${esc(decorate(maskTitle(e.title)))}</span></span>`).join("")}
         ${evs.length > 3 ? `<span class="mm">+${evs.length - 3} more</span>` : ""}
       </button>`;
     }
