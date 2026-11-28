@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lamplight</title>
 <meta name="theme-color" content="#1D2B3A">
-<link rel="manifest" href="phone-manifest.json">
+<link rel="manifest" href="phone-manifest.json" id="manifestLink">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lamplight">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+  /* iPhones keep a home-screen app's storage separate from Safari's, and open it at the manifest's start page,
+     which would lose this person's link. Without a manifest, iOS saves the exact address instead, link included. */
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    document.getElementById("manifestLink").remove();
+  }
+</script>
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -387,6 +398,15 @@ input:focus{ outline:none; border-color:var(--gold); }
   <div class="bar"><button class="big dark" id="saveBill">Save bill</button></div>
 </section>
 
+<section class="sheet" id="connectSheet" hidden aria-labelledby="connectTitle">
+  <div class="sheet-top"><h2 id="connectTitle">Connect this phone</h2></div>
+  <p class="hint" style="margin:0 .2rem 1rem">Paste your Lamplight link: the long one that starts with
+    <b>https://coonfamilycalander-gif.github.io</b> and has <b>key=</b> in it. You only do this once.</p>
+  <div class="field"><input type="text" id="connectInput" placeholder="Paste your link here" autocomplete="off" spellcheck="false" aria-label="Your Lamplight link"></div>
+  <p class="err" id="connectErr" aria-live="polite"></p>
+  <div class="bar"><button class="big dark" id="connectSave">Connect</button></div>
+</section>
+
 <nav class="tabbar" id="tabbar" role="tablist" aria-label="Sections"></nav>
 <div class="toast" id="toast" role="status"></div>
 
@@ -512,7 +532,7 @@ async function load(){
       const r = await fetch(API + (API.includes("?") ? "&" : "?") + "action=phone&key=" + encodeURIComponent(KEY), { cache: "no-store" });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error);
-      me = d.me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
+      me = d.me || me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
       pay = d.pay || pay;
       staples = d.staples || null;
       homework = d.homework || homework;
@@ -1239,7 +1259,22 @@ $("saveBill").addEventListener("click", async () => {
   catch(err){ bills = bills.filter(b => b !== bill); renderBills(); toast("That bill didn’t save. Try again."); }
 });
 
-load();
+/* Opened from the home screen without a link: ask for it instead of showing sample data. */
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function connectFromLink(){
+  const raw = $("connectInput").value.trim();
+  let u; try{ u = new URL(raw); }catch(e){ return $("connectErr").textContent = "That doesn’t look like a link. Copy the whole thing and paste it again."; }
+  const api = u.searchParams.get("api"), key = u.searchParams.get("key");
+  if (!api || !key) return $("connectErr").textContent = "That link is missing the key part. Use the link that has key= in it.";
+  try{ localStorage.setItem("fbp.api", api); localStorage.setItem("fbp.key", key); }catch(e){}
+  location.replace(location.pathname + "?api=" + encodeURIComponent(api) + "&key=" + encodeURIComponent(key));
+}
+$("connectSave").addEventListener("click", connectFromLink);
+if (DEMO && standalone){
+  $("connectSheet").hidden = false;
+} else {
+  load();
+}
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
