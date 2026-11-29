@@ -1537,7 +1537,7 @@ function timeLabel(e, dayStart, detailed){
   if (before && after) return "All day";
   if (before) return "Until " + fmtTime(en);
   if (after) return fmtTime(s) + " onward";
-  return detailed ? timeRange(s, en) : fmtTime(s);
+  return timeRange(s, en);                     // always start and end, on every day (pickups need the end)
 }
 
 function renderWeek(){
@@ -1560,7 +1560,7 @@ function renderWeek(){
       const past = (isToday && new Date(e.end) <= now) || isDoneTitle(e.title);
       if (isToday && !past && !nowPlaced){ items += `<div class="now" aria-hidden="true"></div>`; nowPlaced = true; }
       items += `<div class="ev${past ? " past" : ""}" style="--c:${color}">
-          <span class="ev-time">${timeLabel(e, day, isToday)}</span>
+          <span class="ev-time">${timeLabel(e, day, true)}</span>
           <span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span>
           ${isToday && e.location ? `<span class="ev-loc">${esc(e.location)}</span>` : ""}
         </div>`;
