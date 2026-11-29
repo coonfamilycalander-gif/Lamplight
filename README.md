@@ -299,6 +299,10 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
   **daily**, **weekly**, **every 2 weeks** or **monthly** in the task's title or details; repeats show marked ↻.
   Choose the lists in `CALENDAR_TASK_LISTS` in `Code.gs`. If a dated task doesn't appear, run
   **listTaskFields** to see what Google Tasks is sharing about it.
+- **On the board itself:** tap any event for its details (time, place, notes), then **Edit** or **Delete**.
+  Tap **+ Add** to add an event, a chore or to-do (who it's for, the day, and whether it repeats), or shopping
+  items. Tap the microphone and say it: "Add milk and eggs to the shopping list", "Chore for Sam, clean the
+  bunny cage every day", "Sam dentist Tuesday at 3".
 - **Lists:** every Google Tasks list is a tab. On **Shopping**, staples are one-tap buttons (tap again to take
   it off); one-offs go in the box. Edit staples in the phone app (Lists > Shopping > Edit). On **To-do**,
   start an item with a name to assign it ("Sam: clean room") and give it a due date to put it in that

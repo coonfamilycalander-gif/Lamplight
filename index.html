@@ -110,6 +110,32 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .ev.tickable{ cursor:pointer; }
 .ev.tickable:active{ transform:scale(.98); }
 
+/* Event details, editing and adding on the board */
+[data-ev]{ cursor:pointer; }
+.evb-card .t{ display:flex; gap:.7rem; align-items:baseline; font-family:var(--font-display); font-weight:600; font-size:1.9rem; line-height:1.2; }
+.evb-card .t i{ width:1rem; height:1rem; border-radius:50%; background:var(--c); flex:none; transform:translateY(-.1rem); }
+.evb-card .r{ margin-top:.8rem; font-size:1.2rem; color:var(--ink-2); line-height:1.45; }
+.evb-card .r b{ color:var(--ink); }
+.evb-why{ color:var(--ink-2); margin:1rem 0 0; }
+.evb-actions{ display:flex; gap:.7rem; margin-top:1.3rem; }
+.evb-actions .btn{ min-height:56px; padding:.6rem 1.6rem; font-size:1.1rem; }
+.btn.danger{ color:#C2402A; }
+.evb-err{ color:#C2402A; font-weight:700; min-height:1.2em; margin:.6rem 0 0; }
+.setup .f{ display:flex; flex-direction:column; gap:.4rem; margin:.9rem 0 0; font-weight:700; color:var(--ink-2); }
+.setup .f-row{ display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.setup textarea{ font:inherit; font-size:1.1rem; padding:.7rem .9rem; border-radius:12px; border:2px solid var(--line); background:var(--panel); color:var(--ink); resize:vertical; }
+.setup input[type=time], .setup input[type=date]{ min-height:54px; }
+.pick{ display:flex; flex-wrap:wrap; gap:.45rem; }
+.pick button{ min-height:48px; padding:.4rem 1.1rem; border-radius:999px; font-weight:700; font-size:1.02rem; background:color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink); }
+.pick button[aria-pressed="true"]{ background:var(--ink); color:var(--bg, #fff); }
+.pick.big button{ min-height:56px; font-size:1.12rem; padding:.5rem 1.4rem; }
+.ab-say{ display:flex; gap:.7rem; align-items:center; margin-top:1.1rem; }
+.ab-say input{ flex:1; font-size:1.3rem !important; min-height:62px; }
+.ab-say .mic{ width:62px; height:62px; border-radius:50%; background:var(--gold); color:#1D2B3A; display:grid; place-items:center; flex:none; }
+.ab-say .mic.listening{ animation:pulse 1s infinite; }
+.ab-hint{ color:var(--ink-2); margin:.5rem 0 0; }
+.tools #openAdd{ font-weight:800; }
+
 /* Countdowns */
 .cds{ display:flex; flex-direction:column; gap:.55rem; }
 .cd{ display:flex; align-items:center; gap:.85rem; }
@@ -598,6 +624,7 @@ body.photo-mode .amb-corner{ display:block; }
       <button role="tab" data-view="bills" aria-selected="false">Bills</button>
     </nav>
     <div class="tools">
+      <button id="openAdd" aria-label="Add an event, chore or shopping item">+ Add</button>
       <button id="openTimers">Timers<span class="count" id="timerCount" hidden></span></button>
       <button id="openApps">Apps</button>
     </div>
@@ -639,6 +666,53 @@ body.photo-mode .amb-corner{ display:block; }
         <p class="msg" id="timerMsg" aria-live="polite"></p>
       </section>
       <section id="timerRunning" hidden><h3>Running</h3><div id="runList"></div></section>
+    </div>
+  </div>
+</div>
+
+<div class="setup" id="evBoard" hidden role="dialog" aria-modal="true" aria-labelledby="evbTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="evbTitle">Event</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body">
+      <div id="evbView">
+        <div class="evb-card" id="evbCard"></div>
+        <p class="evb-why" id="evbWhy"></p>
+        <div class="evb-actions" id="evbActions"><button class="btn" id="evbEdit">Edit</button><button class="btn ghost danger" id="evbDelete">Delete</button></div>
+      </div>
+      <div id="evbForm" hidden>
+        <label class="f">What<input type="text" id="evbTitleIn"></label>
+        <div class="f">Whose calendar<div class="pick" id="evbCals"></div></div>
+        <div class="f-row">
+          <label class="f">Date<input type="date" id="evbDate"></label>
+          <div class="f">When<div class="pick" id="evbKind"><button type="button" data-k="timed">At a time</button><button type="button" data-k="allday">All day</button></div></div>
+        </div>
+        <div class="f-row" id="evbTimes"><label class="f">Starts<input type="time" id="evbStart"></label><label class="f">Ends<input type="time" id="evbEnd"></label></div>
+        <label class="f">Where<input type="text" id="evbWhere" placeholder="Optional"></label>
+        <label class="f">Notes<textarea id="evbNotes" rows="3" placeholder="Optional"></textarea></label>
+        <p class="evb-err" id="evbErr" aria-live="polite"></p>
+        <div class="evb-actions"><button class="btn" id="evbSave">Save changes</button><button class="btn ghost" id="evbBack">Back</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="setup" id="addBoard" hidden role="dialog" aria-modal="true" aria-labelledby="abTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="abTitle">Add</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body">
+      <div class="pick big" id="abKind"><button type="button" data-k="event">Event</button><button type="button" data-k="chore">Chore or to-do</button><button type="button" data-k="shop">Shopping</button></div>
+      <div class="ab-say">
+        <button class="mic" id="abMic" aria-label="Say it"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <input type="text" id="abText" autocomplete="off">
+      </div>
+      <p class="ab-hint" id="abHint"></p>
+      <div class="f" id="abWhoWrap"><span id="abWhoLbl">Whose calendar</span><div class="pick" id="abWho"></div></div>
+      <div class="f-row" id="abChoreRow">
+        <label class="f">Day<input type="date" id="abDate"></label>
+        <div class="f">Repeats<div class="pick" id="abRepeat"><button type="button" data-r="">No</button><button type="button" data-r="daily">Daily</button><button type="button" data-r="weekly">Weekly</button><button type="button" data-r="monthly">Monthly</button></div></div>
+      </div>
+      <p class="evb-err" id="abErr" aria-live="polite"></p>
+      <div class="evb-actions"><button class="btn" id="abSave">Add</button></div>
     </div>
   </div>
 </div>
@@ -1537,6 +1611,165 @@ function eventsForDay(day){
     .sort((a, b) => (a.allDay === b.allDay) ? (a.allDay ? a.title.localeCompare(b.title) : new Date(a.start) - new Date(b.start)) : (a.allDay ? -1 : 1));
 }
 
+/* ===================== Tap an event: details, edit, delete ===================== */
+let evbOpen = null, evbCal = null, evbAllDay = false;
+const hhmmB = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+function findEvent(id){ return (board?.events || []).find(x => x.id === id) || (typeof monthList !== "undefined" ? monthList.find(x => x.id === id) : null); }
+function openBoardEvent(e){
+  evbOpen = e; const c = calMap()[e.calKey] || { name: "", color: "#888" };
+  const s0 = new Date(e.start), e0 = new Date(e.end);
+  const when = e.allDay ? `${DAYNAMES[ymdDate(e.start).getDay()]}, ${MONTHS[ymdDate(e.start).getMonth()]} ${ymdDate(e.start).getDate()}, all day`
+    : `${DAYNAMES[s0.getDay()]}, ${MONTHS[s0.getMonth()]} ${s0.getDate()}<br><b>${fmtTime(s0)} to ${fmtTime(e0)}</b>`;
+  $("evbTitle").textContent = "Event";
+  $("evbCard").innerHTML = `<div class="t" style="--c:${c.color}"><i></i><span>${esc(decorate(maskTitle(e.title)))}</span></div>
+    <div class="r">${when}</div><div class="r">${esc(c.name)}’s calendar</div>
+    ${e.location ? `<div class="r">📍 ${esc(e.location)}</div>` : ""}
+    ${e.notes ? `<div class="r" style="white-space:pre-wrap">${esc(e.notes)}</div>` : ""}`;
+  let why = "";
+  if (e.recurring) why = "This one repeats, so change it in Google Calendar.";
+  else if (/^bills$/i.test(c.name)) why = "Bills are changed in the Bills tab.";
+  else if (/^holidays/i.test(c.name)) why = "Holidays come from Google.";
+  else if (DEMO) why = "Editing works once the board is connected.";
+  $("evbWhy").textContent = why; $("evbActions").hidden = !!why;
+  $("evbView").hidden = false; $("evbForm").hidden = true;
+  openSheet("evBoard");
+}
+function renderEvbKind(){
+  document.querySelectorAll("#evbKind button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "allday") === evbAllDay)));
+  $("evbTimes").hidden = evbAllDay;
+}
+function editableCals(){ return Object.values(calMap()).filter(c => !c.missing && !/^(bills|holidays)/i.test(c.name) && !/^countdowns$/i.test(c.name)); }
+$("evbEdit").addEventListener("click", () => {
+  const e = evbOpen; evbCal = e.calKey; evbAllDay = !!e.allDay;
+  const s0 = e.allDay ? ymdDate(e.start) : new Date(e.start), e0 = new Date(e.end);
+  $("evbTitleIn").value = e.title; $("evbDate").value = ymd(s0);
+  $("evbStart").value = e.allDay ? "09:00" : hhmmB(s0); $("evbEnd").value = e.allDay ? "10:00" : hhmmB(e0);
+  $("evbWhere").value = e.location || ""; $("evbNotes").value = e.notes || ""; $("evbErr").textContent = "";
+  $("evbCals").innerHTML = editableCals().map(c => `<button type="button" data-c="${c.key}" aria-pressed="${c.key === evbCal}">${esc(c.name)}</button>`).join("");
+  renderEvbKind(); $("evbView").hidden = true; $("evbForm").hidden = false;
+});
+$("evbBack").addEventListener("click", () => { $("evbView").hidden = false; $("evbForm").hidden = true; });
+$("evbCals").addEventListener("click", ev => { const b = ev.target.closest("[data-c]"); if (!b) return; evbCal = b.dataset.c;
+  document.querySelectorAll("#evbCals button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("evbKind").addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; evbAllDay = b.dataset.k === "allday"; renderEvbKind(); });
+$("evbSave").addEventListener("click", async () => {
+  const e = evbOpen, title = $("evbTitleIn").value.trim(), date = $("evbDate").value;
+  if (!title) return $("evbErr").textContent = "Give it a name.";
+  if (!date) return $("evbErr").textContent = "Pick a date.";
+  $("evbSave").disabled = true;
+  try{
+    const r = await post({ action: "eventUpdate", calKey: e.calKey, toCalKey: evbCal, id: e.id, title, date, allDay: evbAllDay,
+      start: $("evbStart").value, end: $("evbEnd").value, location: $("evbWhere").value.trim(), notes: $("evbNotes").value.trim() });
+    if (r && r.ok === false) throw new Error(r.error);
+    closeSheet("evBoard"); boardToast(`${title} saved.`); loadBoard(true); if (view === "month") renderMonth();
+  }catch(err){ $("evbErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("evbSave").disabled = false;
+});
+$("evbDelete").addEventListener("click", async () => {
+  const e = evbOpen;
+  if (!confirm(`Delete “${e.title}”?`)) return;
+  try{
+    const r = await post({ action: "eventDelete", calKey: e.calKey, id: e.id });
+    if (r && r.ok === false) throw new Error(r.error);
+    closeSheet("evBoard"); boardToast(`${e.title} deleted.`);
+    if (board) board.events = board.events.filter(x => x !== e);
+    renderWeek(); loadBoard(true);
+  }catch(err){ boardToast(err.message || "That didn’t delete. Try again."); }
+});
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-ev]"); if (!el) return;
+  const e = findEvent(el.dataset.ev); if (!e) return;
+  if (el.closest("#daySheet")) closeSheet("daySheet");
+  openBoardEvent(e);
+});
+
+/* ===================== Add from the board: an event, a chore, or shopping — typed or said ===================== */
+let abKind = "event", abWho = null, abRepeat = "";
+function people(){ return Object.values(calMap()).filter(c => !c.missing && !/^(bills|holidays|church|countdowns)/i.test(c.name)).map(c => c.name); }
+function renderAdd(){
+  document.querySelectorAll("#abKind button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === abKind)));
+  const ev = abKind === "event", ch = abKind === "chore";
+  $("abText").placeholder = ev ? "Dentist Tuesday at 3" : ch ? "Clean the bunny cage" : "Milk, eggs, paper towels";
+  $("abHint").textContent = ev ? "Say it or type it the way you’d say it: what, which day, what time."
+    : ch ? "Pick who it’s for and the day. It goes on the Chores list and the calendar."
+    : "Separate several items with commas.";
+  $("abWhoWrap").hidden = abKind === "shop"; $("abChoreRow").hidden = !ch;
+  $("abWhoLbl").textContent = ev ? "Whose calendar" : "Who’s it for";
+  const opts = ev ? editableCals().map(c => ({ v: c.key, l: c.name })) : [{ v: "", l: "Anyone" }].concat(people().filter(n => !/^family$/i.test(n)).map(n => ({ v: n, l: n })));
+  if (!opts.some(o => o.v === abWho)) abWho = ev ? (opts.find(o => /^family$/i.test(o.l)) || opts[0] || {}).v : "";
+  $("abWho").innerHTML = opts.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === abWho}">${esc(o.l)}</button>`).join("");
+  document.querySelectorAll("#abRepeat button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === abRepeat)));
+}
+$("openAdd").addEventListener("click", () => { $("abText").value = ""; $("abErr").textContent = ""; $("abDate").value = ymd(new Date()); abRepeat = ""; renderAdd(); openSheet("addBoard"); });
+$("abKind").addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; abKind = b.dataset.k; abWho = null; renderAdd(); });
+$("abWho").addEventListener("click", ev => { const b = ev.target.closest("[data-w]"); if (!b) return; abWho = b.dataset.w; renderAdd(); });
+$("abRepeat").addEventListener("click", ev => { const b = ev.target.closest("[data-r]"); if (!b) return; abRepeat = b.dataset.r; renderAdd(); });
+
+/* Understands things like "add milk to the shopping list", "chore for Willow clean the bunny cage every day",
+   "Willow dentist Tuesday at 3". */
+function understand(said){
+  let t = said.trim();
+  const shop = t.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the\s+)?(?:shopping|grocery)(?:\s+list)?\.?$/i);
+  if (shop){ abKind = "shop"; return shop[1]; }
+  if (/^(?:add\s+(?:a\s+)?)?chore\b/i.test(t) || /\bchore\b/i.test(t)){ abKind = "chore"; t = t.replace(/^(?:add\s+(?:a\s+)?)?chore\s*(?:for\s+)?/i, ""); }
+  for (const n of people()){
+    const m = t.match(new RegExp("^(?:for\\s+)?" + n + "(?:'s)?[\\s,:]+(.+)$", "i")) || t.match(new RegExp("^(.+?)\\s+for\\s+" + n + "$", "i"));
+    if (m){
+      if (abKind === "event"){ const c = editableCals().find(c => c.name.toLowerCase() === n.toLowerCase()); if (c) abWho = c.key; }
+      else abWho = n;
+      t = m[1]; break;
+    }
+  }
+  if (abKind === "chore"){
+    const rep = [[/\b(every ?day|daily)\b/i, "daily"], [/\b(every ?week|weekly)\b/i, "weekly"], [/\b(every ?month|monthly)\b/i, "monthly"]];
+    for (const [re, v] of rep) if (re.test(t)){ abRepeat = v; t = t.replace(re, "").trim(); }
+    const day = t.match(/\b(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+    if (day){
+      const d = new Date(), w = day[1].toLowerCase();
+      if (w === "tomorrow") d.setDate(d.getDate() + 1);
+      else if (w !== "today"){ const want = DAYNAMES.map(x => x.toLowerCase()).indexOf(w); d.setDate(d.getDate() + ((want - d.getDay() + 7) % 7 || 7)); }
+      $("abDate").value = ymd(d); t = t.replace(new RegExp("\\s*(on\\s+)?" + day[1] + "\\b", "i"), "").trim();
+    }
+  }
+  return t.replace(/[.\s]+$/, "");
+}
+$("abMic").addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = $("abMic");
+  if (!SR){ $("abText").focus(); $("abHint").textContent = "Tap the microphone on the keyboard and say it."; return; }
+  const rec = new SR(); rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 1;
+  btn.classList.add("listening"); $("abHint").textContent = "Listening…";
+  rec.onresult = ev => { const said = ev.results[0][0].transcript; $("abText").value = understand(said); renderAdd(); $("abHint").textContent = `Heard “${said}”. Check it, then tap Add.`; };
+  rec.onerror = () => { $("abHint").textContent = "Couldn’t hear that. Try again, or type it."; };
+  rec.onend = () => btn.classList.remove("listening");
+  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); }
+});
+$("abSave").addEventListener("click", async () => {
+  const text = $("abText").value.trim();
+  if (!text) return $("abErr").textContent = "Type or say what to add.";
+  if (DEMO){ closeSheet("addBoard"); return boardToast("Adding works once the board is connected."); }
+  $("abSave").disabled = true; $("abErr").textContent = "";
+  try{
+    if (abKind === "event"){
+      const r = await post({ action: "addEvent", calendarId: abWho, text });
+      if (r && r.ok === false) throw new Error(r.error);
+      boardToast(`Added to ${calMap()[abWho]?.name || "the"} calendar.`); setTimeout(() => loadBoard(true), 1500);
+    } else if (abKind === "chore"){
+      const r = await post({ action: "addChore", title: text, person: abWho, date: $("abDate").value, repeat: abRepeat });
+      if (r && r.ok === false) throw new Error(r.error);
+      boardToast(`Chore added${abWho ? " for " + abWho : ""}.`); setTimeout(() => loadBoard(true), 1500);
+    } else {
+      if (!lists.length) await loadLists?.();
+      const l = lists.find(x => /shop|grocer/i.test(x.title)) || lists[0];
+      if (!l) throw new Error("There’s no Shopping list yet.");
+      const items = text.split(/\s*(?:,|\band\b)\s*/i).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1));
+      await addItems(l, items);
+      boardToast(items.length === 1 ? `${items[0]} added to ${l.title}.` : `${items.length} things added to ${l.title}.`);
+    }
+    closeSheet("addBoard");
+  }catch(err){ $("abErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("abSave").disabled = false;
+});
+
 /* Tap a ☐ task on the week to check it off (tap a ✓ one to undo). */
 $("week").addEventListener("click", async ev => {
   const el = ev.target.closest("[data-task]"); if (!el || DEMO) return;
@@ -1572,12 +1805,12 @@ function renderWeek(){
       const color = cals[e.calKey]?.color || "#888";
       if (e.allDay){
         const tick = e.task && e.canCheck;
-        items += `<div class="ev allday${isDoneTitle(e.title) ? " past" : ""}${tick ? " tickable" : ""}" style="--c:${color}"${tick ? ` data-task="${esc(e.id)}" role="button" tabindex="0" aria-label="${e.done ? "Mark not done" : "Mark done"}: ${esc(e.title.replace(/^\S+\s/, ""))}"` : ""}><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
+        items += `<div class="ev allday${isDoneTitle(e.title) ? " past" : ""}${tick ? " tickable" : ""}" style="--c:${color}"${tick ? ` data-task="${esc(e.id)}" role="button" tabindex="0" aria-label="${e.done ? "Mark not done" : "Mark done"}: ${esc(e.title.replace(/^\S+\s/, ""))}"` : e.id && !e.task ? ` data-ev="${esc(e.id)}" role="button" tabindex="0"` : ""}><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
         continue;
       }
       const past = (isToday && new Date(e.end) <= now) || isDoneTitle(e.title);
       if (isToday && !past && !nowPlaced){ items += `<div class="now" aria-hidden="true"></div>`; nowPlaced = true; }
-      items += `<div class="ev${past ? " past" : ""}" style="--c:${color}">
+      items += `<div class="ev${past ? " past" : ""}" style="--c:${color}"${e.id ? ` data-ev="${esc(e.id)}" role="button" tabindex="0"` : ""}>
           <span class="ev-time">${timeLabel(e, day, true)}</span>
           <span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span>
           ${isToday && e.location ? `<span class="ev-loc">${esc(e.location)}</span>` : ""}
@@ -2410,7 +2643,7 @@ $("monthGrid").addEventListener("click", e => {
   $("dayTitle").textContent = `${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}`;
   $("dayList").innerHTML = evs.length ? evs.map(ev => {
     const c = cals[ev.calKey] || {}, s0 = new Date(ev.start), e0 = new Date(ev.end);
-    return `<div class="row" style="--c:${c.color || "#888"}"><span class="t">${ev.allDay ? "All day" : timeRange(s0, e0)}</span>
+    return `<div class="row" style="--c:${c.color || "#888"}"${ev.id && !ev.task ? ` data-ev="${esc(ev.id)}" role="button" tabindex="0"` : ""}><span class="t">${ev.allDay ? "All day" : timeRange(s0, e0)}</span>
       <div><div class="w"><i></i><span>${esc(decorate(maskTitle(ev.title)))}</span></div><div class="l">${esc(c.name || "")}${ev.location ? ", " + esc(ev.location) : ""}</div></div></div>`;
   }).join("") : `<p class="empty">Nothing on the calendar.</p>`;
   openSheet("daySheet");
