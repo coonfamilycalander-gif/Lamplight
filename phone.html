@@ -269,6 +269,11 @@ input:focus{ outline:none; border-color:var(--gold); }
 .month-total{ display:flex; justify-content:space-between; margin:1.3rem .3rem .5rem; font-weight:700; color:var(--ink-2); }
 .month-total span{ font-variant-numeric:tabular-nums; }
 
+.updating{ position:fixed; top:calc(env(safe-area-inset-top,0px) + .6rem); right:.8rem; z-index:7; font-size:.78rem; font-weight:700;
+  padding:.3rem .7rem; border-radius:999px; background:var(--card); color:var(--ink-2); box-shadow:0 2px 8px rgba(0,0,0,.12);
+  opacity:0; transition:opacity .3s; pointer-events:none; }
+.updating.on{ opacity:1; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -460,6 +465,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <nav class="tabbar" id="tabbar" role="tablist" aria-label="Sections"></nav>
 <div class="toast" id="toast" role="status"></div>
+<div class="updating" id="updating" aria-hidden="true">Updating…</div>
 
 <script>
 /* Lamplight phone app.
@@ -583,23 +589,36 @@ function sampleHomework(){
   };
 }
 
+/* Opens instantly with the last copy saved on this phone, then refreshes in the background. */
+function applyPhoneData(d){
+  me = d.me || me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
+  pay = d.pay || pay;
+  staples = d.staples || null;
+  homework = d.homework || homework;
+  photos = d.photos || photos;
+  events = (d.events || []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
+  if (d.calendars) CALS.splice(0, CALS.length, ...d.calendars);
+}
+const CACHE_KEY = "fbp.data:" + KEY.slice(0, 12);
+function updating(on){ $("updating").classList.toggle("on", on); }
 async function load(){
   if (!DEMO){
+    let saved = null;
+    try{ saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); }catch(e){}
+    if (saved){ applyPhoneData(saved); buildTabs(); renderAll(); }
+    updating(true);
     try{
       const r = await fetch(API + (API.includes("?") ? "&" : "?") + "action=phone&key=" + encodeURIComponent(KEY), { cache: "no-store" });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error);
-      me = d.me || me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
-      pay = d.pay || pay;
-      staples = d.staples || null;
-      homework = d.homework || homework;
-      photos = d.photos || photos;
-      events = (d.events || []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
-      if (d.calendars) CALS.splice(0, CALS.length, ...d.calendars);
-    }catch(e){ toast(/unauthorized/.test(e.message) ? "This link isn’t working anymore. Ask for a new one." : "Can’t reach the board right now."); }
+      applyPhoneData(d);
+      try{ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){}
+    }catch(e){ toast(/unauthorized/.test(e.message) ? "This link isn’t working anymore. Ask for a new one." : saved ? "Showing the last copy. Can’t reach the board right now." : "Can’t reach the board right now."); }
+    updating(false);
   }
   buildTabs(); renderAll();
 }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !DEMO) load(); });
 
 /* ===================== Tabs ===================== */
 const ICONS = {
@@ -617,8 +636,15 @@ function buildTabs(){
     t === "add" ? `<button class="plus" role="tab" data-tab="add" aria-selected="${tab === "add"}" aria-label="Add to the calendar">${ICONS.add}</button>`
     : `<button role="tab" data-tab="${t}" aria-selected="${tab === t}">${ICONS[t]}${LABELS[t]}</button>`).join("");
 }
+let fromBack = false;
 function show(t){
   if (!me.can.includes(t)) t = "today";
+  if (t !== tab && !fromBack){
+    const onTab = history.state && history.state.tab;
+    if (t === "today"){ if (onTab) history.back(); }                // Calendar is home: step back to it
+    else if (onTab) history.replaceState({ tab: t }, "");             // one back press from any tab returns home
+    else history.pushState({ tab: t }, "");
+  }
   tab = t;
   document.querySelectorAll(".page").forEach(p => p.hidden = p.id !== "p-" + t);
   document.querySelectorAll("#tabbar button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
@@ -1499,6 +1525,25 @@ $("saveBill").addEventListener("click", async () => {
   if (DEMO) return;
   try{ const r = await api({ action: "addBill", bill }); bill.id = r.bill.id; }
   catch(err){ bills = bills.filter(b => b !== bill); renderBills(); toast("That bill didn’t save. Try again."); }
+});
+
+/* Android's back button: close an open screen, then go back to Calendar, before ever leaving the app. */
+history.replaceState({ root: true }, "");
+const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet"];
+let closingByBack = false;
+const sheetObserver = new MutationObserver(muts => {
+  for (const m of muts){
+    const el = m.target;
+    if (!el.hidden && !(history.state && history.state.sheet === el.id)) history.pushState({ sheet: el.id }, "");
+    if (el.hidden && !closingByBack && history.state && history.state.sheet === el.id){ closingByBack = true; history.back(); }
+  }
+});
+sheetIds.forEach(id => { const el = $(id); if (el) sheetObserver.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
+window.addEventListener("popstate", () => {
+  if (closingByBack){ closingByBack = false; return; }           // we stepped back ourselves after a Cancel or Save
+  const open = sheetIds.map(id => $(id)).find(el => el && !el.hidden);
+  if (open){ closingByBack = true; open.hidden = true; closingByBack = false; return; }
+  if (tab !== "today"){ fromBack = true; show("today"); fromBack = false; return; }
 });
 
 /* Opened from the home screen without a link: ask for it instead of showing sample data. */
