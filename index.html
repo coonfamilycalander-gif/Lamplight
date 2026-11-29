@@ -107,6 +107,9 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 
 .verse.long p{ font-size:.94rem; line-height:1.38; }
 
+.ev.tickable{ cursor:pointer; }
+.ev.tickable:active{ transform:scale(.98); }
+
 /* Countdowns */
 .cds{ display:flex; flex-direction:column; gap:.55rem; }
 .cd{ display:flex; align-items:center; gap:.85rem; }
@@ -1534,6 +1537,17 @@ function eventsForDay(day){
     .sort((a, b) => (a.allDay === b.allDay) ? (a.allDay ? a.title.localeCompare(b.title) : new Date(a.start) - new Date(b.start)) : (a.allDay ? -1 : 1));
 }
 
+/* Tap a ☐ task on the week to check it off (tap a ✓ one to undo). */
+$("week").addEventListener("click", async ev => {
+  const el = ev.target.closest("[data-task]"); if (!el || DEMO) return;
+  const e = (board?.events || []).find(x => x.id === el.dataset.task); if (!e) return;
+  const done = !e.done;
+  e.done = done; e.title = (done ? "✓ " : "☐ ") + e.title.replace(/^\S+\s/, "");
+  renderWeek();
+  try{ await post({ action: "toggle", listId: e.listId, taskId: e.taskId, done }); setTimeout(() => loadBoard(true), 1500); }
+  catch(err){ e.done = !done; e.title = (!done ? "✓ " : "☐ ") + e.title.replace(/^\S+\s/, ""); renderWeek(); boardToast("That didn’t save. Try again."); }
+});
+
 function timeLabel(e, dayStart, detailed){
   const s = new Date(e.start), en = new Date(e.end), dayEnd = addDays(dayStart, 1);
   const before = s < dayStart, after = en > dayEnd;
@@ -1557,7 +1571,8 @@ function renderWeek(){
     for (const e of evs){
       const color = cals[e.calKey]?.color || "#888";
       if (e.allDay){
-        items += `<div class="ev allday${isDoneTitle(e.title) ? " past" : ""}" style="--c:${color}"><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
+        const tick = e.task && e.canCheck;
+        items += `<div class="ev allday${isDoneTitle(e.title) ? " past" : ""}${tick ? " tickable" : ""}" style="--c:${color}"${tick ? ` data-task="${esc(e.id)}" role="button" tabindex="0" aria-label="${e.done ? "Mark not done" : "Mark done"}: ${esc(e.title.replace(/^\S+\s/, ""))}"` : ""}><span class="ev-title">${esc(decorate(maskTitle(e.title)))}</span></div>`;
         continue;
       }
       const past = (isToday && new Date(e.end) <= now) || isDoneTitle(e.title);
