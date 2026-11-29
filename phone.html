@@ -269,6 +269,11 @@ input:focus{ outline:none; border-color:var(--gold); }
 .month-total{ display:flex; justify-content:space-between; margin:1.3rem .3rem .5rem; font-weight:700; color:var(--ink-2); }
 .month-total span{ font-variant-numeric:tabular-nums; }
 
+.exit-wrap{ position:fixed; inset:0; z-index:9; background:rgba(10,17,32,.45); display:grid; place-items:end center; padding:1rem 1rem calc(env(safe-area-inset-bottom,0px) + 1rem); }
+.exit-card{ width:100%; max-width:26rem; background:var(--card); border-radius:22px; padding:1.3rem 1.2rem 1.1rem; }
+.exit-card h2{ margin:0; font-family:var(--font-display); font-weight:600; font-size:1.6rem; }
+.exit-card p{ margin:.4rem 0 1rem; color:var(--ink-2); }
+.exit-btns{ display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
 .updating{ position:fixed; top:calc(env(safe-area-inset-top,0px) + .6rem); right:.8rem; z-index:7; font-size:.78rem; font-weight:700;
   padding:.3rem .7rem; border-radius:999px; background:var(--card); color:var(--ink-2); box-shadow:0 2px 8px rgba(0,0,0,.12);
   opacity:0; transition:opacity .3s; pointer-events:none; }
@@ -466,6 +471,13 @@ input:focus{ outline:none; border-color:var(--gold); }
 <nav class="tabbar" id="tabbar" role="tablist" aria-label="Sections"></nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="updating" id="updating" aria-hidden="true">Updating…</div>
+<div class="exit-wrap" id="exitConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="exitTitle">
+  <div class="exit-card">
+    <h2 id="exitTitle">Close Lamplight?</h2>
+    <p>Press back again, or tap Close.</p>
+    <div class="exit-btns"><button class="big ghost" id="exitStay">Stay</button><button class="big dark" id="exitClose">Close</button></div>
+  </div>
+</div>
 
 <script>
 /* Lamplight phone app.
@@ -1527,8 +1539,9 @@ $("saveBill").addEventListener("click", async () => {
   catch(err){ bills = bills.filter(b => b !== bill); renderBills(); toast("That bill didn’t save. Try again."); }
 });
 
-/* Android's back button: close an open screen, then go back to Calendar, before ever leaving the app. */
+/* Android's back button: close an open screen, then go back to Calendar, then ask before leaving the app. */
 history.replaceState({ root: true }, "");
+history.pushState({ guard: true }, "");                      // a spare step so back on Calendar asks first
 const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet"];
 let closingByBack = false;
 const sheetObserver = new MutationObserver(muts => {
@@ -1539,8 +1552,18 @@ const sheetObserver = new MutationObserver(muts => {
   }
 });
 sheetIds.forEach(id => { const el = $(id); if (el) sheetObserver.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
+function askToClose(){
+  $("exitConfirm").hidden = false;
+  history.pushState({ guard: true }, "");                    // stay in the app unless they choose Close
+}
+$("exitStay").addEventListener("click", () => { $("exitConfirm").hidden = true; });
+$("exitClose").addEventListener("click", () => { $("exitConfirm").hidden = true; leaving = true; history.go(-2); });
+let leaving = false;
 window.addEventListener("popstate", () => {
+  if (leaving) return;
   if (closingByBack){ closingByBack = false; return; }           // we stepped back ourselves after a Cancel or Save
+  if (!$("exitConfirm").hidden){ leaving = true; $("exitConfirm").hidden = true; history.go(-1); return; }   // back again = close
+  if (history.state && history.state.root && tab === "today" && !sheetIds.some(id => $(id) && !$(id).hidden)){ askToClose(); return; }
   const open = sheetIds.map(id => $(id)).find(el => el && !el.hidden);
   if (open){ closingByBack = true; open.hidden = true; closingByBack = false; return; }
   if (tab !== "today"){ fromBack = true; show("today"); fromBack = false; return; }
