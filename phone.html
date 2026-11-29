@@ -291,6 +291,14 @@ textarea:focus{ outline:none; border-color:var(--gold); }
 .two-col .field{ margin:.4rem 0; }
 #rcRead{ margin-top:.2rem; }
 
+.shot-item{ background:var(--card); border-radius:16px; padding:.75rem .85rem; margin:.6rem 0; display:grid; grid-template-columns:auto 1fr; gap:.45rem .7rem; align-items:center; }
+.shot-item input[type=checkbox]{ width:1.4rem; height:1.4rem; accent-color:var(--green); grid-row:1 / span 2; }
+.shot-item .row2{ display:grid; grid-template-columns:1fr; gap:.5rem; }
+#hwSheet.shotting .hw-typed{ display:none !important; }
+#hwShotMsg.note{ color:var(--ink-2); font-weight:600; }
+.shot-item select{ width:100%; border-radius:12px; border:2px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; padding:.55rem .6rem; }
+.shot-item input[type=text], .shot-item input[type=date]{ padding:.55rem .7rem; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -440,14 +448,22 @@ textarea:focus{ outline:none; border-color:var(--gold); }
 
 <section class="sheet" id="hwSheet" hidden aria-labelledby="hwSheetTitle">
   <div class="sheet-top"><h2 id="hwSheetTitle">Add homework</h2><button class="link" id="cancelHw">Cancel</button></div>
-  <div class="field"><span class="lbl">Which class?</span><div class="chips" id="hwClasses"></div>
+  <div class="field">
+    <label class="big file-btn" style="background:var(--card);color:var(--ink)">📷 From a screenshot<input type="file" id="hwShot" accept="image/*"></label>
+    <p class="hint">A Classroom assignment or your Classroom to-do list. Lamplight reads the names, classes and due dates.</p>
+    <p class="err" id="hwShotMsg" aria-live="polite"></p>
+    <div id="hwShotList"></div>
+    <button class="big dark" id="hwShotAdd" hidden>Add these</button>
+  </div>
+  <div class="group hw-typed" id="hwTypeHead" style="margin-top:.4rem">Or type it</div>
+  <div class="field hw-typed"><span class="lbl">Which class?</span><div class="chips" id="hwClasses"></div>
     <input type="text" id="newClass" placeholder="Class name, like Chemistry" autocomplete="off" hidden aria-label="New class name" style="margin-top:.55rem"></div>
-  <div class="field"><label class="lbl" for="hwText">What’s due, and when?</label>
+  <div class="field hw-typed"><label class="lbl" for="hwText">What’s due, and when?</label>
     <input type="text" id="hwText" autocomplete="off" placeholder="Lab report Monday">
     <p class="hint">Type it the way you’d say it.</p></div>
-  <div class="preview" id="hwPreview"></div>
-  <p class="err" id="hwErr" aria-live="polite"></p>
-  <div class="bar"><button class="big dark" id="saveHw">Add homework</button></div>
+  <div class="preview hw-typed" id="hwPreview"></div>
+  <p class="err hw-typed" id="hwErr" aria-live="polite"></p>
+  <div class="bar hw-typed"><button class="big dark" id="saveHw">Add homework</button></div>
 </section>
 
 <section class="sheet" id="remindSheet" hidden aria-labelledby="remindTitle">
@@ -1171,6 +1187,58 @@ function sharedIn(){
   readRecipe({ url: link }, "Reading the page…");
   return true;
 }
+
+/* ---------- Homework from a screenshot ---------- */
+let shotItems = [];
+function renderShot(){
+  const opts = cur => `<option value="">No class</option>` + homework.classes.map(c => `<option value="${esc(c.id)}"${c.id === cur ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+  $("hwShotList").innerHTML = shotItems.map((it, i) => `<div class="shot-item" data-i="${i}">
+      <input type="checkbox" data-k="on" ${it.on ? "checked" : ""} aria-label="Add this one">
+      <input type="text" data-k="title" value="${esc(it.title)}" aria-label="Assignment">
+      <div class="row2"><input type="date" data-k="due" value="${esc(it.due)}" aria-label="Due date">
+        <select data-k="cls" aria-label="Class">${opts(it.cls)}</select></div></div>`).join("");
+  $("hwShotAdd").hidden = !shotItems.length;
+  $("hwSheet").classList.toggle("shotting", shotItems.length > 0);
+  $("hwShotAdd").textContent = shotItems.filter(x => x.on).length === 1 ? "Add it" : `Add these ${shotItems.filter(x => x.on).length}`;
+}
+$("hwShotList").addEventListener("input", e => {
+  const row = e.target.closest(".shot-item"); if (!row) return;
+  const it = shotItems[+row.dataset.i], k = e.target.dataset.k;
+  it[k] = k === "on" ? e.target.checked : e.target.value;
+  if (k === "on") renderShot();
+});
+$("hwShotList").addEventListener("change", e => { const row = e.target.closest(".shot-item"); if (row && e.target.dataset.k === "cls") shotItems[+row.dataset.i].cls = e.target.value; });
+$("hwShot").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (DEMO) return $("hwShotMsg").textContent = "Reading screenshots works once this phone is connected to your board.";
+  const data = await shrink(f); if (!data) return $("hwShotMsg").textContent = "Couldn’t open that picture.";
+  $("hwShotMsg").classList.add("note"); $("hwShotMsg").textContent = "Reading the screenshot… a few seconds."; shotItems = []; renderShot();
+  try{
+    const r = await api({ action: "hwRead", image: data.split(",")[1] });
+    shotItems = (r.items || []).map(x => ({ ...x, on: true }));
+    $("hwShotMsg").classList.toggle("note", shotItems.length > 0);
+    $("hwShotMsg").textContent = shotItems.length
+      ? (shotItems.some(x => !x.due) ? "Check each one. Add a due date where it’s blank." : "Check each one, then add.")
+      : "Couldn’t find an assignment in that picture. Try a closer screenshot, or type it below.";
+    renderShot();
+  }catch(err){ $("hwShotMsg").textContent = "That didn’t work: " + (err.message || "try again") + "."; }
+});
+$("hwShotAdd").addEventListener("click", async () => {
+  const pick = shotItems.filter(x => x.on && x.title.trim());
+  if (pick.some(x => !x.due)){ $("hwShotMsg").classList.remove("note"); return $("hwShotMsg").textContent = "Each one needs a due date."; }
+  $("hwShotAdd").disabled = true;
+  let added = 0;
+  for (const it of pick){
+    const h = { id: "n" + Date.now() + added, cls: it.cls || "", title: it.title.trim(), due: it.due, source: "student", missing: !!it.missing };
+    homework.items.push(h); added++;
+    try{ const r = await api({ action: "hwAdd", item: h }); h.id = r.item.id; }
+    catch(err){ homework.items = homework.items.filter(x => x !== h); added--; }
+  }
+  $("hwShotAdd").disabled = false;
+  shotItems = []; renderShot(); $("hwShotMsg").textContent = "";
+  $("hwSheet").hidden = true; renderHomework(); renderToday();
+  toast(added ? `Added ${added} assignment${added === 1 ? "" : "s"}.` : "Nothing was added. Try again.");
+});
 
 /* ===================== Photos ===================== */
 function renderPhotos(){
