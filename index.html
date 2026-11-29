@@ -2129,19 +2129,44 @@ function getBills(){
 }
 function getPay(){
   if (board && board.pay) return board.pay;
-  return DEMO ? { paydays: [{ name: "Dad", dow: 5, amount: 1450 }, { name: "Mom", dow: 5, amount: 620 }], overrides: {} } : { paydays: [], overrides: {} };
+  if (!DEMO) return { paydays: [], overrides: {} };
+  const t = new Date(), nf = ymd(addDays(t, (5 - t.getDay() + 7) % 7));
+  return { paydays: [{ name: "Dad", freq: "biweekly", next: nf, amount: 1450 }, { name: "Mom", freq: "biweekly", next: ymd(addDays(t, (5 - t.getDay() + 7) % 7 + 7)), amount: 1240 }], overrides: {} };
 }
 
 /* The plan: unpaid bills grouped by the pay week they'll be paid in, payday to payday. */
 const ymdDate = v => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
 const shortDay = v => { const d = ymdDate(v); return `${DAYSHORT[d.getDay()]}, ${MONSHORT[d.getMonth()]} ${d.getDate()}`; };
 const graceEnd = b => ymd(addDays(ymdDate(b.due), b.grace || 0));
+/* Paychecks can be weekly, every two weeks (alternating weeks for two people works), twice a month, or monthly.
+   Bills are planned week by week; each week counts whatever paychecks land in it. */
+function payDatesIn(p, s, e){
+  const out = [], toD = v => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
+  const f = p.freq || "weekly", end = toD(e);
+  for (let d = toD(s); d < end; d.setDate(d.getDate() + 1)){
+    if (f === "weekly"){ if (d.getDay() === Number(p.dow)) out.push(ymd(d)); }
+    else if (f === "biweekly"){ if (p.next && (((Math.round((d - toD(p.next)) / 864e5)) % 14) + 14) % 14 === 0) out.push(ymd(d)); }
+    else {
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      const days = (f === "monthly" ? [p.day] : (p.days || [15, 31])).map(x => Math.min(Math.max(1, Number(x) || 1), last));
+      if (days.includes(d.getDate())) out.push(ymd(d));
+    }
+  }
+  return out;
+}
+function weekStartDow(p){
+  const w = p.paydays.find(x => (x.freq || "weekly") === "weekly"), b = p.paydays.find(x => x.freq === "biweekly" && x.next);
+  if (w) return Number(w.dow);
+  if (b){ const [y, m, d] = b.next.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
+  return 5;                                                  // Friday, when every paycheck is monthly or twice a month
+}
 function payWeekOf(p, day){
-  const main = p.paydays[0], d = startOfDay(day);
-  const start = addDays(d, -((d.getDay() - main.dow + 7) % 7)), s0 = ymd(start);
-  let income = p.paydays.reduce((t, x) => t + (Number(x.amount) || 0), 0);
-  if (p.overrides && p.overrides[s0] != null) income = Number(p.overrides[s0]);
-  return { start: s0, end: ymd(addDays(start, 7)), startDate: start, income };
+  const sd = weekStartDow(p), d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const start = addDays(d, -((d.getDay() - sd + 7) % 7)), s = ymd(start), e = ymd(addDays(start, 7));
+  let income = 0; const who = [];
+  for (const x of p.paydays){ const n = payDatesIn(x, s, e).length; if (n){ income += n * (Number(x.amount) || 0); who.push(x.name); } }
+  if (p.overrides && p.overrides[s] != null) income = Number(p.overrides[s]);
+  return { start: s, end: e, startDate: start, income, who };
 }
 /* Next month's repeating bills, estimated from the last amount, so later paychecks show them. */
 function boardEstimates(horizon = 60){
@@ -2161,7 +2186,7 @@ function boardEstimates(horizon = 60){
 }
 function billPlan(weeks = 3){
   const pay = getPay(), hasPay = pay.paydays.length > 0;
-  const P = hasPay ? pay : { paydays: [{ dow: new Date().getDay(), amount: 0 }], overrides: {} };
+  const P = hasPay ? pay : { paydays: [{ freq: "weekly", dow: new Date().getDay(), amount: 0 }], overrides: {} };
   const periods = []; let w = payWeekOf(P, new Date());
   for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
   const later = [];
@@ -2185,7 +2210,7 @@ function renderBills(){
   const plan = billPlan(3), cur = plan.periods[0], shown = amountsShown(), t = ymd(new Date());
   const amt = n => shown ? money(n) : "$ • • •";
   $("billSum").innerHTML = plan.hasPay ? `
-    <div><div class="k">This paycheck, ${shortDay(cur.start)}</div><div class="v">${amt(cur.income)}</div><div class="s">coming in</div></div>
+    <div><div class="k">This week, ${shortDay(cur.start)}</div><div class="v">${amt(cur.income)}</div><div class="s">${cur.who.length ? "coming in · " + esc(cur.who.join(" and ")) : "no paycheck this week"}</div></div>
     <div><div class="k">Paid so far</div><div class="v">${amt(cur.paid)}</div><div class="s">${cur.paidBills.length} bill${cur.paidBills.length === 1 ? "" : "s"}</div></div>
     <div><div class="k">Still to pay</div><div class="v">${amt(cur.total)}</div><div class="s">${cur.bills.length} bill${cur.bills.length === 1 ? "" : "s"}</div></div>
     <div><div class="k">${cur.left < 0 ? "Short" : "Left"}</div><div class="v" style="color:${cur.left < 0 ? "#C2402A" : "#178A62"}">${amt(Math.abs(cur.left))}</div><div class="s">${cur.left < 0 ? "move a bill to next week" : "after bills"}</div></div>
@@ -2217,7 +2242,7 @@ function renderBills(){
   let html = "";
   plan.periods.forEach((p, i) => {
     if (!p.bills.length && !p.paidBills.length && i > 0) return;
-    const head = !plan.hasPay ? "Coming up" : i === 0 ? "This week’s bills" : i === 1 ? `Next paycheck, ${shortDay(p.start)}` : `Paycheck ${shortDay(p.start)}`;
+    const head = !plan.hasPay ? (i === 0 ? "Coming up" : `Week of ${shortDay(p.start)}`) : (i === 0 ? "This week’s bills" : i === 1 ? `Next week, ${shortDay(p.start)}` : `Week of ${shortDay(p.start)}`) + (p.who.length ? ` · ${esc(p.who.join(" and "))}` : "");
     const sum = plan.hasPay && shown ? ` <span style="font-weight:400">${money(p.total + p.paid)} of ${money(p.income)}${p.left < 0 ? `, <b style="color:#C2402A">short ${money(-p.left)}</b>` : ""}</span>` : "";
     html += `<div class="bill-group">${head}${sum}</div>` + ((p.bills.map(row).join("") + p.paidBills.map(row).join("")) || `<p class="empty" style="margin:.6rem .3rem">Nothing planned.</p>`);
   });

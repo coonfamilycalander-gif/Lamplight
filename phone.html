@@ -500,7 +500,7 @@ textarea:focus{ outline:none; border-color:var(--gold); }
 
 <section class="sheet" id="paySheet" hidden aria-labelledby="payTitle">
   <div class="sheet-top"><h2 id="payTitle">Paychecks</h2><button class="link" id="payCancel">Cancel</button></div>
-  <p class="hint" style="margin:0 .2rem 1rem">Weekly paychecks. Bills are planned from one payday to the next.</p>
+  <p class="hint" style="margin:0 .2rem 1rem">Add each paycheck and how often it comes. Bills are planned week by week, and each week counts the paychecks that land in it, so two people paid every other week on opposite weeks works.</p>
   <div id="payRows"></div>
   <button class="link-add" id="payAddRow">+ Add another paycheck</button>
   <div class="field"><label class="lbl" for="payThisWeek">This week’s total, if it’s different</label>
@@ -530,7 +530,7 @@ textarea:focus{ outline:none; border-color:var(--gold); }
 <section class="sheet" id="connectSheet" hidden aria-labelledby="connectTitle">
   <div class="sheet-top"><h2 id="connectTitle">Connect this phone</h2></div>
   <p class="hint" style="margin:0 .2rem 1rem">Paste your Lamplight link: the long one that starts with
-    <b>https://coonfamilycalander-gif.github.io</b> and has <b>key=</b> in it. You only do this once.</p>
+    <b id="connectSite">this site’s address</b> and has <b>key=</b> in it. You only do this once.</p>
   <div class="field"><input type="text" id="connectInput" placeholder="Paste your link here" autocomplete="off" spellcheck="false" aria-label="Your Lamplight link"></div>
   <p class="err" id="connectErr" aria-live="polite"></p>
   <div class="bar"><button class="big dark" id="connectSave">Connect</button></div>
@@ -627,7 +627,8 @@ function sampleBills(){
 }
 function samplePay(){
   const fri = 5;
-  return { paydays: [{ name: "Dad", dow: fri, amount: 1450 }, { name: "Mom", dow: fri, amount: 620 }], overrides: {} };
+  const off = (fri - today().getDay() + 7) % 7;
+  return { paydays: [{ name: "Dad", freq: "biweekly", next: ymd(addDays(today(), off)), dow: fri, amount: 1450 }, { name: "Mom", freq: "biweekly", next: ymd(addDays(today(), off + 7)), dow: fri, amount: 1240 }], overrides: {} };
 }
 function sampleLists(){
   let n = 0; const it = (title, by = "", done = false, notes = "") => ({ id: "i" + (++n), title, by, done, notes });
@@ -1447,12 +1448,35 @@ $("sendRemind").addEventListener("click", async () => {
 const ymdToDate = v => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
 const shortDate = v => { const d = ymdToDate(v); return `${DSHORT[d.getDay()]}, ${MONS[d.getMonth()]} ${d.getDate()}`; };
 const graceEnd = b => ymd(addDays(ymdToDate(b.due), b.grace || 0));
+/* Paychecks can be weekly, every two weeks (alternating weeks for two people works), twice a month, or monthly.
+   Bills are planned week by week; each week counts whatever paychecks land in it. */
+function payDatesIn(p, s, e){
+  const out = [], toD = v => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); };
+  const f = p.freq || "weekly", end = toD(e);
+  for (let d = toD(s); d < end; d.setDate(d.getDate() + 1)){
+    if (f === "weekly"){ if (d.getDay() === Number(p.dow)) out.push(ymd(d)); }
+    else if (f === "biweekly"){ if (p.next && (((Math.round((d - toD(p.next)) / 864e5)) % 14) + 14) % 14 === 0) out.push(ymd(d)); }
+    else {
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      const days = (f === "monthly" ? [p.day] : (p.days || [15, 31])).map(x => Math.min(Math.max(1, Number(x) || 1), last));
+      if (days.includes(d.getDate())) out.push(ymd(d));
+    }
+  }
+  return out;
+}
+function weekStartDow(p){
+  const w = p.paydays.find(x => (x.freq || "weekly") === "weekly"), b = p.paydays.find(x => x.freq === "biweekly" && x.next);
+  if (w) return Number(w.dow);
+  if (b){ const [y, m, d] = b.next.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
+  return 5;                                                  // Friday, when every paycheck is monthly or twice a month
+}
 function payWeekOf(p, day){
-  const main = p.paydays[0], d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-  const start = addDays(d, -((d.getDay() - main.dow + 7) % 7)), s = ymd(start), e = ymd(addDays(start, 7));
-  let income = p.paydays.reduce((t, x) => t + (Number(x.amount) || 0), 0);
+  const sd = weekStartDow(p), d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const start = addDays(d, -((d.getDay() - sd + 7) % 7)), s = ymd(start), e = ymd(addDays(start, 7));
+  let income = 0; const who = [];
+  for (const x of p.paydays){ const n = payDatesIn(x, s, e).length; if (n){ income += n * (Number(x.amount) || 0); who.push(x.name); } }
   if (p.overrides && p.overrides[s] != null) income = Number(p.overrides[s]);
-  return { start: s, end: e, startDate: start, income };
+  return { start: s, end: e, startDate: start, income, who };
 }
 /* ---------- Estimates: repeating bills projected ahead (about three months) so future paychecks show them ---------- */
 function addMonthYmd(v){
@@ -1480,7 +1504,7 @@ function estimatedBills(horizon = 95){
 /* Groups bills by the pay week they're planned in. Paid ones count in the week they were paid. */
 function billPlan(weeks = 4){
   const hasPay = !!(pay && pay.paydays && pay.paydays.length);
-  const P = hasPay ? pay : { paydays: [{ name: "", dow: new Date().getDay(), amount: 0 }], overrides: {} };
+  const P = hasPay ? pay : { paydays: [{ name: "", freq: "weekly", dow: new Date().getDay(), amount: 0 }], overrides: {} };
   const periods = []; let w = payWeekOf(P, new Date());
   for (let i = 0; i < weeks; i++){ periods.push({ ...w, bills: [], paidBills: [], moved: [] }); w = payWeekOf(P, addDays(w.startDate, 7)); }
   const later = [];
@@ -1540,8 +1564,8 @@ function renderBills(){
   if (billView === "all") return renderAllBills();
   if (billView === "history") return renderBillHistory();
   const plan = billPlan(4), cur = plan.periods[0];
-  $("dueLine").textContent = plan.hasPay ? `Paycheck ${shortDate(cur.start)}` : "This week";
-  let html = `<div class="plan"><h3>${plan.hasPay ? "This paycheck" : "Next 7 days"}</h3><div class="stats4">
+  $("dueLine").textContent = plan.hasPay ? `Week of ${shortDate(cur.start)}${cur.who.length ? " · " + cur.who.join(" and ") + " paid" : " · no paycheck"}` : "This week";
+  let html = `<div class="plan"><h3>${plan.hasPay ? "This week" : "Next 7 days"}</h3><div class="stats4">
       ${plan.hasPay ? `<div><small>Coming in</small><b>${money(cur.income)}</b></div>` : ""}
       <div><small>Paid so far</small><b>${money(cur.paid)}</b></div>
       <div><small>Still to pay</small><b>${money(cur.total)}</b></div>
@@ -1551,7 +1575,8 @@ function renderBills(){
       ${plan.hasPay ? "" : `<div class="setup">Tap Paychecks to add your paydays and see what’s left each week.</div>`}</div>`;
   plan.periods.forEach((p, i) => {
     if (!p.bills.length && !p.paidBills.length && !p.moved.length && i > 0) return;
-    const head = i === 0 ? "This paycheck" : i === 1 ? `Next paycheck, ${shortDate(p.start)}` : `Paycheck ${shortDate(p.start)}`;
+    const who = plan.hasPay && p.who.length ? ` · ${p.who.join(" and ")}` : "";
+    const head = (i === 0 ? "This week" : i === 1 ? `Next week, ${shortDate(p.start)}` : `Week of ${shortDate(p.start)}`) + who;
     const out = p.total + p.paid;
     const sum = !plan.hasPay ? `<span>${money(out)}</span>` : p.left < 0 ? `<span class="short">Short ${money(-p.left)}</span>` : `<span>${money(out)} of ${money(p.income)}</span>`;
     html += `<div class="wk-head"><b>${head}</b>${sum}</div><div class="card">` +
@@ -1628,7 +1653,7 @@ function renderBillDetail(){
   if (pay.paydays && pay.paydays.length){
     let w = payWeekOf(pay, new Date());
     for (let i = 0; i < 5; i++){
-      if (w.start >= ymd(today()) && w.start !== b.due) choices.push({ v: w.start, l: `Paycheck ${shortDate(w.start)}` });
+      if (w.start >= ymd(today()) && w.start !== b.due) choices.push({ v: w.start, l: `Week of ${shortDate(w.start)}${w.who.length ? " (" + w.who.join(" and ") + ")" : ""}` });
       w = payWeekOf(pay, addDays(w.startDate, 7));
     }
   }
@@ -1660,13 +1685,26 @@ $("bdSave").addEventListener("click", async () => {
 /* Paychecks */
 const DOW1 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 let payDraft = null;
+const FREQS = [["weekly", "Weekly"], ["biweekly", "Every 2 weeks"], ["semimonthly", "Twice a month"], ["monthly", "Monthly"]];
 function renderPayRows(){
-  $("payRows").innerHTML = payDraft.paydays.map((p, i) => `<div class="pay-row" data-i="${i}">
+  $("payRows").innerHTML = payDraft.paydays.map((p, i) => {
+    const f = p.freq || "weekly";
+    let when = "";
+    if (f === "weekly") when = `<span class="lbl">Payday</span><div class="chips" style="margin-bottom:.6rem">${DOW1.map((d, k) => `<button type="button" data-dow="${k}" aria-pressed="${k === Number(p.dow)}">${d}</button>`).join("")}</div>`;
+    if (f === "biweekly") when = `<label class="lbl">Next payday</label><input type="date" data-f="next" value="${esc(p.next || "")}" style="margin-bottom:.6rem"><p class="hint" style="margin-top:-.3rem">Then every two weeks from that day.</p>`;
+    if (f === "semimonthly") when = `<span class="lbl">Days of the month</span><div class="two-col" style="margin-bottom:.4rem">
+        <input type="text" inputmode="numeric" data-f="d0" value="${esc((p.days || [15, 31])[0])}" aria-label="First payday of the month">
+        <input type="text" inputmode="numeric" data-f="d1" value="${esc((p.days || [15, 31])[1])}" aria-label="Second payday of the month"></div><p class="hint" style="margin-top:0">Use 31 for the last day of the month.</p>`;
+    if (f === "monthly") when = `<label class="lbl">Day of the month</label><input type="text" inputmode="numeric" data-f="day" value="${esc(p.day || 1)}" style="margin-bottom:.6rem"><p class="hint" style="margin-top:-.3rem">Use 31 for the last day of the month.</p>`;
+    return `<div class="pay-row" data-i="${i}">
       <div class="top"><input type="text" data-f="name" value="${esc(p.name)}" placeholder="Whose paycheck" aria-label="Whose paycheck">
         ${payDraft.paydays.length > 1 ? `<button class="rm" data-rm="${i}" aria-label="Remove this paycheck">✕</button>` : ""}</div>
-      <div class="chips" style="margin-bottom:.6rem">${DOW1.map((d, k) => `<button type="button" data-dow="${k}" aria-pressed="${k === p.dow}">${d}</button>`).join("")}</div>
+      <span class="lbl">How often</span>
+      <div class="chips" style="margin-bottom:.6rem">${FREQS.map(([v, l]) => `<button type="button" data-freq="${v}" aria-pressed="${v === f}">${l}</button>`).join("")}</div>
+      ${when}
       <div class="money"><span>$</span><input data-f="amount" inputmode="decimal" value="${p.amount ? Number(p.amount).toFixed(2) : ""}" placeholder="Usual amount" aria-label="Usual amount"></div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 }
 $("openPay").addEventListener("click", () => {
   payDraft = JSON.parse(JSON.stringify(pay && pay.paydays && pay.paydays.length ? pay : { paydays: [{ name: me.name, dow: 5, amount: 0 }], overrides: {} }));
@@ -1679,6 +1717,14 @@ $("payRows").addEventListener("click", e => {
   const row = e.target.closest(".pay-row"); if (!row) return;
   const i = Number(row.dataset.i);
   const dw = e.target.closest("[data-dow]"); if (dw){ payDraft.paydays[i].dow = Number(dw.dataset.dow); renderPayRows(); }
+  const fq = e.target.closest("[data-freq]");
+  if (fq){
+    const p = payDraft.paydays[i]; p.freq = fq.dataset.freq;
+    if (p.freq === "biweekly" && !p.next){ const n = addDays(today(), ((Number(p.dow ?? 5)) - today().getDay() + 7) % 7); p.next = ymd(n); }
+    if (p.freq === "semimonthly" && !p.days) p.days = [15, 31];
+    if (p.freq === "monthly" && !p.day) p.day = 1;
+    renderPayRows();
+  }
   const rm = e.target.closest("[data-rm]"); if (rm){ payDraft.paydays.splice(i, 1); renderPayRows(); }
 });
 $("payRows").addEventListener("input", e => {
@@ -1686,11 +1732,15 @@ $("payRows").addEventListener("input", e => {
   const p = payDraft.paydays[Number(row.dataset.i)];
   if (e.target.dataset.f === "name") p.name = e.target.value;
   if (e.target.dataset.f === "amount") p.amount = Number(e.target.value.replace(/[$,\s]/g, "")) || 0;
+  if (e.target.dataset.f === "next"){ p.next = e.target.value; if (p.next) p.dow = ymdToDate(p.next).getDay(); }
+  if (e.target.dataset.f === "d0" || e.target.dataset.f === "d1"){ p.days = p.days || [15, 31]; p.days[e.target.dataset.f === "d0" ? 0 : 1] = Number(e.target.value) || 1; }
+  if (e.target.dataset.f === "day") p.day = Number(e.target.value) || 1;
 });
-$("payAddRow").addEventListener("click", () => { payDraft.paydays.push({ name: "", dow: payDraft.paydays[0]?.dow ?? 5, amount: 0 }); renderPayRows(); });
+$("payAddRow").addEventListener("click", () => { payDraft.paydays.push({ name: "", freq: "weekly", dow: payDraft.paydays[0]?.dow ?? 5, amount: 0 }); renderPayRows(); });
 $("payCancel").addEventListener("click", () => $("paySheet").hidden = true);
 $("paySave").addEventListener("click", async () => {
   if (!payDraft.paydays.length) return $("payErr").textContent = "Add at least one paycheck.";
+  if (payDraft.paydays.some(p => p.freq === "biweekly" && !p.next)) return $("payErr").textContent = "Pick the next payday for each every-2-weeks paycheck.";
   const wk = payWeekOf(payDraft, new Date()), raw = $("payThisWeek").value.replace(/[$,\s]/g, "");
   if (raw === "") delete payDraft.overrides[wk.start]; else payDraft.overrides[wk.start] = Number(raw) || 0;
   payDraft.paydays.forEach(p => p.name = p.name.trim() || "Paycheck");
@@ -1783,6 +1833,7 @@ function connectFromLink(){
   location.replace(location.pathname + "?api=" + encodeURIComponent(api) + "&key=" + encodeURIComponent(key));
 }
 $("connectSave").addEventListener("click", connectFromLink);
+$("connectSite").textContent = location.origin + location.pathname.replace(/phone\.html$/, "");
 if (DEMO && standalone){
   $("connectSheet").hidden = false;
 } else {
