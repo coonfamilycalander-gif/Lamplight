@@ -120,6 +120,7 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .cd-t small{ font-size:.88rem; color:var(--ink-2); }
 
 /* Verse */
+.cd[hidden]{ display:none !important; }
 .verse-slot{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; justify-content:flex-end; }
 .verse{ max-height:100%; overflow:hidden; }
 .verse p{
@@ -1652,13 +1653,23 @@ fetch("verse-of-the-day.json", { cache: "no-cache" }).then(r => r.ok ? r.json() 
 function fitVerse(){
   const slot = $("verseSlot"), el = $("verse"), p = el && el.querySelector("p");
   if (!slot || !p || el.hidden) return;
-  let size = 1.12;
-  p.style.fontSize = size + "rem"; p.style.lineHeight = "1.5";
-  while (el.scrollHeight > slot.clientHeight + 1 && size > 0.74){
-    size = Math.round((size - 0.04) * 100) / 100;
-    p.style.fontSize = size + "rem";
-    if (size < 0.95) p.style.lineHeight = "1.38";
-  }
+  const cds = [...document.querySelectorAll("#countdowns .cd")];
+  cds.forEach(c => c.hidden = false);
+  const fits = () => el.scrollHeight <= slot.clientHeight + 1;
+  const tryShrink = min => {
+    let size = 1.12;
+    p.style.fontSize = size + "rem"; p.style.lineHeight = "1.5";
+    while (!fits() && size > min){
+      size = Math.round((size - 0.04) * 100) / 100;
+      p.style.fontSize = size + "rem";
+      if (size < 0.95) p.style.lineHeight = "1.38";
+    }
+    return fits();
+  };
+  // Shrink the verse to a comfortable size first; if it still doesn't fit, show fewer countdowns.
+  if (tryShrink(0.86)) return;
+  for (let k = cds.length - 1; k >= 1; k--){ cds[k].hidden = true; if (tryShrink(0.86)) return; }
+  tryShrink(0.7);
 }
 addEventListener("resize", () => requestAnimationFrame(fitVerse));
 if (document.fonts) document.fonts.ready.then(() => fitVerse());
