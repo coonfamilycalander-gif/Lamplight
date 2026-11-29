@@ -507,7 +507,7 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <div id="evView">
     <div class="ev-card" id="evCard"></div>
     <p class="hint" id="evWhyNot"></p>
-    <div class="bar" id="evActions"><button class="big dark" id="evEditBtn">Edit</button></div>
+    <div class="bar" id="evActions"><button class="big dark" id="evEditBtn">Edit</button><button class="big dark" id="evCheckBtn" hidden>Mark done</button></div>
     <button class="link danger" id="evDelete" style="margin:.4rem auto 0;display:block">Delete this event</button>
   </div>
   <div id="evEdit" hidden>
@@ -811,6 +811,7 @@ const sameDay = (a, b) => ymd(a) === ymd(b);
 function toPhoneEvent(e){
   return { id: e.id, cal: e.calKey, title: e.title, start: new Date(e.startIso || e.start), end: new Date(e.endIso || e.end),
            allDay: e.allDay, where: e.location || "", notes: e.notes || "", recurring: !!e.recurring, task: !!e.task,
+           listId: e.listId || "", taskId: e.taskId || "", done: !!e.done, canCheck: !!e.canCheck,
            ad: e.allDay ? { s: e.start, e: e.end } : null };
 }
 function eventsOnDay(list, d){
@@ -1246,7 +1247,8 @@ const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinu
 function evCalOf(e){ return CALS.find(x => x.id === e.cal) || { name: "", color: "#888" }; }
 function evWhyNot(e){
   const c = evCalOf(e);
-  if (e.task) return "This is from a task list. Check it off in Lists, or change it in Google Tasks.";
+  if (e.task && e.canCheck) return DEMO ? "Checking off works once this phone is connected to your board." : "";
+  if (e.task) return "This is a coming repeat. It can be checked off on its own day.";
   if (e.recurring) return "This one repeats, so change it in Google Calendar.";
   if (/^(bills|holidays)$/i.test(c.name)) return c.name === "Bills" || /^bills$/i.test(c.name) ? "Bills are changed in the Bills tab." : "Holidays come from Google.";
   if (!isParentMe() && c.name !== me.name) return "Only a parent can change this one.";
@@ -1265,7 +1267,9 @@ function openEvent(e){
     ${e.notes ? `<div class="r" style="white-space:pre-wrap">${esc(e.notes)}</div>` : ""}`;
   const why = evWhyNot(e);
   $("evWhyNot").textContent = why;
-  $("evActions").hidden = !!why; $("evDelete").hidden = !!why;
+  $("evActions").hidden = !!why; $("evDelete").hidden = !!why || e.task;
+  $("evEditBtn").hidden = !!e.task; $("evCheckBtn").hidden = !e.task;
+  $("evCheckBtn").textContent = e.done ? "Mark not done" : "Mark done";
   $("evView").hidden = false; $("evEdit").hidden = true;
   $("evSheet").hidden = false; window.scrollTo(0, 0);
 }
@@ -1278,6 +1282,14 @@ $("calBody").addEventListener("click", e => {
   const ev = calShown.get(row.dataset.eid); if (ev) openEvent(ev);
 });
 $("evClose").addEventListener("click", () => $("evSheet").hidden = true);
+$("evCheckBtn").addEventListener("click", async () => {
+  const e = evOpen, done = !e.done, plain = e.title.replace(/^\S+\s/, "");
+  e.done = done; e.title = (done ? "✓ " : "☐ ") + plain;
+  $("evSheet").hidden = true; renderCalendar();
+  toast(done ? `${plain.replace(/ ↻$/, "")} done.` : `${plain.replace(/ ↻$/, "")} not done.`);
+  try{ await api({ action: "toggle", listId: e.listId, taskId: e.taskId, done }); for (const k in rangeCache) delete rangeCache[k]; setTimeout(load, 1500); }
+  catch(err){ e.done = !done; e.title = (!done ? "✓ " : "☐ ") + plain; renderCalendar(); toast("That didn’t save. Try again."); }
+});
 $("evEditBtn").addEventListener("click", () => {
   const e = evOpen, editable = CALS.filter(c => !/^(bills|holidays)$/i.test(c.name) && (isParentMe() || c.name === me.name));
   evCal = e.cal; evAllDay = !!e.allDay;

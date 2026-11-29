@@ -644,17 +644,25 @@ function tasksAsEvents_(start, end, calendars) {
   const famIdx = CONFIG.CALENDARS.map(function (c) { return c.id; }).indexOf('primary');
   const famKey = 'c' + (famIdx >= 0 ? famIdx : 0);
   const names = CONFIG.PEOPLE.map(function (p) { return p.name; });
-  const today = ymd_(new Date()), s0 = ymd_(start), e0 = ymd_(end), out = [];
+  const today = ymd_(new Date()), s0 = ymd_(start), e0 = ymd_(end);
+  const since = new Date(Date.now() - 21 * 86400000).toISOString();
   const addDays = function (v, n) { const d = dateFromYmd_(v); return ymd_(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
   const addMonth = function (v) { const d = dateFromYmd_(v), x = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()); if (x.getDate() !== d.getDate()) x.setDate(0); return ymd_(x); };
   // Google Tasks keeps a task's repeat setting to itself, so a word in the title or notes says how it repeats.
   const REPEATS = [[/\b(daily|every ?day)\b/i, 1], [/\b(biweekly|every (2|two|other) weeks?)\b/i, 14], [/\b(weekly|every ?week)\b/i, 7], [/\b(monthly|every ?month)\b/i, 'm']];
+  const byKey = {};        // one item per task title per day: a real open task beats a checked one, which beats a projected repeat
+  const rank = { open: 3, done: 2, repeat: 1 };
+  const put = function (k, ev, kind) { if (!byKey[k] || rank[kind] > byKey[k].kind) { ev.kindRank = rank[kind]; byKey[k] = { ev: ev, kind: rank[kind] }; } };
   lists.forEach(function (l) {
-    (Tasks.Tasks.list(l.id, { showCompleted: false, showHidden: false, maxResults: 100 }).items || []).forEach(function (t) {
-      const dueRaw = t.due || t.deadline || t.dueDate || '';            // "Due today" can arrive under a different name
-      if (!t.title || !dueRaw) return;
-      let first = String(dueRaw).slice(0, 10), overdue = false;
-      if (first < today) { first = today; overdue = true; }
+    const items = (Tasks.Tasks.list(l.id, { showCompleted: true, showHidden: true, completedMin: since, maxResults: 100 }).items || [])
+      .concat((Tasks.Tasks.list(l.id, { showCompleted: false, maxResults: 100 }).items || []));
+    const seenIds = {};
+    items.forEach(function (t) {
+      if (!t.title || seenIds[t.id]) return; seenIds[t.id] = true;
+      const dueRaw = t.due || t.deadline || t.dueDate || '';
+      if (!dueRaw) return;
+      const done = t.status === 'completed';
+      const due = String(dueRaw).slice(0, 10);
       let title = t.title.trim(), key = famKey;
       for (let i = 0; i < names.length; i++) {
         const m = title.match(new RegExp('^' + names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[’\']s)?[\\s:,\\-–—]+(.+)$', 'i'));
@@ -663,21 +671,28 @@ function tasksAsEvents_(start, end, calendars) {
       let step = null;
       REPEATS.forEach(function (r) { if (!step && (r[0].test(t.title) || r[0].test(t.notes || ''))) step = r[1]; });
       title = title.replace(/\s*[-–—(\[]?\s*\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').replace(/[\s\-–—,]+$/, '').trim();
-      const push = function (day, upcoming) {
+      const make = function (day, kind, overdue) {
         if (day < s0 || day >= e0) return;
-        out.push({ id: 'task|' + t.id + '|' + day, title: '☐ ' + title + (overdue && !upcoming ? ' (overdue)' : '') + (step ? ' ↻' : ''), location: '',
-                   calKey: key, allDay: true, start: day, end: addDays(day, 1),
-                   startIso: dateFromYmd_(day).toISOString(), endIso: dateFromYmd_(addDays(day, 1)).toISOString(), task: true });
+        const mark = kind === 'done' ? '✓ ' : '☐ ';
+        put(title.toLowerCase() + '|' + day, {
+          id: 'task|' + t.id + '|' + day, title: mark + title + (overdue ? ' (overdue)' : '') + (step ? ' ↻' : ''), location: '',
+          calKey: key, allDay: true, start: day, end: addDays(day, 1),
+          startIso: dateFromYmd_(day).toISOString(), endIso: dateFromYmd_(addDays(day, 1)).toISOString(),
+          task: true, listId: l.id, taskId: t.id, done: kind === 'done', canCheck: kind !== 'repeat'
+        }, kind);
       };
-      push(first, false);
-      if (step) {                                                 // the coming repeats, up to the end of what's shown
-        let d = String(dueRaw).slice(0, 10), guard = 0;
-        do { d = step === 'm' ? addMonth(d) : addDays(d, step); } while (d <= first && ++guard < 400);
-        while (d < e0 && guard++ < 400) { push(d, true); d = step === 'm' ? addMonth(d) : addDays(d, step); }
+      if (done) make(due, 'done', false);
+      else if (due < today) make(today, 'open', true);
+      else make(due, 'open', false);
+      if (step) {                                               // the coming repeats, from this task's date to the end of what's shown
+        let d = due, guard = 0;
+        const from = done ? due : (due < today ? today : due);
+        do { d = step === 'm' ? addMonth(d) : addDays(d, step); } while (d <= from && ++guard < 400);
+        while (d < e0 && guard++ < 400) { make(d, 'repeat', false); d = step === 'm' ? addMonth(d) : addDays(d, step); }
       }
     });
   });
-  return out;
+  return Object.keys(byKey).map(function (k) { const ev = byKey[k].ev; delete ev.kindRank; return ev; });
 }
 
 /** Troubleshooting: shows what Google Tasks shares about the To-do and Chores items (due dates, notes). */
@@ -732,7 +747,8 @@ function phoneData_(who) {
     return new Date(e.startIso) < dayAfter && new Date(e.endIso) > today && hideBills.indexOf(e.calKey) < 0;   // the student never sees bills
   }).map(function (e) {
     return { id: e.id, cal: e.calKey, title: e.title, start: e.startIso, end: e.endIso, allDay: e.allDay, where: e.location,
-             notes: e.notes || '', recurring: !!e.recurring, task: !!e.task };
+             notes: e.notes || '', recurring: !!e.recurring, task: !!e.task,
+             listId: e.listId || '', taskId: e.taskId || '', done: !!e.done, canCheck: !!e.canCheck };
   });
 
   const listData = cached_('plists', 120, function () {
