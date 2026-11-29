@@ -65,6 +65,7 @@ const CONFIG = {
   QUIET: { schoolStart: '07:30', schoolEnd: '14:30', night: '21:00', morning: '07:00' },
   EVENING_HOMEWORK_REMINDER: true,         // 7 pm "2 things due tomorrow" to the student
   MORNING_SUMMARY: true,                   // 7 am: one note per person with today's events, to-dos, homework (and bills for parents), only when there's something
+  CALENDAR_TASK_LISTS: ['To-do', 'Chores'],   // Google Tasks lists whose items with a due date also show on the calendar
   TODO_LIST: 'To-do',                      // the Google Tasks list for chores and assigned tasks; start an item with a name ("Sam: clean room") to assign it
 
   DAYS_AHEAD: 14,
@@ -540,7 +541,44 @@ function readEvents_(start, end) {
       });
     });
   });
+  try { tasksAsEvents_(start, end, calendars).forEach(function (e) { events.push(e); }); } catch (e) { /* Tasks not available */ }
   return { calendars: calendars, events: events };
+}
+
+/**
+ * To-do and chore items with a due date show on the calendar as all-day items marked ☐, in the color of the
+ * person named at the start ("Sam: clean room" shows in Sam's color), or Family's color if no one is named.
+ * Unfinished items that are past due show on today, marked overdue. Checking one off removes it.
+ * Google Tasks only shares a repeating task's current due date, so a repeating chore shows its next date,
+ * and the one after appears once it's checked off.
+ */
+function tasksAsEvents_(start, end, calendars) {
+  const want = (CONFIG.CALENDAR_TASK_LISTS || []).map(function (n) { return String(n).toLowerCase(); });
+  if (!want.length) return [];
+  const lists = (Tasks.Tasklists.list({ maxResults: 100 }).items || []).filter(function (l) { return want.indexOf(l.title.toLowerCase()) >= 0; });
+  if (!lists.length) return [];
+  const keyOf = {}; CONFIG.CALENDARS.forEach(function (c, i) { keyOf[String(c.name).toLowerCase()] = 'c' + i; });
+  const famIdx = CONFIG.CALENDARS.map(function (c) { return c.id; }).indexOf('primary');
+  const famKey = 'c' + (famIdx >= 0 ? famIdx : 0);
+  const names = CONFIG.PEOPLE.map(function (p) { return p.name; });
+  const today = ymd_(new Date()), s0 = ymd_(start), e0 = ymd_(end), out = [];
+  lists.forEach(function (l) {
+    (Tasks.Tasks.list(l.id, { showCompleted: false, maxResults: 100 }).items || []).forEach(function (t) {
+      if (!t.title || !t.due) return;
+      let day = t.due.slice(0, 10), overdue = false;
+      if (day < today) { day = today; overdue = true; }
+      if (day < s0 || day >= e0) return;
+      let title = t.title.trim(), key = famKey;
+      for (let i = 0; i < names.length; i++) {
+        const m = title.match(new RegExp('^' + names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[:\\-–—]\\s*(.+)$', 'i'));
+        if (m) { title = m[1].charAt(0).toUpperCase() + m[1].slice(1); key = keyOf[names[i].toLowerCase()] || famKey; break; }
+      }
+      const next = ymd_(new Date(dateFromYmd_(day).getTime() + 36 * 3600000));
+      out.push({ id: 'task|' + t.id, title: '☐ ' + title + (overdue ? ' (overdue)' : ''), location: '', calKey: key, allDay: true,
+                 start: day, end: next, startIso: dateFromYmd_(day).toISOString(), endIso: dateFromYmd_(next).toISOString(), task: true });
+    });
+  });
+  return out;
 }
 
 /** For the board's month view: events between two dates (up to about two months). */
