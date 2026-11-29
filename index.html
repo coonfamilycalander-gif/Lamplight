@@ -1449,7 +1449,7 @@ function setView(v){
   if (v === "week") renderWeek();
   if (v === "month"){ monthOffset = 0; renderMonth(); }
   if (v === "lists"){ renderLists(); loadLists(); }
-  if (v === "recipes"){ closeRecipe(); renderRecipes(); }
+  if (v === "recipes"){ closeRecipe(); loadRecipes(true).then(renderRecipes); }
   if (v === "bills") renderBills();
 }
 document.querySelector(".tabs").addEventListener("click", e => {
@@ -1626,12 +1626,25 @@ const STARTER_RECIPES = [
 let recipes = null;
 const TAG_COLORS = { Dinner:"#2C66D4", Breakfast:"#E9A82B", Baking:"#C43C6E", Dessert:"#C43C6E", Thanksgiving:"#A8670F", Quick:"#178A62", "Slow cooker":"#7A4CD0", Side:"#0F8A9A" };
 
-async function loadRecipes(){
-  if (recipes) return recipes;
-  try{
-    const r = await fetch("recipes.json", { cache: "no-cache" });
-    recipes = await r.json();
-  }catch(e){ recipes = STARTER_RECIPES; }
+/* Recipes saved from the phone (newest first), then the starter recipe box file. Refreshed each time Recipes opens. */
+let fileRecipes = null, recipesAt = 0;
+async function loadRecipes(force){
+  if (recipes && !force && Date.now() - recipesAt < 60000) return recipes;
+  if (!fileRecipes){
+    try{ const r = await fetch("recipes.json", { cache: "no-cache" }); fileRecipes = await r.json(); }
+    catch(e){ fileRecipes = STARTER_RECIPES; }
+  }
+  let saved = [];
+  if (!DEMO){
+    try{
+      const d = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=recipes&key=" + encodeURIComponent(API_KEY));
+      if (d.ok) saved = d.recipes || [];
+      store("recipes", saved);
+    }catch(e){ saved = recall("recipes", true) || []; }
+  }
+  const names = new Set(saved.map(r => String(r.title).toLowerCase()));
+  recipes = saved.concat(fileRecipes.filter(r => !names.has(String(r.title).toLowerCase())));
+  recipesAt = Date.now();
   return recipes;
 }
 function recipeMatches(r, q){
