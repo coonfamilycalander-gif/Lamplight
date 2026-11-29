@@ -299,6 +299,21 @@ textarea:focus{ outline:none; border-color:var(--gold); }
 .shot-item select{ width:100%; border-radius:12px; border:2px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; padding:.55rem .6rem; }
 .shot-item input[type=text], .shot-item input[type=date]{ padding:.55rem .7rem; }
 
+.ev .tm small{ display:block; font-size:.78rem; font-weight:600; color:var(--ink-2); margin-top:.1rem; white-space:nowrap; }
+
+/* Event details */
+.ev[data-eid]{ cursor:pointer; }
+.ev-card{ background:var(--card); border-radius:18px; padding:1rem 1.1rem; }
+.ev-card .t{ display:flex; gap:.6rem; align-items:baseline; font-family:var(--font-display); font-weight:600; font-size:1.45rem; line-height:1.2; }
+.ev-card .t i{ width:.8rem; height:.8rem; border-radius:50%; background:var(--c); flex:none; transform:translateY(-.1rem); }
+.ev-card .r{ margin-top:.7rem; color:var(--ink-2); font-size:1rem; line-height:1.45; }
+.ev-card .r b{ color:var(--ink); }
+.ev-card a{ color:var(--ink); font-weight:700; }
+.link.danger{ color:var(--red); }
+.ev .tm small{ display:block; font-weight:600; font-size:.78rem; opacity:.85; margin-top:.1rem; white-space:nowrap; }
+input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:1.05rem; padding:.75rem .9rem; }
+.toggle-row{ margin:.2rem 0; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -487,14 +502,45 @@ textarea:focus{ outline:none; border-color:var(--gold); }
   <div class="two-btn"><button class="big" id="openAddBill">Add a bill</button><button class="big ghost" id="openPay">Paychecks</button></div>
 </section>
 
+<section class="sheet" id="evSheet" hidden aria-labelledby="evH">
+  <div class="sheet-top"><h2 id="evH">Event</h2><button class="link" id="evClose">Close</button></div>
+  <div id="evView">
+    <div class="ev-card" id="evCard"></div>
+    <p class="hint" id="evWhyNot"></p>
+    <div class="bar" id="evActions"><button class="big dark" id="evEditBtn">Edit</button></div>
+    <button class="link danger" id="evDelete" style="margin:.4rem auto 0;display:block">Delete this event</button>
+  </div>
+  <div id="evEdit" hidden>
+    <div class="field"><label class="lbl" for="evTitleIn">What</label><input type="text" id="evTitleIn"></div>
+    <div class="field"><span class="lbl">Whose calendar</span><div class="chips" id="evCals"></div></div>
+    <div class="field"><label class="lbl" for="evDate">Date</label><input type="date" id="evDate"></div>
+    <div class="field"><div class="chips" id="evKind"><button type="button" data-k="timed">At a time</button><button type="button" data-k="allday">All day</button></div></div>
+    <div class="two-col" id="evTimes">
+      <div class="field"><label class="lbl" for="evStart">Starts</label><input type="time" id="evStart"></div>
+      <div class="field"><label class="lbl" for="evEnd">Ends</label><input type="time" id="evEnd"></div>
+    </div>
+    <div class="field"><label class="lbl" for="evWhere">Where</label><input type="text" id="evWhere" placeholder="Optional"></div>
+    <div class="field"><label class="lbl" for="evNotes">Notes</label><textarea id="evNotes" rows="3" placeholder="Optional"></textarea></div>
+    <p class="err" id="evErr" aria-live="polite"></p>
+    <div class="bar"><button class="big dark" id="evSave">Save changes</button></div>
+  </div>
+</section>
+
 <section class="sheet" id="billDetail" hidden aria-labelledby="bdTitle">
   <div class="sheet-top"><h2 id="bdTitle">Bill</h2><button class="link" id="bdCancel">Cancel</button></div>
   <div class="preview" id="bdInfo"></div>
+  <div class="field"><label class="lbl" for="bdName">Name</label><input type="text" id="bdName"></div>
+  <div class="field"><label class="lbl" for="bdDue">Due date</label><input type="date" id="bdDue"></div>
   <div class="field"><label class="lbl" for="bdAmount">Amount</label>
     <div class="money"><span>$</span><input id="bdAmount" inputmode="decimal" placeholder="0.00" autocomplete="off"></div></div>
   <div class="field"><span class="lbl">Pay it with</span><div class="chips" id="bdPayOn"></div><p class="hint" id="bdPayHint"></p></div>
   <div class="field"><span class="lbl">Grace period</span><div class="chips" id="bdGrace"></div>
     <p class="hint">How many days after the due date it can be paid without a late fee.</p></div>
+  <div class="field">
+    <button class="toggle" id="bdAuto" role="switch" aria-checked="false"><span><b>Autopay</b><small>It pays itself. You’ll just see it.</small></span><span class="switch"></span></button>
+    <button class="toggle" id="bdRepeat" role="switch" aria-checked="false"><span><b>Repeats every month</b><small>Next month’s is added when this one is paid.</small></span><span class="switch"></span></button>
+  </div>
+  <button class="link danger" id="bdDelete" style="margin:.2rem auto 1rem;display:block">Delete this bill</button>
   <div class="bar"><button class="big dark" id="bdSave">Save</button></div>
 </section>
 
@@ -763,8 +809,9 @@ let calMode = "day", calDate = today();
 const rangeCache = {};
 const sameDay = (a, b) => ymd(a) === ymd(b);
 function toPhoneEvent(e){
-  return { cal: e.calKey, title: e.title, start: new Date(e.startIso || e.start), end: new Date(e.endIso || e.end),
-           allDay: e.allDay, where: e.location || "", ad: e.allDay ? { s: e.start, e: e.end } : null };
+  return { id: e.id, cal: e.calKey, title: e.title, start: new Date(e.startIso || e.start), end: new Date(e.endIso || e.end),
+           allDay: e.allDay, where: e.location || "", notes: e.notes || "", recurring: !!e.recurring, task: !!e.task,
+           ad: e.allDay ? { s: e.start, e: e.end } : null };
 }
 function eventsOnDay(list, d){
   const ds = ymd(d), d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()), d1 = addDays(d0, 1);
@@ -792,11 +839,14 @@ async function rangeEvents(r){
 }
 function evRow(e, now){
   const c = CALS.find(x => x.id === e.cal) || { name: "", color: "#888" };
-  return `<div class="ev${(!e.allDay && e.end <= now) || /^\s*(✓|✔|☑)/.test(e.title) ? " past" : ""}" style="--c:${c.color}">
-      <span class="tm">${e.allDay ? "All day" : fmtTime(e.start)}</span>
+  const eid = String(e.id || e.title + e.start); calShown.set(eid, e);
+  return `<div class="ev${(!e.allDay && e.end <= now) || /^\s*(✓|✔|☑)/.test(e.title) ? " past" : ""}" style="--c:${c.color}" data-eid="${esc(eid)}" role="button" tabindex="0">
+      <span class="tm">${e.allDay ? "All day" : fmtTime(e.start) + (e.end - e.start > 0 && e.end - e.start < 864e5 ? `<small>to ${fmtTime(e.end)}</small>` : "")}</span>
       <div><div class="ti"><i></i><span>${esc(decorate(e.title))}</span></div><div class="wh">${esc(c.name)}${e.where ? `, ${esc(e.where)}` : ""}</div></div></div>`;
 }
+const calShown = new Map();
 function drawCalendar(list){
+  calShown.clear();
   const now = new Date(), r = viewRange(), body = $("calBody");
   const isToday = sameDay(calDate, today());
   $("comingUp").hidden = !(calMode === "day" && isToday);
@@ -1188,6 +1238,84 @@ function sharedIn(){
   readRecipe({ url: link }, "Reading the page…");
   return true;
 }
+
+/* ---------- Tap an event: see it, change it, or delete it ---------- */
+let evOpen = null, evCal = null, evAllDay = false;
+const isParentMe = () => me.can.includes("bills");
+const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+function evCalOf(e){ return CALS.find(x => x.id === e.cal) || { name: "", color: "#888" }; }
+function evWhyNot(e){
+  const c = evCalOf(e);
+  if (e.task) return "This is from a task list. Check it off in Lists, or change it in Google Tasks.";
+  if (e.recurring) return "This one repeats, so change it in Google Calendar.";
+  if (/^(bills|holidays)$/i.test(c.name)) return c.name === "Bills" || /^bills$/i.test(c.name) ? "Bills are changed in the Bills tab." : "Holidays come from Google.";
+  if (!isParentMe() && c.name !== me.name) return "Only a parent can change this one.";
+  if (DEMO) return "Editing works once this phone is connected to your board.";
+  return "";
+}
+function openEvent(e){
+  evOpen = e; const c = evCalOf(e);
+  const when = e.allDay ? `${DAYS[e.start.getDay()]}, ${MONS[e.start.getMonth()]} ${e.start.getDate()}, all day`
+    : `${DAYS[e.start.getDay()]}, ${MONS[e.start.getMonth()]} ${e.start.getDate()}<br><b>${fmtTime(e.start)} to ${fmtTime(e.end)}</b>`;
+  $("evH").textContent = e.task ? "Task" : "Event";
+  $("evCard").innerHTML = `<div class="t" style="--c:${c.color}"><i></i><span>${esc(decorate(e.title))}</span></div>
+    <div class="r">${when}</div>
+    <div class="r">${esc(c.name)}’s calendar</div>
+    ${e.where ? `<div class="r"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.where)}" target="_blank" rel="noopener">${esc(e.where)}</a></div>` : ""}
+    ${e.notes ? `<div class="r" style="white-space:pre-wrap">${esc(e.notes)}</div>` : ""}`;
+  const why = evWhyNot(e);
+  $("evWhyNot").textContent = why;
+  $("evActions").hidden = !!why; $("evDelete").hidden = !!why;
+  $("evView").hidden = false; $("evEdit").hidden = true;
+  $("evSheet").hidden = false; window.scrollTo(0, 0);
+}
+function renderEvKind(){
+  document.querySelectorAll("#evKind button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "allday") === evAllDay)));
+  $("evTimes").hidden = evAllDay;
+}
+$("calBody").addEventListener("click", e => {
+  const row = e.target.closest("[data-eid]"); if (!row) return;
+  const ev = calShown.get(row.dataset.eid); if (ev) openEvent(ev);
+});
+$("evClose").addEventListener("click", () => $("evSheet").hidden = true);
+$("evEditBtn").addEventListener("click", () => {
+  const e = evOpen, editable = CALS.filter(c => !/^(bills|holidays)$/i.test(c.name) && (isParentMe() || c.name === me.name));
+  evCal = e.cal; evAllDay = !!e.allDay;
+  $("evTitleIn").value = e.title; $("evDate").value = ymd(e.start);
+  $("evStart").value = e.allDay ? "09:00" : hhmm(e.start); $("evEnd").value = e.allDay ? "10:00" : hhmm(e.end);
+  $("evWhere").value = e.where || ""; $("evNotes").value = e.notes || ""; $("evErr").textContent = "";
+  $("evCals").innerHTML = editable.map(c => `<button type="button" data-c="${c.id}" aria-pressed="${c.id === evCal}" style="--c:${c.color}">${esc(c.name)}</button>`).join("");
+  renderEvKind();
+  $("evView").hidden = true; $("evEdit").hidden = false;
+});
+$("evCals").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; evCal = b.dataset.c;
+  document.querySelectorAll("#evCals button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("evKind").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; evAllDay = b.dataset.k === "allday"; renderEvKind(); });
+$("evSave").addEventListener("click", async () => {
+  const e = evOpen, title = $("evTitleIn").value.trim(), date = $("evDate").value;
+  if (!title) return $("evErr").textContent = "Give it a name.";
+  if (!date) return $("evErr").textContent = "Pick a date.";
+  $("evSave").disabled = true; $("evErr").textContent = "";
+  try{
+    await api({ action: "eventUpdate", calKey: e.cal, toCalKey: evCal, id: e.id, title, date, allDay: evAllDay,
+                start: $("evStart").value, end: $("evEnd").value, location: $("evWhere").value.trim(), notes: $("evNotes").value.trim() });
+    $("evSheet").hidden = true; toast(`${title} saved.`);
+    for (const k in rangeCache) delete rangeCache[k];
+    load();
+  }catch(err){ $("evErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("evSave").disabled = false;
+});
+$("evDelete").addEventListener("click", async () => {
+  const e = evOpen;
+  if (!confirm(`Delete “${e.title}”?`)) return;
+  try{
+    await api({ action: "eventDelete", calKey: e.cal, id: e.id });
+    $("evSheet").hidden = true; toast(`${e.title} deleted.`);
+    events = events.filter(x => x !== e);
+    for (const k in rangeCache) delete rangeCache[k];
+    renderCalendar(); load();
+  }catch(err){ toast(err.message || "That didn’t delete. Try again."); }
+});
 
 /* ---------- Homework from a screenshot ---------- */
 let shotItems = [];
@@ -1642,12 +1770,15 @@ let bd = null, bdPayOn = "", bdGrace = 0;
 const GRACE = [0, 5, 10, 15, 30];
 function openBill(b){
   bd = b; bdPayOn = b.payOn || b.due; bdGrace = b.grace || 0;
-  $("bdTitle").textContent = b.name;
+  bdDraft = { name: b.name, due: b.due, autopay: !!b.autopay, repeats: !!b.repeats };
+  $("bdTitle").textContent = b.name; $("bdName").value = b.name; $("bdDue").value = b.due;
+  $("bdAuto").setAttribute("aria-checked", String(bdDraft.autopay)); $("bdRepeat").setAttribute("aria-checked", String(bdDraft.repeats));
   $("bdAmount").value = b.amount == null ? "" : b.amount.toFixed(2);
   renderBillDetail(); $("billDetail").hidden = false; window.scrollTo(0, 0);
 }
+let bdDraft = null;
 function renderBillDetail(){
-  const b = bd, ge = ymd(addDays(ymdToDate(b.due), bdGrace));
+  const b = { ...bd, ...bdDraft }, ge = ymd(addDays(ymdToDate(b.due), bdGrace));
   $("bdInfo").innerHTML = `<div class="pt">Due ${shortDate(b.due)}</div><div class="pw">${bdGrace ? `Grace period until ${shortDate(ge)}` : "No grace period"}${b.autopay ? ". Autopay." : ""}</div>`;
   const choices = [{ v: b.due, l: `Due date, ${shortDate(b.due)}` }];
   if (pay.paydays && pay.paydays.length){
@@ -1669,16 +1800,32 @@ function renderBillDetail(){
 $("bdPayOn").addEventListener("click", e => { const c = e.target.closest("[data-v]"); if (c){ bdPayOn = c.dataset.v; renderBillDetail(); } });
 $("bdGrace").addEventListener("click", e => { const c = e.target.closest("[data-g]"); if (c){ bdGrace = Number(c.dataset.g); renderBillDetail(); } });
 $("bdCancel").addEventListener("click", () => $("billDetail").hidden = true);
+$("bdDue").addEventListener("change", () => {
+  const v = $("bdDue").value; if (!v) return;
+  if (bdPayOn === bdDraft.due) bdPayOn = v;                 // it was planned for its due date: keep it that way
+  bdDraft.due = v; renderBillDetail();
+});
+$("bdAuto").addEventListener("click", () => { bdDraft.autopay = !bdDraft.autopay; $("bdAuto").setAttribute("aria-checked", String(bdDraft.autopay)); renderBillDetail(); });
+$("bdRepeat").addEventListener("click", () => { bdDraft.repeats = !bdDraft.repeats; $("bdRepeat").setAttribute("aria-checked", String(bdDraft.repeats)); });
+$("bdDelete").addEventListener("click", async () => {
+  const b = bd;
+  if (!confirm(`Delete the ${b.name} bill due ${shortDate(b.due)}?`)) return;
+  bills = bills.filter(x => x !== b); $("billDetail").hidden = true; renderBills(); renderToday();
+  toast(`${b.name} deleted.`);
+  if (DEMO) return;
+  try{ await api({ action: "billDelete", id: b.id }); }catch(err){ bills.push(b); renderBills(); toast("That didn’t delete. Try again."); }
+});
 $("bdSave").addEventListener("click", async () => {
   const b = bd, raw = $("bdAmount").value.replace(/[$,\s]/g, "");
   const amount = raw === "" ? null : Math.round(Number(raw) * 100) / 100;
   if (raw !== "" && !(amount >= 0)) return toast("The amount should be a number, like 61.25.");
+  const name = $("bdName").value.trim() || b.name;
   const before = { ...b };
-  Object.assign(b, { amount, payOn: bdPayOn, grace: bdGrace });
+  Object.assign(b, { amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, repeats: bdDraft.repeats });
   $("billDetail").hidden = true; renderBills(); renderToday();
   toast(bdPayOn !== before.payOn ? `${b.name} moved to ${shortDate(bdPayOn)}.` : `${b.name} saved.`);
   if (DEMO) return;
-  try{ await api({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace }); }
+  try{ await api({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, repeats: bdDraft.repeats }); }
   catch(err){ Object.assign(b, before); renderBills(); toast("That didn’t save. Try again."); }
 });
 
@@ -1795,7 +1942,7 @@ $("saveBill").addEventListener("click", async () => {
 /* Android's back button: close an open screen, then go back to Calendar, then ask before leaving the app. */
 history.replaceState({ root: true }, "");
 history.pushState({ guard: true }, "");                      // a spare step so back on Calendar asks first
-const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet"];
+const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet"];
 let closingByBack = false;
 const sheetObserver = new MutationObserver(muts => {
   for (const m of muts){

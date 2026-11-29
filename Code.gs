@@ -122,6 +122,7 @@ const PERMS = {
   billPaid: ['board', 'parent'], addBill: ['parent'], billUpdate: ['parent'], setPay: ['parent'],
   hwAdd: ['student'], hwDone: ['student'], hwClass: ['student'], hwRemind: ['parent'],
   addEvent: ['parent', 'student'], addCountdown: ['parent', 'student'], addPhoto: ['parent', 'student'],
+  eventUpdate: ['parent', 'student'], eventDelete: ['parent', 'student'], billDelete: ['parent'],
   addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student']
 };
 
@@ -184,8 +185,20 @@ function doPost(e) {
         if ('amount' in b) ch.amount = b.amount === null || b.amount === '' ? '' : String(Math.round(Number(b.amount) * 100) / 100);
         if ('payOn' in b) ch.payOn = ymdOk_(b.payOn) || ymdCell_(r.due);
         if ('grace' in b) ch.grace = String(Math.max(0, Math.min(60, Math.round(Number(b.grace) || 0))));
+        if ('name' in b && clean_(b.name, 60)) ch.name = clean_(b.name, 60);
+        if ('due' in b && ymdOk_(b.due)) ch.due = ymdOk_(b.due);
+        if ('autopay' in b) ch.autopay = !!b.autopay;
+        if ('repeats' in b) ch.repeats = !!b.repeats;
         update_('Bills', r._row, ch);
-        if ('amount' in ch && r.eventId){ removeBillEvent_(r.eventId); update_('Bills', r._row, { eventId: mirrorBill_(Object.assign({}, r, ch)) }); }
+        if ('amount' in ch || 'name' in ch || 'due' in ch || 'autopay' in ch) {
+          removeBillEvent_(r.eventId);                          // redraw its calendar copy with the new details
+          update_('Bills', r._row, { eventId: mirrorBill_(Object.assign({}, r, ch)) });
+        }
+        return json_({ ok: true });
+      }
+      case 'billDelete': {
+        const r = find_('Bills', b.id);
+        if (r) { removeBillEvent_(r.eventId); sheet_('Bills').deleteRow(r._row); }
         return json_({ ok: true });
       }
       case 'setPay': {
@@ -243,6 +256,7 @@ function doPost(e) {
         CacheService.getScriptCache().remove('board');
         return json_({ ok: true });
       }
+      case 'eventUpdate': case 'eventDelete': return json_(editEvent_(b, who));
       case 'addCountdown': {
         const day = ymdOk_(b.date), title = clean_(b.title, 120);
         if (!day || !title) return json_({ ok: false, error: 'missing title or date' });
@@ -444,6 +458,53 @@ function homeworkFromText_(text) {
   return items.slice(0, 12);
 }
 
+/* ======================================================================
+   Editing and deleting an event from the phone
+   ====================================================================== */
+/**
+ * Parents can change any event; a child can change events on their own calendar. Repeating events are
+ * changed in Google Calendar (changing one from here could change the whole series).
+ * Moving an event to another calendar makes a copy there and removes the original.
+ */
+function editEvent_(b, who) {
+  const idx = Number(String(b.calKey || '').replace(/^c/, '')), cfg = CONFIG.CALENDARS[idx];
+  if (!cfg || /^(bills|holidays)$/i.test(cfg.name)) return { ok: false, error: 'That calendar can’t be changed here.' };
+  const allowed = function (c) { return who.role === 'parent' || (c && c.name === who.name); };
+  if (!allowed(cfg)) return { ok: false, error: 'Only a parent can change that one.' };
+  const cal = calOf_(cfg); if (!cal) return { ok: false, error: 'calendar not found' };
+  const ev = cal.getEventById(String(b.id || '').split('|')[0]);
+  if (!ev) return { ok: false, error: 'That event is gone. Pull down to refresh.' };
+  if (ev.isRecurringEvent()) return { ok: false, error: 'That one repeats, so change it in Google Calendar.' };
+  if (b.action === 'eventDelete') { ev.deleteEvent(); clearDataCache_(); return { ok: true }; }
+
+  const title = clean_(b.title, 200) || ev.getTitle(), day = ymdOk_(b.date);
+  if (!day) return { ok: false, error: 'Pick a date.' };
+  const location = clean_(b.location, 300), notes = clean_(b.notes, 2000);
+  let start = null, end = null;
+  if (!b.allDay) {
+    const hm = function (v) { const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/); return m ? [+m[1], +m[2]] : null; };
+    const s0 = hm(b.start), e0 = hm(b.end);
+    if (!s0) return { ok: false, error: 'Pick a start time.' };
+    const base = dateFromYmd_(day);
+    start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), s0[0], s0[1]);
+    end = e0 ? new Date(base.getFullYear(), base.getMonth(), base.getDate(), e0[0], e0[1]) : new Date(start.getTime() + 3600000);
+    if (end <= start) end = new Date(end.getTime() + 86400000);           // ends after midnight
+  }
+  const toCfg = b.toCalKey && b.toCalKey !== b.calKey ? CONFIG.CALENDARS[Number(String(b.toCalKey).replace(/^c/, ''))] : null;
+  if (toCfg) {
+    if (/^(bills|holidays)$/i.test(toCfg.name) || !allowed(toCfg)) return { ok: false, error: 'You can’t move it to that calendar.' };
+    const to = calOf_(toCfg); if (!to) return { ok: false, error: 'calendar not found' };
+    const opts = { location: location, description: notes };
+    if (b.allDay) to.createAllDayEvent(title, dateFromYmd_(day), opts); else to.createEvent(title, start, end, opts);
+    ev.deleteEvent();
+  } else {
+    ev.setTitle(title); ev.setLocation(location); ev.setDescription(notes);
+    if (b.allDay) ev.setAllDayDate(dateFromYmd_(day)); else ev.setTime(start, end);
+  }
+  clearDataCache_();
+  return { ok: true };
+}
+
 /* Speed: lists, bills and homework are kept ready for two minutes; any change clears them. */
 function cached_(key, secs, fn) {
   const c = CacheService.getScriptCache(), hit = c.get(key);
@@ -453,6 +514,7 @@ function cached_(key, secs, fn) {
   return v;
 }
 function clearDataCache_() {
+  CacheService.getScriptCache().put('evv', String(Date.now()), 21600);   // month and phone calendar views start fresh
   CacheService.getScriptCache().removeAll(['board', 'plists', 'blists', 'bills', 'hw', 'recipes']);
 }
 
@@ -551,6 +613,8 @@ function readEvents_(start, end) {
         id: ev.getId() + '|' + ev.getStartTime().getTime(),
         title: ev.getTitle() || '(No title)',
         location: ev.getLocation() || '',
+        notes: String(ev.getDescription() || '').replace(/<[^>]+>/g, ' ').slice(0, 600),
+        recurring: ev.isRecurringEvent(),
         calKey: calKey,
         allDay: allDay,
         start: allDay ? ymd_(ev.getAllDayStartDate()) : ev.getStartTime().toISOString(),
@@ -632,7 +696,7 @@ function eventsRange_(from, to) {
   if (!f || !t || t < f) return { ok: false, error: 'bad range' };
   const start = dateFromYmd_(f), end = dateFromYmd_(t);
   if (end - start > 63 * 86400000) return { ok: false, error: 'range too long' };
-  const cache = CacheService.getScriptCache(), key = 'ev:' + f + ':' + t;
+  const cache = CacheService.getScriptCache(), key = 'ev:' + (cache.get('evv') || '0') + ':' + f + ':' + t;
   const hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const got = readEvents_(start, end);
@@ -667,7 +731,8 @@ function phoneData_(who) {
   const events = cal.events.filter(function (e) {
     return new Date(e.startIso) < dayAfter && new Date(e.endIso) > today && hideBills.indexOf(e.calKey) < 0;   // the student never sees bills
   }).map(function (e) {
-    return { cal: e.calKey, title: e.title, start: e.startIso, end: e.endIso, allDay: e.allDay, where: e.location };
+    return { id: e.id, cal: e.calKey, title: e.title, start: e.startIso, end: e.endIso, allDay: e.allDay, where: e.location,
+             notes: e.notes || '', recurring: !!e.recurring, task: !!e.task };
   });
 
   const listData = cached_('plists', 120, function () {
