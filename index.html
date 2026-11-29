@@ -1635,8 +1635,17 @@ function todaysVerse(){
   const now = new Date();
   // Day of the year counted the same way as the Bible app, so the board and fbckjv.app agree.
   const doy = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 0)) / 864e5);
-  return VERSES[(doy - 1) % VERSES.length];
+  const list = fileVerses || VERSES;
+  return list[(doy - 1) % list.length];
 }
+/* If verse-of-the-day.json (exported from the Bible app) is in the repo, use it, so a new list is just a file swap.
+   The built-in list above is the fallback when the file is missing or can't be read. */
+let fileVerses = null;
+fetch("verse-of-the-day.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(d => {
+  if (!Array.isArray(d) || d.length < 300) return;
+  const list = d.slice().sort((a, b) => a.day - b.day).map(v => [String(v.text || "").trim(), String(v.reference || "")]).filter(v => v[0] && v[1]);
+  if (list.length >= 300){ fileVerses = list; renderVerse(); }
+}).catch(() => {});
 function renderVerse(){
   $("verse").hidden = !S.showVerse; $("ambVerse").hidden = !S.showVerse;
   const [text, ref] = todaysVerse();
