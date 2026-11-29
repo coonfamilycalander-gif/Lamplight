@@ -292,8 +292,10 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 - **Tasks on the calendar:** items on the **To-do** and **Chores** lists that have a due date also show on the
   board and phone calendars, marked ☐, in the color of the person named at the start ("Sam: clean room"), or
   Family's color. Unfinished items past their date show on today as overdue; checking one off removes it.
-  Repeating tasks show their next date (Google Tasks only shares the current one). Choose the lists in
-  `CALENDAR_TASK_LISTS` in `Code.gs`.
+  Google Tasks doesn't share a task's repeat setting, so to show the coming repeats too, put the word
+  **daily**, **weekly**, **every 2 weeks** or **monthly** in the task's title or details; repeats show marked ↻.
+  Choose the lists in `CALENDAR_TASK_LISTS` in `Code.gs`. If a dated task doesn't appear, run
+  **listTaskFields** to see what Google Tasks is sharing about it.
 - **Lists:** every Google Tasks list is a tab. On **Shopping**, staples are one-tap buttons (tap again to take
   it off); one-offs go in the box. Edit staples in the phone app (Lists > Shopping > Edit). On **To-do**,
   start an item with a name to assign it ("Sam: clean room") and give it a due date to put it in that
