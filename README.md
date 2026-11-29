@@ -303,6 +303,15 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
   Tap **+ Add** to add an event, a chore or to-do (who it's for, the day, and whether it repeats), or shopping
   items. Tap the microphone and say it: "Add milk and eggs to the shopping list", "Chore for Sam, clean the
   bunny cage every day", "Sam dentist Tuesday at 3".
+- **Change or remove anything where you see it:** tap ✎ beside a list item to rename or delete it; tap homework,
+  a countdown, a bill, or a saved recipe (Edit) on the board to change or delete it. On the phone, tap homework,
+  a photo (parents can remove it from the screensaver), or see your countdowns, running timers and saved
+  recipes under the matching **+** option.
+- **Reminders before an event:** open an event (board or phone) and choose **Remind on phones**: 10 minutes,
+  30 minutes, 1 hour or 1 day before, and who gets it. It arrives through ntfy, with the time and place.
+- **Dinner plan:** each day on the board's week (and the phone's Day and Week views) has a 🍽 line. Tap it to
+  type what's for dinner or pick a recipe, and add that recipe's ingredients to Shopping in one tap.
+- **Settings PIN:** in board Settings, set a PIN so Settings can't be opened by accident.
 - **Lists:** every Google Tasks list is a tab. On **Shopping**, staples are one-tap buttons (tap again to take
   it off); one-offs go in the box. Edit staples in the phone app (Lists > Shopping > Edit). On **To-do**,
   start an item with a name to assign it ("Sam: clean room") and give it a due date to put it in that
@@ -372,6 +381,12 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 - **Staples:** edit the **Staples** list in Google Tasks, or in the phone app.
 - **Quiet hours, the morning note, the evening homework reminder, the To-do list name:** the optional
   settings in `Code.gs`, below the family section.
+
+## Planned
+
+- **Chore stars and rewards** (an option you can turn on): a star for each chore checked off, and a Rewards
+  tab with each person's stars and what they're saving toward.
+- Homework for more than one child.
 
 ## 19. Credits
 

@@ -90,6 +90,7 @@ function doGet(e) {
     if (action === 'phone') return json_(phoneData_(who));
     if (action === 'ping') return json_({ ok: true, me: who.name });
     if (action === 'recipes') return json_({ ok: true, recipes: recipesForDisplay_() });
+    if (action === 'timers') return json_({ ok: true, timers: getTimers_() });
     if (action === 'events') {                       // phone calendar views; the student's never include Bills
       let d = eventsRange_(p.from, p.to);
       if (who.role === 'student' && d.ok) {
@@ -118,11 +119,16 @@ function doGet(e) {
 const PERMS = {
   add: ['board', 'parent', 'student'], toggle: ['board', 'parent', 'student'], clear: ['board', 'parent', 'student'],
   remove: ['board', 'parent', 'student'],
-  recipeRead: ['parent', 'student'], hwRead: ['parent', 'student'], recipeSave: ['parent', 'student'], recipeDelete: ['parent'],
-  billPaid: ['board', 'parent'], addBill: ['parent'], billUpdate: ['parent'], setPay: ['parent'],
-  hwAdd: ['student'], hwDone: ['student'], hwClass: ['student'], hwRemind: ['parent'],
+  listEdit: ['board', 'parent', 'student'],
+  recipeRead: ['parent', 'student'], hwRead: ['parent', 'student'], recipeSave: ['board', 'parent', 'student'],
+  recipeUpdate: ['board', 'parent', 'student'], recipeDelete: ['board', 'parent', 'student'],
+  billPaid: ['board', 'parent'], addBill: ['parent'], billUpdate: ['board', 'parent'], setPay: ['parent'],
+  hwAdd: ['board', 'parent', 'student'], hwDone: ['board', 'parent', 'student'], hwClass: ['board', 'parent', 'student'], hwRemind: ['parent'],
+  hwEdit: ['board', 'parent', 'student'], hwDelete: ['board', 'parent', 'student'],
+  countdownUpdate: ['board', 'parent', 'student'], countdownDelete: ['board', 'parent', 'student'],
+  photoDelete: ['parent'], setReminder: ['board', 'parent', 'student'], mealSet: ['board', 'parent', 'student'],
   addEvent: ['board', 'parent', 'student'], addCountdown: ['board', 'parent', 'student'], addPhoto: ['parent', 'student'],
-  eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['parent'],
+  eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['board', 'parent'],
   addChore: ['board', 'parent', 'student'],
   addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student']
 };
@@ -163,6 +169,61 @@ function doPost(e) {
         if (!row.title) return json_({ ok: false, error: 'A recipe needs a name.' });
         append_('Recipes', row);
         return json_({ ok: true, id: row.id });
+      }
+      case 'listEdit': {
+        const title = clean_(b.title, 300);
+        if (!title) return json_({ ok: false, error: 'Type something.' });
+        return json_({ ok: true, task: taskJson_(Tasks.Tasks.patch({ title: title }, b.listId, b.taskId)) });
+      }
+      case 'recipeUpdate': {
+        const row = find_('Recipes', b.id), r = b.recipe || {};
+        if (!row) return json_({ ok: false, error: 'not found' });
+        update_('Recipes', row._row, { title: clean_(r.title, 120) || row.title, time: clean_(r.time, 40), serves: clean_(r.serves, 40),
+          ingredients: JSON.stringify((r.ingredients || []).slice(0, 80).map(function (g) { return { qty: clean_(g.qty, 40), item: clean_(g.item, 120) }; }).filter(function (g) { return g.item; })),
+          steps: JSON.stringify((r.steps || []).slice(0, 60).map(function (x) { return clean_(x, 1200); }).filter(Boolean)),
+          video: clean_(r.video, 300) });
+        return json_({ ok: true });
+      }
+      case 'hwEdit': {
+        const r = find_('Homework', b.id);
+        if (!r) return json_({ ok: false, error: 'not found' });
+        const ch = {};
+        if ('title' in b && clean_(b.title, 200)) ch.title = clean_(b.title, 200);
+        if ('due' in b && ymdOk_(b.due)) ch.due = ymdOk_(b.due);
+        if ('cls' in b) ch.cls = clean_(b.cls, 40);
+        if ('missing' in b) ch.missing = !!b.missing;
+        update_('Homework', r._row, ch);
+        return json_({ ok: true });
+      }
+      case 'hwDelete': {
+        const r = find_('Homework', b.id);
+        if (r) sheet_('Homework').deleteRow(r._row);
+        return json_({ ok: true });
+      }
+      case 'countdownUpdate': case 'countdownDelete': {
+        const cal = ensureCalendar_(CONFIG.COUNTDOWN_CALENDAR_NAME), ev = cal.getEventById(String(b.id || ''));
+        if (!ev) return json_({ ok: false, error: 'That countdown is gone.' });
+        if (b.action === 'countdownDelete') ev.deleteEvent();
+        else {
+          if (clean_(b.title, 120)) ev.setTitle(clean_(b.title, 120));
+          if (ymdOk_(b.date)) ev.setAllDayDate(dateFromYmd_(ymdOk_(b.date)));
+        }
+        return json_({ ok: true });
+      }
+      case 'photoDelete': {
+        try { const f = DriveApp.getFileById(String(b.id)); if (f.getParents().hasNext() && f.getParents().next().getId() === photoFolder_().getId()) f.setTrashed(true); } catch (e) {}
+        CacheService.getScriptCache().remove('photos');
+        return json_({ ok: true });
+      }
+      case 'setReminder': return json_(setReminder_(b, who));
+      case 'mealSet': {
+        const day = ymdOk_(b.date);
+        if (!day) return json_({ ok: false, error: 'Pick a day.' });
+        const rows = rows_('Meals').filter(function (m) { return ymdCell_(m.date) === day; });
+        rows.slice().reverse().forEach(function (m) { sheet_('Meals').deleteRow(m._row); });
+        const title = clean_(b.title, 120);
+        if (title) append_('Meals', { date: day, title: title, recipeId: clean_(b.recipeId, 40), by: who.name });
+        return json_({ ok: true });
       }
       case 'recipeDelete': {
         const r = find_('Recipes', b.id);
@@ -518,6 +579,59 @@ function editEvent_(b, who) {
   return { ok: true };
 }
 
+/* ======================================================================
+   Dinner plan
+   ====================================================================== */
+function mealsBetween_(from, to) {
+  try {
+    return rows_('Meals').map(function (m) { return { date: ymdCell_(m.date), title: m.title, recipeId: m.recipeId || '' }; })
+      .filter(function (m) { return m.date >= from && m.date < to && m.title; });
+  } catch (e) { return []; }
+}
+
+/* ======================================================================
+   Reminders before an event, sent to the chosen people's phones through ntfy
+   ====================================================================== */
+function getReminders_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('REMINDERS') || '{}'); }
+function setReminder_(b, who) {
+  const props = PropertiesService.getScriptProperties(), all = getReminders_();
+  const id = String(b.id || ''); if (!id) return { ok: false, error: 'missing event' };
+  const minutes = Math.max(0, Math.min(10080, Math.round(Number(b.minutes) || 0)));
+  if (!minutes) delete all[id];
+  else {
+    const names = CONFIG.PEOPLE.map(function (p) { return p.name; });
+    const people = (b.people || []).filter(function (n) { return names.indexOf(n) >= 0; });
+    all[id] = { calKey: String(b.calKey || ''), title: clean_(b.title, 200), start: String(b.start || ''), minutes: minutes,
+                people: people.length ? people : [who.role === 'board' ? '' : who.name].filter(Boolean), sent: false, by: who.name };
+  }
+  const cutoff = Date.now() - 2 * 86400000;                    // forget old ones
+  Object.keys(all).forEach(function (k) { if (new Date(all[k].start).getTime() < cutoff) delete all[k]; });
+  props.setProperty('REMINDERS', JSON.stringify(all));
+  clearDataCache_();
+  return { ok: true };
+}
+/** Every 5 minutes: send reminders that are due. The event's current time is checked, in case it moved. */
+function checkReminders() {
+  const props = PropertiesService.getScriptProperties(), all = getReminders_(), now = Date.now();
+  let changed = false;
+  Object.keys(all).forEach(function (id) {
+    const r = all[id]; if (r.sent) return;
+    let start = new Date(r.start).getTime(), where = '';
+    try {
+      const cfg = CONFIG.CALENDARS[Number(String(r.calKey).replace(/^c/, ''))], cal = calOf_(cfg);
+      const ev = cal && cal.getEventById(id.split('|')[0]);
+      if (ev && !ev.isRecurringEvent()) { start = ev.getStartTime().getTime(); where = ev.getLocation() || ''; r.title = ev.getTitle(); }
+    } catch (e) {}
+    if (now < start - r.minutes * 60000 || now > start + 30 * 60000) { if (now > start + 30 * 60000) { r.sent = true; changed = true; } return; }
+    const when = Utilities.formatDate(new Date(start), tz_(), 'h:mm a').replace(':00 ', ' ');
+    const lead = r.minutes >= 1440 ? 'tomorrow' : r.minutes >= 60 ? 'in ' + Math.round(r.minutes / 60) + ' hour' + (r.minutes >= 120 ? 's' : '') : 'in ' + r.minutes + ' minutes';
+    const people = (r.people && r.people.length) ? r.people : CONFIG.PEOPLE.filter(function (p) { return p.role === 'parent'; }).map(function (p) { return p.name; });
+    people.forEach(function (n) { notifyTopic_(topicFor_(n), '⏰ ' + r.title, 'Starts ' + lead + ', at ' + when + (where ? ' · ' + where : ''), 'alarm_clock'); });
+    r.sent = true; changed = true;
+  });
+  if (changed) props.setProperty('REMINDERS', JSON.stringify(all));
+}
+
 /* Speed: lists, bills and homework are kept ready for two minutes; any change clears them. */
 function cached_(key, secs, fn) {
   const c = CacheService.getScriptCache(), hit = c.get(key);
@@ -573,7 +687,7 @@ function calendarData_(skipCache) {
   if (cdCal) {
     const cdEnd = new Date(start.getTime() + CONFIG.COUNTDOWN_DAYS_AHEAD * 86400000);
     cdCal.getEvents(start, cdEnd).forEach(function (ev) {
-      countdowns.push({ title: ev.getTitle(), date: ymd_(ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()) });
+      countdowns.push({ id: ev.getId(), editable: true, title: ev.getTitle(), date: ymd_(ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()) });
     });
   }
   // Big days count down on their own: birthdays and anniversaries on any Lamplight calendar, and the main holidays.
@@ -595,7 +709,8 @@ function calendarData_(skipCache) {
     });
   }
 
-  const data = { ok: true, generated: new Date().toISOString(), timeZone: tz, calendars: calendars, events: events, countdowns: countdowns };
+  const data = { ok: true, generated: new Date().toISOString(), timeZone: tz, calendars: calendars, events: events, countdowns: countdowns,
+                 meals: mealsBetween_(ymd_(start), ymd_(end)) };
   try { cache.put('board', JSON.stringify(data), CONFIG.CACHE_SECONDS); } catch (e) {}
   return data;
 }
@@ -638,6 +753,8 @@ function readEvents_(start, end) {
     });
   });
   try { tasksAsEvents_(start, end, calendars).forEach(function (e) { events.push(e); }); } catch (e) { /* Tasks not available */ }
+  const rem = getReminders_();
+  events.forEach(function (e) { const r = rem[e.id]; if (r) { e.remind = r.minutes; e.remindWho = r.people; } });
   return { calendars: calendars, events: events };
 }
 
@@ -728,7 +845,7 @@ function eventsRange_(from, to) {
   const hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const got = readEvents_(start, end);
-  const data = { ok: true, from: f, to: t, calendars: got.calendars, events: got.events };
+  const data = { ok: true, from: f, to: t, calendars: got.calendars, events: got.events, meals: mealsBetween_(f, t) };
   try { cache.put(key, JSON.stringify(data), CONFIG.CACHE_SECONDS); } catch (e) {}
   return data;
 }
@@ -783,6 +900,7 @@ function phoneData_(who) {
     calendars: cal.calendars.filter(function (c) { return !c.missing && hideBills.indexOf(c.key) < 0; }).map(function (c) { return { id: c.key, name: c.name, color: c.color }; }),
     events: events,
     countdowns: cal.countdowns,
+    meals: cal.meals || [],
     lists: lists,
     staples: listData.staples,
     bills: isParent ? cached_('bills', 120, billsForDisplay_) : [],
@@ -1188,7 +1306,7 @@ function getPhotos_() {
 }
 function photoSummary_() {
   const all = getPhotos_();
-  return { count: all.length, recent: all.slice(0, 9).map(function (p) { return { src: 'https://drive.google.com/thumbnail?id=' + p.id + '&sz=w600' }; }) };
+  return { count: all.length, recent: all.slice(0, 30).map(function (p) { return { id: p.id, src: 'https://drive.google.com/thumbnail?id=' + p.id + '&sz=w600' }; }) };
 }
 
 /* ======================================================================
@@ -1801,7 +1919,7 @@ function eveningHomework() {
 }
 
 function installTriggers_() {
-  const names = ['sendPending', 'dailyJobs', 'eveningHomework', 'billAlerts', 'routeFamilyEvents', 'processForwards', 'morningSummary'];
+  const names = ['sendPending', 'dailyJobs', 'eveningHomework', 'billAlerts', 'routeFamilyEvents', 'processForwards', 'morningSummary', 'checkReminders'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (names.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
@@ -1810,6 +1928,7 @@ function installTriggers_() {
   ScriptApp.newTrigger('eveningHomework').timeBased().atHour(19).everyDays(1).create();
   ScriptApp.newTrigger('billAlerts').timeBased().atHour(7).everyDays(1).create();
   ScriptApp.newTrigger('morningSummary').timeBased().atHour(7).nearMinute(0).everyDays(1).create();
+  ScriptApp.newTrigger('checkReminders').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('routeFamilyEvents').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('processForwards').timeBased().everyMinutes(10).create();
 }
@@ -1822,7 +1941,8 @@ const SHEETS = {
   Bills: ['id', 'name', 'amount', 'due', 'autopay', 'repeats', 'paid', 'source', 'paidOn', 'eventId', 'created', 'payOn', 'grace'],
   Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders'],
   Classes: ['id', 'name', 'color'],
-  Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created']
+  Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],
+  Meals: ['date', 'title', 'recipeId', 'by']
 };
 function ss_() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');

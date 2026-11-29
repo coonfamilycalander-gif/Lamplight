@@ -314,6 +314,21 @@ textarea:focus{ outline:none; border-color:var(--gold); }
 input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:1.05rem; padding:.75rem .9rem; }
 .toggle-row{ margin:.2rem 0; }
 
+.item .edit-it{ margin-left:auto; padding:.3rem .55rem; border-radius:10px; color:var(--ink-2); font-size:1.05rem; }
+.clear-done{ display:block; width:100%; padding:.85rem 1rem; color:var(--ink-2); font-weight:700; border-top:1px solid var(--line); text-align:center; }
+.mrow{ display:flex; align-items:center; justify-content:space-between; gap:.8rem; width:100%; text-align:left; padding:.8rem 1rem; border-bottom:1px solid var(--line); }
+.mrow:last-child{ border-bottom:0; }
+.mrow b{ display:block; font-size:1.02rem; }
+.mrow small{ display:block; color:var(--ink-2); font-size:.86rem; margin-top:.1rem; }
+.mrow .chev{ color:var(--ink-2); }
+.meal-row{ display:flex; gap:.6rem; align-items:center; width:100%; text-align:left; margin:.45rem 0 .2rem; padding:.65rem 1rem; border-radius:14px;
+  background:color-mix(in srgb, var(--gold) 16%, var(--card)); font-size:.98rem; }
+.meal-row .add{ color:var(--ink-2); font-weight:600; }
+.meal-row .mi{ font-size:1.1rem; }
+[data-photo]{ cursor:pointer; }
+#p-add .seg{ flex-wrap:wrap; }
+#p-add .seg button{ font-size:.92rem; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -382,6 +397,16 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
     <button type="button" data-kind="countdown" aria-pressed="false">Countdown</button>
     <button type="button" data-kind="timer" aria-pressed="false">Timer</button>
     <button type="button" data-kind="recipe" aria-pressed="false">Recipe</button>
+    <button type="button" data-kind="chore" aria-pressed="false">Chore</button>
+  </div>
+  <div id="choreArea" hidden>
+    <div class="field"><label class="lbl" for="chText">What’s the chore or to-do?</label><input type="text" id="chText" autocomplete="off" placeholder="Clean the bunny cage"></div>
+    <div class="field"><span class="lbl">Who’s it for?</span><div class="chips" id="chWho"></div></div>
+    <div class="field"><label class="lbl" for="chDate">Day</label><input type="date" id="chDate"></div>
+    <div class="field"><span class="lbl">Repeats</span><div class="chips" id="chRepeat"><button type="button" data-r="" aria-pressed="true">No</button><button type="button" data-r="daily" aria-pressed="false">Daily</button><button type="button" data-r="weekly" aria-pressed="false">Weekly</button><button type="button" data-r="monthly" aria-pressed="false">Monthly</button></div>
+      <p class="hint">Goes on the Chores list and the calendar.</p></div>
+    <p class="err" id="chErr" aria-live="polite"></p>
+    <button class="big dark" id="chSave">Add chore</button>
   </div>
   <div id="eventArea">
   <div class="field">
@@ -405,6 +430,8 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <p class="err" id="addErr" aria-live="polite"></p>
   <button class="big dark" id="saveEvent">Add to calendar</button>
   </div>
+
+  <div id="manageArea"></div>
 
   <div id="recipeArea" hidden>
     <div class="seg" role="group" aria-label="Where the recipe is" id="rcFrom">
@@ -502,10 +529,21 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <div class="two-btn"><button class="big" id="openAddBill">Add a bill</button><button class="big ghost" id="openPay">Paychecks</button></div>
 </section>
 
+<section class="sheet" id="miniSheet" hidden aria-labelledby="miniH">
+  <div class="sheet-top"><h2 id="miniH">Change</h2><button class="link" id="miniClose">Cancel</button></div>
+  <div id="miniBody"></div>
+  <p class="err" id="miniErr" aria-live="polite"></p>
+  <div class="bar" id="miniBar"><button class="big dark" id="miniSave">Save</button></div>
+  <button class="link danger" id="miniDelete" style="margin:.6rem auto 0;display:block">Delete</button>
+</section>
+
 <section class="sheet" id="evSheet" hidden aria-labelledby="evH">
   <div class="sheet-top"><h2 id="evH">Event</h2><button class="link" id="evClose">Close</button></div>
   <div id="evView">
     <div class="ev-card" id="evCard"></div>
+    <div class="field" id="evRemindWrap" style="margin-top:1rem"><span class="lbl">Remind on phones</span>
+      <div class="chips" id="evRemind"></div><div class="chips" id="evRemindWho" style="margin-top:.5rem"></div>
+      <p class="hint" id="evRemindNote"></p></div>
     <p class="hint" id="evWhyNot"></p>
     <div class="bar" id="evActions"><button class="big dark" id="evEditBtn">Edit</button><button class="big dark" id="evCheckBtn" hidden>Mark done</button></div>
     <button class="link danger" id="evDelete" style="margin:.4rem auto 0;display:block">Delete this event</button>
@@ -721,6 +759,7 @@ function applyPhoneData(d){
   me = d.me || me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
   pay = d.pay || pay;
   staples = d.staples || null;
+  meals = d.meals || meals;
   homework = d.homework || homework;
   photos = d.photos || photos;
   events = (d.events || []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
@@ -805,13 +844,19 @@ const isCelebration = title => /\b(birthday|bday|b-day|anniversary)\b/i.test(tit
 
 /* ===================== Today ===================== */
 /* ---------- Calendar: Day, Week and Month, with arrows or a swipe to move ---------- */
-let calMode = "day", calDate = today();
+let calMode = "day", calDate = today(), meals = [];
+function mealOn(d){ return meals.find(m => m.date === ymd(d)); }
+function mealRow(d){
+  const m = mealOn(d);
+  return `<button class="meal-row" data-meal="${ymd(d)}"><span class="mi">🍽</span><span>${m ? `<b>Dinner:</b> ${esc(m.title)}` : `<span class="add">Plan dinner</span>`}</span></button>`;
+}
 const rangeCache = {};
 const sameDay = (a, b) => ymd(a) === ymd(b);
 function toPhoneEvent(e){
   return { id: e.id, cal: e.calKey, title: e.title, start: new Date(e.startIso || e.start), end: new Date(e.endIso || e.end),
            allDay: e.allDay, where: e.location || "", notes: e.notes || "", recurring: !!e.recurring, task: !!e.task,
            listId: e.listId || "", taskId: e.taskId || "", done: !!e.done, canCheck: !!e.canCheck,
+           remind: e.remind || 0, remindWho: e.remindWho || [],
            ad: e.allDay ? { s: e.start, e: e.end } : null };
 }
 function eventsOnDay(list, d){
@@ -835,6 +880,7 @@ async function rangeEvents(r){
   const d = await res.json();
   if (!d.ok) throw new Error(d.error || "error");
   const list = (d.events || []).map(toPhoneEvent);
+  for (const m of (d.meals || [])) if (!meals.some(x => x.date === m.date)) meals.push(m);
   rangeCache[key] = { at: Date.now(), list };
   return list;
 }
@@ -856,7 +902,8 @@ function drawCalendar(list){
     $("calToday").hidden = isToday;
     const block = (d, label) => { const evs = eventsOnDay(list, d);
       return (label ? `<div class="group">${label}</div>` : "") + `<div class="card">${evs.length ? evs.map(e => evRow(e, now)).join("") : `<p class="empty">Nothing on the calendar.</p>`}</div>`; };
-    body.innerHTML = isToday ? block(today(), "Today") + block(addDays(today(), 1), "Tomorrow") : block(calDate, "");
+    body.innerHTML = isToday ? block(today(), "Today") + mealRow(today()) + block(addDays(today(), 1), "Tomorrow") + mealRow(addDays(today(), 1))
+                             : block(calDate, "") + mealRow(calDate);
   } else if (calMode === "week"){
     const s0 = r.start, e0 = addDays(r.end, -1);
     $("calLabel").textContent = `${MONS[s0.getMonth()]} ${s0.getDate()} – ${s0.getMonth() === e0.getMonth() ? "" : MONS[e0.getMonth()] + " "}${e0.getDate()}`;
@@ -865,7 +912,7 @@ function drawCalendar(list){
     for (let i = 0; i < 7; i++){
       const d = addDays(s0, i), evs = eventsOnDay(list, d);
       html += `<div class="group">${DSHORT[d.getDay()]}, ${MONS[d.getMonth()]} ${d.getDate()}${sameDay(d, today()) ? `<span class="daytag">Today</span>` : ""}</div>
-        <div class="card">${evs.length ? evs.map(e => evRow(e, now)).join("") : `<p class="empty" style="padding:.7rem 1rem">Nothing planned.</p>`}</div>`;
+        <div class="card">${evs.length ? evs.map(e => evRow(e, now)).join("") : `<p class="empty" style="padding:.7rem 1rem">Nothing planned.</p>`}</div>${mealRow(d)}`;
     }
     body.innerHTML = html;
   } else {
@@ -955,11 +1002,31 @@ function renderLists(){
   const sorted = [...l.items.filter(i => !i.done), ...l.items.filter(i => i.done)];
   $("items").innerHTML = sorted.length ? sorted.map(i => `<button class="item${i.done ? " done" : ""}" data-id="${esc(i.id)}" aria-pressed="${i.done}">
       <span class="check">${CHECK}</span><span><span class="t">${esc(i.title)}</span>${i.notes ? `<small>${esc(i.notes)}</small>` : ""}</span>
-      ${i.by && i.by !== me.name ? `<span class="who">${esc(i.by)}</span>` : ""}</button>`).join("")
+      ${i.by && i.by !== me.name ? `<span class="who">${esc(i.by)}</span>` : ""}<span class="edit-it" data-edit="${esc(i.id)}" role="button" aria-label="Change ${esc(i.title)}">✎</span></button>`).join("")
+    + (l.items.some(i => i.done) ? `<button class="clear-done" id="clearDone">Clear checked items</button>` : "")
     : `<p class="empty">${esc(l.title)} is all clear.</p>`;
 }
 $("listTabs").addEventListener("click", e => { const b = e.target.closest("[data-list]"); if (b){ currentList = b.dataset.list; renderLists(); } });
 $("items").addEventListener("click", async e => {
+  if (e.target.closest("#clearDone")){
+    const l = activeList(), gone = l.items.filter(i => i.done);
+    l.items = l.items.filter(i => !i.done); renderLists(); renderToday();
+    toast(`Cleared ${gone.length} checked item${gone.length === 1 ? "" : "s"}.`);
+    if (!DEMO) try{ await api({ action: "clear", listId: l.id }); }catch(err){ l.items.push(...gone); renderLists(); toast("That didn’t save. Try again."); }
+    return;
+  }
+  const ed = e.target.closest("[data-edit]");
+  if (ed){
+    e.stopPropagation();
+    const l = activeList(), it = l.items.find(i => i.id === ed.dataset.edit); if (!it) return;
+    return openMini({ title: "Change item", fields: [{ id: "t", label: l.title, value: it.title }],
+      onSave: async v => { if (!v.t) throw new Error("Type something, or delete it.");
+        const old = it.title; it.title = v.t; renderLists();
+        if (!DEMO) try{ await api({ action: "listEdit", listId: l.id, taskId: it.id, title: v.t }); }catch(err){ it.title = old; renderLists(); throw err; } },
+      onDelete: async () => { l.items = l.items.filter(x => x !== it); renderLists(); renderToday();
+        if (!DEMO) await api({ action: "remove", listId: l.id, taskId: it.id }); },
+      confirm: `Delete “${it.title}”?` });
+  }
   const b = e.target.closest(".item"); if (!b) return;
   const l = activeList(), it = l.items.find(i => i.id === b.dataset.id); if (!it) return;
   it.done = !it.done; renderLists(); renderToday();
@@ -1077,9 +1144,19 @@ function timerFromInputs(){
   return { label: label[0].toUpperCase() + label.slice(1), secs };
 }
 function renderAdd(){
-  $("eventArea").hidden = addKind === "recipe";
+  $("eventArea").hidden = addKind === "recipe" || addKind === "chore";
   $("recipeArea").hidden = addKind !== "recipe";
+  $("choreArea").hidden = addKind !== "chore";
+  renderManage();
   if (addKind === "recipe"){ $("addTitle").textContent = "Add a recipe"; return; }
+  if (addKind === "chore"){
+    $("addTitle").textContent = "Add a chore";
+    if (!$("chDate").value) $("chDate").value = ymd(today());
+    const ppl = [{ v: "", l: "Anyone" }].concat(CALS.filter(c => !/^(family|church|bills|holidays|countdowns)/i.test(c.name)).map(c => ({ v: c.name, l: c.name })));
+    if (!ppl.some(o => o.v === chWho)) chWho = "";
+    $("chWho").innerHTML = ppl.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === chWho}">${esc(o.l)}</button>`).join("");
+    return;
+  }
   if (addKind === "timer"){
     $("addTitle").textContent = "Timer on the board";
     $("quickLbl").textContent = "What’s it for?";
@@ -1240,6 +1317,132 @@ function sharedIn(){
   return true;
 }
 
+$("photoGrid").addEventListener("click", e => {
+  const c = e.target.closest("[data-photo]"); if (!c) return;
+  const p = photos.recent.find(x => x.id === c.dataset.photo); if (!p) return;
+  openMini({ title: "Photo", fields: [{ type: "img", src: p.src }, isParent() ? null : { type: "note", html: "Ask a parent to remove a photo." }].filter(Boolean),
+    onDelete: isParent() ? async () => { photos.recent = photos.recent.filter(x => x !== p); photos.count--; renderPhotos();
+      if (!DEMO) await api({ action: "photoDelete", id: p.id }); toast("Photo removed from the board."); } : null,
+    deleteLabel: "Remove from the board", confirm: "Remove this photo from the board’s screensaver?" });
+});
+
+/* ---------- Chores from the phone ---------- */
+let chWho = "", chRepeat = "";
+$("chWho").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (!b) return; chWho = b.dataset.w; renderAdd(); });
+$("chRepeat").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; chRepeat = b.dataset.r;
+  document.querySelectorAll("#chRepeat button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("chSave").addEventListener("click", async () => {
+  const title = $("chText").value.trim(); if (!title) return $("chErr").textContent = "What’s the chore?";
+  $("chErr").textContent = "";
+  if (DEMO){ toast("Chore added."); $("chText").value = ""; return; }
+  $("chSave").disabled = true;
+  try{ await api({ action: "addChore", title, person: chWho, date: $("chDate").value, repeat: chRepeat });
+    toast(`Chore added${chWho ? " for " + chWho : ""}.`); $("chText").value = ""; for (const k in rangeCache) delete rangeCache[k]; }
+  catch(err){ $("chErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("chSave").disabled = false;
+});
+
+/* ---------- Below the Add form: what's already there, to change or remove ---------- */
+let savedRecipes = null, runningTimers = null;
+async function fetchJsonP(action){
+  const r = await fetch(API + (API.includes("?") ? "&" : "?") + "action=" + action + "&key=" + encodeURIComponent(KEY), { cache: "no-store" });
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || "error"); return d;
+}
+async function renderManage(){
+  const box = $("manageArea"); box.innerHTML = "";
+  if (addKind === "countdown"){
+    const mine = (countdowns || []).filter(c => c.editable);
+    if (!mine.length) return;
+    box.innerHTML = `<div class="group">Your countdowns</div><div class="card">${mine.map(c =>
+      `<button class="mrow" data-cd="${esc(c.id)}"><span><b>${esc(c.title)}</b><small>${shortDate(c.date)}, ${daysTo(c.date)} days to go</small></span><span class="chev">✎</span></button>`).join("")}</div>`;
+  }
+  if (addKind === "timer"){
+    if (DEMO) return;
+    try{ runningTimers = (await fetchJsonP("timers")).timers || []; }catch(e){ return; }
+    const live = runningTimers.filter(t => t.end > Date.now());
+    if (addKind !== "timer" || !live.length) return;
+    box.innerHTML = `<div class="group">Running on the board</div><div class="card">${live.map(t =>
+      `<div class="mrow"><span><b>${esc(t.label || "Timer")}</b><small>Done at ${fmtTime(new Date(t.end))}</small></span><button class="btn" data-stop="${esc(t.id)}">Stop</button></div>`).join("")}</div>`;
+  }
+  if (addKind === "recipe"){
+    if (DEMO) return;
+    try{ savedRecipes = (await fetchJsonP("recipes")).recipes || []; }catch(e){ return; }
+    if (addKind !== "recipe" || !savedRecipes.length) return;
+    box.innerHTML = `<div class="group">Saved recipes</div><div class="card">${savedRecipes.map(r =>
+      `<button class="mrow" data-rc="${esc(r.id)}"><span><b>${esc(r.title)}</b><small>${[r.time, r.serves ? "serves " + r.serves : "", r.by ? "added by " + r.by : ""].filter(Boolean).join(", ")}</small></span><span class="chev">✎</span></button>`).join("")}</div>`;
+  }
+}
+$("manageArea").addEventListener("click", async e => {
+  const cd = e.target.closest("[data-cd]"), st = e.target.closest("[data-stop]"), rc = e.target.closest("[data-rc]");
+  if (cd){
+    const c = countdowns.find(x => x.id === cd.dataset.cd); if (!c) return;
+    openMini({ title: "Countdown", fields: [{ id: "t", label: "What", value: c.title }, { id: "d", label: "Date", type: "date", value: c.date }],
+      onSave: async v => { await api({ action: "countdownUpdate", id: c.id, title: v.t, date: v.d }); Object.assign(c, { title: v.t || c.title, date: v.d || c.date }); renderManage(); renderToday(); toast("Countdown saved."); },
+      onDelete: async () => { await api({ action: "countdownDelete", id: c.id }); countdowns = countdowns.filter(x => x !== c); renderManage(); renderToday(); toast("Countdown deleted."); },
+      confirm: `Delete the countdown to ${c.title}?` });
+  }
+  if (st){ st.disabled = true; try{ await api({ action: "timerStop", id: st.dataset.stop }); toast("Timer stopped on the board."); renderManage(); }catch(err){ st.disabled = false; toast("That didn’t work. Try again."); } }
+  if (rc){
+    const r = savedRecipes.find(x => x.id === rc.dataset.rc); if (!r) return;
+    openMini({ title: "Recipe", fields: [
+        { id: "t", label: "Name", value: r.title }, { id: "time", label: "Time", value: r.time || "" }, { id: "serves", label: "Serves", value: r.serves || "" },
+        { id: "ing", label: "Ingredients, one per line", type: "textarea", value: (r.ingredients || []).map(g => (g.qty ? g.qty + " " : "") + g.item).join("\n") },
+        { id: "steps", label: "Steps, one per line", type: "textarea", value: (r.steps || []).join("\n") },
+        { id: "video", label: "YouTube video (optional)", type: "url", value: r.video || "" }],
+      onSave: async v => {
+        const split = line => { const m = line.match(/^((?:\d+\s+)?(?:\d+\/\d+|\d*\.?\d+|[½⅓⅔¼¾⅛])\s*(?:cups?|tablespoons?|tbsps?|teaspoons?|tsps?|ounces?|oz|pounds?|lbs?|grams?|g|cloves?|cans?|packages?|sticks?|slices?|pinch|large|medium|small)?\.?)\s+(.+)$/i);
+          return m ? { qty: m[1].trim(), item: m[2].trim() } : { qty: "", item: line.trim() }; };
+        const recipe = { title: v.t || r.title, time: v.time, serves: v.serves, video: v.video,
+          ingredients: v.ing.split("\n").map(x => x.trim()).filter(Boolean).map(split), steps: v.steps.split("\n").map(x => x.trim()).filter(Boolean) };
+        await api({ action: "recipeUpdate", id: r.id, recipe }); toast(`${recipe.title} saved.`); renderManage(); },
+      onDelete: async () => { await api({ action: "recipeDelete", id: r.id }); toast(`${r.title} deleted.`); renderManage(); },
+      confirm: `Delete the ${r.title} recipe?` });
+  }
+});
+
+/* ---------- One small editor for list items, homework, countdowns, photos, saved recipes and dinners ---------- */
+let mini = null;
+function openMini(cfg){
+  mini = cfg;
+  $("miniH").textContent = cfg.title;
+  $("miniBody").innerHTML = (cfg.fields || []).map(f => {
+    if (f.type === "img") return `<img src="${esc(f.src)}" alt="" style="width:100%;border-radius:16px;margin-bottom:.8rem">`;
+    if (f.type === "note") return `<p class="hint" style="margin:.2rem .2rem .8rem">${f.html}</p>`;
+    if (f.type === "chips") return `<div class="field"><span class="lbl">${esc(f.label)}</span><div class="chips" data-f="${f.id}">${f.options.map(o =>
+      `<button type="button" data-v="${esc(o.v)}" aria-pressed="${o.v === f.value}">${esc(o.l)}</button>`).join("")}</div></div>`;
+    if (f.type === "textarea") return `<div class="field"><label class="lbl" for="mf-${f.id}">${esc(f.label)}</label><textarea id="mf-${f.id}" rows="${f.rows || 6}">${esc(f.value || "")}</textarea></div>`;
+    return `<div class="field"><label class="lbl" for="mf-${f.id}">${esc(f.label)}</label><input type="${f.type || "text"}" id="mf-${f.id}" value="${esc(f.value || "")}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ""} autocomplete="off"></div>`;
+  }).join("");
+  $("miniErr").textContent = "";
+  $("miniBar").hidden = !cfg.onSave; $("miniSave").textContent = cfg.saveLabel || "Save";
+  $("miniDelete").hidden = !cfg.onDelete; $("miniDelete").textContent = cfg.deleteLabel || "Delete";
+  $("miniSheet").hidden = false; window.scrollTo(0, 0);
+}
+function miniValues(){
+  const v = {};
+  (mini.fields || []).forEach(f => {
+    if (f.type === "chips"){ const on = document.querySelector(`#miniBody [data-f="${f.id}"] [aria-pressed="true"]`); v[f.id] = on ? on.dataset.v : ""; }
+    else if (f.id) v[f.id] = ($("mf-" + f.id)?.value || "").trim();
+  });
+  return v;
+}
+$("miniBody").addEventListener("click", e => {
+  const b = e.target.closest(".chips[data-f] [data-v]"); if (!b) return;
+  b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+$("miniClose").addEventListener("click", () => $("miniSheet").hidden = true);
+$("miniSave").addEventListener("click", async () => {
+  $("miniSave").disabled = true;
+  try{ const r = await mini.onSave(miniValues()); if (r !== false) $("miniSheet").hidden = true; }
+  catch(err){ $("miniErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("miniSave").disabled = false;
+});
+$("miniDelete").addEventListener("click", async () => {
+  if (!confirm(mini.confirm || "Delete this?")) return;
+  try{ await mini.onDelete(); $("miniSheet").hidden = true; }
+  catch(err){ $("miniErr").textContent = err.message || "That didn’t delete. Try again."; }
+});
+
 /* ---------- Tap an event: see it, change it, or delete it ---------- */
 let evOpen = null, evCal = null, evAllDay = false;
 const isParentMe = () => me.can.includes("bills");
@@ -1268,6 +1471,7 @@ function openEvent(e){
   const why = evWhyNot(e);
   $("evWhyNot").textContent = why;
   $("evActions").hidden = !!why; $("evDelete").hidden = !!why || e.task;
+  renderEvRemind(e);
   $("evEditBtn").hidden = !!e.task; $("evCheckBtn").hidden = !e.task;
   $("evCheckBtn").textContent = e.done ? "Mark not done" : "Mark done";
   $("evView").hidden = false; $("evEdit").hidden = true;
@@ -1277,11 +1481,60 @@ function renderEvKind(){
   document.querySelectorAll("#evKind button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "allday") === evAllDay)));
   $("evTimes").hidden = evAllDay;
 }
-$("calBody").addEventListener("click", e => {
+$("calBody").addEventListener("click", async e => {
+  const mr = e.target.closest("[data-meal]");
+  if (mr){
+    const day = mr.dataset.meal, m = meals.find(x => x.date === day);
+    if (!savedRecipes && !DEMO) try{ savedRecipes = (await fetchJsonP("recipes")).recipes || []; }catch(err){ savedRecipes = []; }
+    const opts = [{ v: "", l: "Something else" }].concat((savedRecipes || []).slice(0, 30).map(r => ({ v: r.id, l: r.title })));
+    const dt = ymdToDate(day);
+    return openMini({ title: `Dinner, ${DSHORT[dt.getDay()]} ${MONS[dt.getMonth()]} ${dt.getDate()}`,
+      fields: [{ id: "t", label: "What’s for dinner?", value: m ? m.title : "", placeholder: "Tacos, leftovers, pizza night…" },
+               { id: "r", label: "Or pick a saved recipe", type: "chips", value: m ? m.recipeId : "", options: opts }],
+      saveLabel: "Save dinner",
+      onSave: async v => {
+        const rec = (savedRecipes || []).find(r => r.id === v.r);
+        const title = v.t || (rec ? rec.title : "");
+        if (!title) throw new Error("Type what’s for dinner, or pick a recipe.");
+        meals = meals.filter(x => x.date !== day).concat({ date: day, title, recipeId: rec ? rec.id : "" }); renderCalendar();
+        if (!DEMO) await api({ action: "mealSet", date: day, title, recipeId: rec ? rec.id : "" });
+        if (rec && rec.ingredients && rec.ingredients.length && confirm(`Add the ${rec.title} ingredients to the Shopping list?`)){
+          const l = lists.find(x => /shop|grocer/i.test(x.title));
+          if (l){ const items = rec.ingredients.map(g => g.item); const added = items.map(t => ({ id: "n" + Math.random().toString(36).slice(2, 8), title: t, by: me.name, done: false }));
+            l.items.unshift(...added); for (const it of added) if (!DEMO) api({ action: "add", listId: l.id, title: it.title }).then(r => { it.id = r.task.id; }).catch(() => {});
+            toast(`${items.length} ingredients added to ${l.title}.`); }
+        }
+      },
+      onDelete: m ? async () => { meals = meals.filter(x => x.date !== day); renderCalendar(); if (!DEMO) await api({ action: "mealSet", date: day, title: "" }); } : null,
+      deleteLabel: "Clear this dinner", confirm: "Clear this dinner?" });
+  }
   const row = e.target.closest("[data-eid]"); if (!row) return;
   const ev = calShown.get(row.dataset.eid); if (ev) openEvent(ev);
 });
 $("evClose").addEventListener("click", () => $("evSheet").hidden = true);
+const REMIND = [[0, "Off"], [10, "10 min"], [30, "30 min"], [60, "1 hour"], [1440, "1 day"]];
+let evRemWho = [];
+function renderEvRemind(e){
+  const show = !e.allDay && !e.task && e.start > new Date() && !DEMO;
+  $("evRemindWrap").hidden = !show; if (!show) return;
+  const cur = e.remind || 0;
+  evRemWho = e.remindWho && e.remindWho.length ? e.remindWho.slice() : [me.name];
+  $("evRemind").innerHTML = REMIND.map(([m, l]) => `<button type="button" data-m="${m}" aria-pressed="${m === cur}">${l}</button>`).join("");
+  const ppl = CALS.filter(c => !/^(family|church|bills|holidays|countdowns)/i.test(c.name)).map(c => c.name);
+  $("evRemindWho").innerHTML = cur ? ppl.map(n => `<button type="button" data-p="${esc(n)}" aria-pressed="${evRemWho.includes(n)}">${esc(n)}</button>`).join("") : "";
+  $("evRemindNote").textContent = cur ? `A notification goes to ${evRemWho.join(" and ") || "no one"} before it starts.` : "";
+}
+async function saveEvRemind(){
+  const e = evOpen;
+  try{ await api({ action: "setReminder", id: e.id, calKey: e.cal, title: e.title, start: e.start.toISOString(), minutes: e.remind || 0, people: evRemWho });
+    toast(e.remind ? "Reminder set." : "Reminder off."); }
+  catch(err){ toast("That didn’t save. Try again."); }
+}
+$("evRemind").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return;
+  evOpen.remind = Number(b.dataset.m); evOpen.remindWho = evRemWho; renderEvRemind(evOpen); saveEvRemind(); });
+$("evRemindWho").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return;
+  const n = b.dataset.p; evRemWho = evRemWho.includes(n) ? evRemWho.filter(x => x !== n) : evRemWho.concat(n);
+  evOpen.remindWho = evRemWho; renderEvRemind(evOpen); saveEvRemind(); });
 $("evCheckBtn").addEventListener("click", async () => {
   const e = evOpen, done = !e.done, plain = e.title.replace(/^\S+\s/, "");
   e.done = done; e.title = (done ? "✓ " : "☐ ") + plain;
@@ -1384,7 +1637,7 @@ $("hwShotAdd").addEventListener("click", async () => {
 /* ===================== Photos ===================== */
 function renderPhotos(){
   $("photoCount").textContent = photos.count ? `${photos.count} photos on the board` : "No photos on the board yet.";
-  $("photoGrid").innerHTML = photos.recent.length ? photos.recent.map(p => `<div class="${p.state === "up" ? "up" : ""}"><img src="${p.src}" alt="">${p.state === "up" ? `<span class="badge">Adding…</span>` : p.state === "ok" ? `<span class="badge ok">Added</span>` : ""}</div>`).join("")
+  $("photoGrid").innerHTML = photos.recent.length ? photos.recent.map(p => `<div class="${p.state === "up" ? "up" : ""}"${p.id ? ` data-photo="${esc(p.id)}"` : ""}><img src="${p.src}" alt="">${p.state === "up" ? `<span class="badge">Adding…</span>` : p.state === "ok" ? `<span class="badge ok">Added</span>` : ""}</div>`).join("")
     : `<p class="empty" style="grid-column:1/-1;background:var(--card)">Photos you add show up here, then on the board.</p>`;
   $("photoGrid").style.display = photos.recent.length ? "grid" : "block";
 }
@@ -1489,6 +1742,20 @@ function renderHomework(){
 $("hwList").addEventListener("click", async e => {
   const row = e.target.closest(".hw"); if (!row) return;
   const h = homework.items.find(x => x.id === row.dataset.id); if (!h) return;
+  if (!e.target.closest(".tick") && !e.target.closest(".remind")){
+    const fields = [{ id: "t", label: "Assignment", value: h.title }, { id: "d", label: "Due", type: "date", value: h.due },
+      { id: "c", label: "Class", type: "chips", value: h.cls, options: homework.classes.map(c => ({ v: c.id, l: c.name })) }];
+    if (isParent() && !h.done) fields.push({ id: "m", label: "Missing?", type: "chips", value: h.missing ? "1" : "", options: [{ v: "", l: "No" }, { v: "1", l: "Yes, it’s missing" }] });
+    return openMini({ title: "Homework", fields,
+      onSave: async v => { if (!v.t) throw new Error("Type the assignment.");
+        const before = { ...h }; Object.assign(h, { title: v.t, due: v.d || h.due, cls: v.c || h.cls }); if ("m" in v) h.missing = v.m === "1";
+        renderHomework(); renderToday();
+        if (!DEMO) try{ await api({ action: "hwEdit", id: h.id, title: h.title, due: h.due, cls: h.cls, ...("m" in v ? { missing: h.missing } : {}) }); }
+        catch(err){ Object.assign(h, before); renderHomework(); throw err; } },
+      onDelete: async () => { homework.items = homework.items.filter(x => x !== h); renderHomework(); renderToday();
+        if (!DEMO) await api({ action: "hwDelete", id: h.id }); },
+      confirm: `Delete “${h.title}”?` });
+  }
   if (e.target.closest(".tick")){
     h.done = !h.done; if (h.done) h.missing = false;
     renderHomework(); renderToday();
@@ -1954,7 +2221,7 @@ $("saveBill").addEventListener("click", async () => {
 /* Android's back button: close an open screen, then go back to Calendar, then ask before leaving the app. */
 history.replaceState({ root: true }, "");
 history.pushState({ guard: true }, "");                      // a spare step so back on Calendar asks first
-const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet"];
+const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet", "miniSheet"];
 let closingByBack = false;
 const sheetObserver = new MutationObserver(muts => {
   for (const m of muts){
