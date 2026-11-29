@@ -279,6 +279,12 @@ input:focus{ outline:none; border-color:var(--gold); }
   opacity:0; transition:opacity .3s; pointer-events:none; }
 .updating.on{ opacity:1; }
 
+/* Branding: the lamp beside each page title */
+.page > header{ display:grid; grid-template-columns:auto 1fr; column-gap:.75rem; align-items:center; }
+.page > header > *:not(.brand){ grid-column:2; }
+#hello{ font-size:1.65rem; line-height:1.15; }
+.page > header .brand{ grid-row:1 / span 2; width:52px; height:52px; border-radius:14px; box-shadow:0 3px 10px rgba(10,17,32,.18); align-self:center; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -304,7 +310,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <!-- Today -->
 <section class="page" id="p-today">
-  <header><h1 id="hello"></h1><div class="sub" id="todayDate"></div></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hello"></h1><div class="sub" id="todayDate"></div></header>
   <div class="seg cal-seg" id="calSeg" role="group" aria-label="Calendar view">
     <button type="button" data-mode="day" aria-pressed="true">Day</button>
     <button type="button" data-mode="week" aria-pressed="false">Week</button>
@@ -321,7 +327,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <!-- Lists -->
 <section class="page" id="p-lists" hidden>
-  <header><h1>Lists</h1></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1>Lists</h1></header>
   <div class="list-tabs" id="listTabs" role="tablist"></div>
   <div class="staples" id="staples" hidden>
     <div class="st-head"><span><b>Staples</b><small id="stHint">Tap what you need this trip.</small></span><button class="link" id="stEdit">Edit</button></div>
@@ -341,7 +347,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <!-- Add -->
 <section class="page" id="p-add" hidden>
-  <header><h1 id="addTitle">Add to the calendar</h1></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="addTitle">Add to the calendar</h1></header>
   <div class="seg" role="group">
     <button type="button" data-kind="event" aria-pressed="true">Event</button>
     <button type="button" data-kind="countdown" aria-pressed="false">Countdown</button>
@@ -371,7 +377,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <!-- Photos -->
 <section class="page" id="p-photos" hidden>
-  <header><h1>Photos</h1><div class="sub" id="photoCount"></div></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1>Photos</h1><div class="sub" id="photoCount"></div></header>
   <div style="margin:1rem 0">
     <label class="big file-btn">Add photos<input type="file" id="photoInput" accept="image/*" multiple></label>
   </div>
@@ -381,7 +387,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <!-- Homework -->
 <section class="page" id="p-homework" hidden>
-  <header><h1 id="hwTitle">Homework</h1><div class="sub" id="hwSub"></div></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hwTitle">Homework</h1><div class="sub" id="hwSub"></div></header>
   <div id="hwList"></div>
   <div style="margin-top:1.2rem" id="hwAddWrap"><button class="big" id="openHw">Add homework</button></div>
 </section>
@@ -409,7 +415,7 @@ input:focus{ outline:none; border-color:var(--gold); }
 
 <!-- Bills -->
 <section class="page" id="p-bills" hidden>
-  <header><h1>Bills</h1><div class="sub" id="dueLine"></div></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1>Bills</h1><div class="sub" id="dueLine"></div></header>
   <div class="seg" id="billSeg" role="group" aria-label="Bills view">
     <button type="button" data-bv="plan" aria-pressed="true">Plan</button>
     <button type="button" data-bv="all" aria-pressed="false">All bills</button>
