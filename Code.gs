@@ -562,23 +562,49 @@ function tasksAsEvents_(start, end, calendars) {
   const famKey = 'c' + (famIdx >= 0 ? famIdx : 0);
   const names = CONFIG.PEOPLE.map(function (p) { return p.name; });
   const today = ymd_(new Date()), s0 = ymd_(start), e0 = ymd_(end), out = [];
+  const addDays = function (v, n) { const d = dateFromYmd_(v); return ymd_(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+  const addMonth = function (v) { const d = dateFromYmd_(v), x = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()); if (x.getDate() !== d.getDate()) x.setDate(0); return ymd_(x); };
+  // Google Tasks keeps a task's repeat setting to itself, so a word in the title or notes says how it repeats.
+  const REPEATS = [[/\b(daily|every ?day)\b/i, 1], [/\b(biweekly|every (2|two|other) weeks?)\b/i, 14], [/\b(weekly|every ?week)\b/i, 7], [/\b(monthly|every ?month)\b/i, 'm']];
   lists.forEach(function (l) {
-    (Tasks.Tasks.list(l.id, { showCompleted: false, maxResults: 100 }).items || []).forEach(function (t) {
-      if (!t.title || !t.due) return;
-      let day = t.due.slice(0, 10), overdue = false;
-      if (day < today) { day = today; overdue = true; }
-      if (day < s0 || day >= e0) return;
+    (Tasks.Tasks.list(l.id, { showCompleted: false, showHidden: false, maxResults: 100 }).items || []).forEach(function (t) {
+      const dueRaw = t.due || t.deadline || t.dueDate || '';            // "Due today" can arrive under a different name
+      if (!t.title || !dueRaw) return;
+      let first = String(dueRaw).slice(0, 10), overdue = false;
+      if (first < today) { first = today; overdue = true; }
       let title = t.title.trim(), key = famKey;
       for (let i = 0; i < names.length; i++) {
-        const m = title.match(new RegExp('^' + names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[:\\-–—]\\s*(.+)$', 'i'));
+        const m = title.match(new RegExp('^' + names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[’\']s)?[\\s:,\\-–—]+(.+)$', 'i'));
         if (m) { title = m[1].charAt(0).toUpperCase() + m[1].slice(1); key = keyOf[names[i].toLowerCase()] || famKey; break; }
       }
-      const next = ymd_(new Date(dateFromYmd_(day).getTime() + 36 * 3600000));
-      out.push({ id: 'task|' + t.id, title: '☐ ' + title + (overdue ? ' (overdue)' : ''), location: '', calKey: key, allDay: true,
-                 start: day, end: next, startIso: dateFromYmd_(day).toISOString(), endIso: dateFromYmd_(next).toISOString(), task: true });
+      let step = null;
+      REPEATS.forEach(function (r) { if (!step && (r[0].test(t.title) || r[0].test(t.notes || ''))) step = r[1]; });
+      title = title.replace(/\s*[(\[]?\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').trim();
+      const push = function (day, upcoming) {
+        if (day < s0 || day >= e0) return;
+        out.push({ id: 'task|' + t.id + '|' + day, title: '☐ ' + title + (overdue && !upcoming ? ' (overdue)' : '') + (step ? ' ↻' : ''), location: '',
+                   calKey: key, allDay: true, start: day, end: addDays(day, 1),
+                   startIso: dateFromYmd_(day).toISOString(), endIso: dateFromYmd_(addDays(day, 1)).toISOString(), task: true });
+      };
+      push(first, false);
+      if (step) {                                                 // the coming repeats, up to the end of what's shown
+        let d = String(dueRaw).slice(0, 10), guard = 0;
+        do { d = step === 'm' ? addMonth(d) : addDays(d, step); } while (d <= first && ++guard < 400);
+        while (d < e0 && guard++ < 400) { push(d, true); d = step === 'm' ? addMonth(d) : addDays(d, step); }
+      }
     });
   });
   return out;
+}
+
+/** Troubleshooting: shows what Google Tasks shares about the To-do and Chores items (due dates, notes). */
+function listTaskFields() {
+  const want = (CONFIG.CALENDAR_TASK_LISTS || []).map(function (n) { return String(n).toLowerCase(); });
+  (Tasks.Tasklists.list({ maxResults: 100 }).items || []).filter(function (l) { return want.indexOf(l.title.toLowerCase()) >= 0; }).forEach(function (l) {
+    (Tasks.Tasks.list(l.id, { showCompleted: false, maxResults: 20 }).items || []).forEach(function (t) {
+      Logger.log(l.title + ': ' + JSON.stringify({ title: t.title, due: t.due, notes: t.notes, other: Object.keys(t).join(', ') }));
+    });
+  });
 }
 
 /** For the board's month view: events between two dates (up to about two months). */
@@ -862,7 +888,8 @@ function morningSummary(dryRun) {
   let todos = [];
   try {
     const list = (Tasks.Tasklists.list({ maxResults: 100 }).items || []).filter(function (l) { return l.title.toLowerCase() === String(CONFIG.TODO_LIST).toLowerCase(); })[0];
-    if (list) todos = (Tasks.Tasks.list(list.id, { showCompleted: false, maxResults: 100 }).items || []).filter(function (x) { return x.title; });
+    if (list) todos = (Tasks.Tasks.list(list.id, { showCompleted: false, maxResults: 100 }).items || []).filter(function (x) { return x.title; })
+      .map(function (x) { x.due = x.due || x.deadline || x.dueDate || ''; return x; });
   } catch (e) {}
   const names = CONFIG.PEOPLE.map(function (x) { return x.name; });
   const ownerOf = function (title) {
