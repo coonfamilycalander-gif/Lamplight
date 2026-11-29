@@ -121,8 +121,9 @@ const PERMS = {
   recipeRead: ['parent', 'student'], hwRead: ['parent', 'student'], recipeSave: ['parent', 'student'], recipeDelete: ['parent'],
   billPaid: ['board', 'parent'], addBill: ['parent'], billUpdate: ['parent'], setPay: ['parent'],
   hwAdd: ['student'], hwDone: ['student'], hwClass: ['student'], hwRemind: ['parent'],
-  addEvent: ['parent', 'student'], addCountdown: ['parent', 'student'], addPhoto: ['parent', 'student'],
-  eventUpdate: ['parent', 'student'], eventDelete: ['parent', 'student'], billDelete: ['parent'],
+  addEvent: ['board', 'parent', 'student'], addCountdown: ['board', 'parent', 'student'], addPhoto: ['parent', 'student'],
+  eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['parent'],
+  addChore: ['board', 'parent', 'student'],
   addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student']
 };
 
@@ -257,6 +258,18 @@ function doPost(e) {
         return json_({ ok: true });
       }
       case 'eventUpdate': case 'eventDelete': return json_(editEvent_(b, who));
+      case 'addChore': {
+        // A chore or to-do with a date, from the board or a phone. "who" is a name (or blank for everyone).
+        const title = clean_(b.title, 200), day = ymdOk_(b.date) || ymd_(new Date());
+        if (!title) return json_({ ok: false, error: 'What’s the chore?' });
+        const listName = clean_(b.list, 40) || 'Chores';
+        let list = (Tasks.Tasklists.list({ maxResults: 100 }).items || []).filter(function (l) { return l.title.toLowerCase() === listName.toLowerCase(); })[0];
+        if (!list) list = Tasks.Tasklists.insert({ title: listName });
+        const person = CONFIG.PEOPLE.filter(function (x) { return x.name === b.person; })[0];
+        const repeat = ({ daily: 'daily', weekly: 'weekly', biweekly: 'every 2 weeks', monthly: 'monthly' })[b.repeat] || '';
+        Tasks.Tasks.insert({ title: (person ? person.name + ': ' : '') + title, due: day + 'T00:00:00.000Z', notes: repeat }, list.id);
+        return json_({ ok: true });
+      }
       case 'addCountdown': {
         const day = ymdOk_(b.date), title = clean_(b.title, 120);
         if (!day || !title) return json_({ ok: false, error: 'missing title or date' });
@@ -469,7 +482,7 @@ function homeworkFromText_(text) {
 function editEvent_(b, who) {
   const idx = Number(String(b.calKey || '').replace(/^c/, '')), cfg = CONFIG.CALENDARS[idx];
   if (!cfg || /^(bills|holidays)$/i.test(cfg.name)) return { ok: false, error: 'That calendar can’t be changed here.' };
-  const allowed = function (c) { return who.role === 'parent' || (c && c.name === who.name); };
+  const allowed = function (c) { return who.role === 'parent' || who.role === 'board' || (c && c.name === who.name); };
   if (!allowed(cfg)) return { ok: false, error: 'Only a parent can change that one.' };
   const cal = calOf_(cfg); if (!cal) return { ok: false, error: 'calendar not found' };
   const ev = cal.getEventById(String(b.id || '').split('|')[0]);
