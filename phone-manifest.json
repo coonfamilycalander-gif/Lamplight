@@ -33,5 +33,14 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Lamplight, a family almanac"
+  "description": "Lamplight, a family almanac",
+  "share_target": {
+    "action": "./phone.html",
+    "method": "GET",
+    "params": {
+      "title": "shared_title",
+      "text": "shared_text",
+      "url": "shared_url"
+    }
+  }
 }

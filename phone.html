@@ -110,7 +110,7 @@ h1{ margin:0; font-family:var(--font-display); font-weight:600; font-size:2.1rem
 .item .who{ margin-left:auto; font-size:.78rem; font-weight:700; color:var(--ink-3); }
 
 /* Forms */
-input[type=text], input[type=date], .money input{
+input[type=text], input[type=date], input[type=url], .money input{
   width:100%; min-height:56px; border-radius:14px; border:2px solid var(--line); background:var(--card); color:var(--ink);
   font:inherit; font-size:1.12rem; padding:.6rem .9rem;
 }
@@ -285,6 +285,12 @@ input:focus{ outline:none; border-color:var(--gold); }
 #hello{ font-size:1.65rem; line-height:1.15; }
 .page > header .brand{ grid-row:1 / span 2; width:52px; height:52px; border-radius:14px; box-shadow:0 3px 10px rgba(10,17,32,.18); align-self:center; }
 
+textarea{ width:100%; border-radius:14px; border:2px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:1rem; padding:.7rem .9rem; line-height:1.45; resize:vertical; }
+textarea:focus{ outline:none; border-color:var(--gold); }
+.two-col{ display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+.two-col .field{ margin:.4rem 0; }
+#rcRead{ margin-top:.2rem; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -352,7 +358,9 @@ input:focus{ outline:none; border-color:var(--gold); }
     <button type="button" data-kind="event" aria-pressed="true">Event</button>
     <button type="button" data-kind="countdown" aria-pressed="false">Countdown</button>
     <button type="button" data-kind="timer" aria-pressed="false">Timer</button>
+    <button type="button" data-kind="recipe" aria-pressed="false">Recipe</button>
   </div>
+  <div id="eventArea">
   <div class="field">
     <label class="lbl" for="quick" id="quickLbl">What and when?</label>
     <input type="text" id="quick" autocomplete="off" placeholder="Dentist Tuesday at 3">
@@ -373,6 +381,44 @@ input:focus{ outline:none; border-color:var(--gold); }
   <div class="preview" id="preview"></div>
   <p class="err" id="addErr" aria-live="polite"></p>
   <button class="big dark" id="saveEvent">Add to calendar</button>
+  </div>
+
+  <div id="recipeArea" hidden>
+    <div class="seg" role="group" aria-label="Where the recipe is" id="rcFrom">
+      <button type="button" data-from="link" aria-pressed="true">Web page</button>
+      <button type="button" data-from="photo" aria-pressed="false">Photo</button>
+      <button type="button" data-from="text" aria-pressed="false">Paste text</button>
+    </div>
+    <div class="field" id="rcLink">
+      <label class="lbl" for="rcUrl">Recipe page or YouTube link</label>
+      <input type="url" id="rcUrl" inputmode="url" placeholder="https://www.allrecipes.com/…" autocomplete="off">
+      <p class="hint">On Android you can also tap Share on a recipe page and choose Lamplight.</p>
+    </div>
+    <div class="field" id="rcPhoto" hidden>
+      <label class="big file-btn ghost" style="background:var(--card)">Take or choose a photo<input type="file" id="rcImage" accept="image/*"></label>
+      <p class="hint">A recipe card, a cookbook page, or a screenshot.</p>
+    </div>
+    <div class="field" id="rcText" hidden>
+      <label class="lbl" for="rcPaste">Paste the recipe</label>
+      <textarea id="rcPaste" rows="7" placeholder="Paste from anywhere, including a recipe Gemini wrote out for you."></textarea>
+    </div>
+    <button class="big" id="rcRead">Read recipe</button>
+    <p class="err" id="rcErr" aria-live="polite"></p>
+
+    <div id="rcEdit" hidden>
+      <div class="group">Check it, then save</div>
+      <p class="hint" id="rcNote" hidden></p>
+      <div class="field"><label class="lbl" for="rcTitle">Name</label><input type="text" id="rcTitle"></div>
+      <div class="two-col">
+        <div class="field"><label class="lbl" for="rcTime">Time</label><input type="text" id="rcTime" placeholder="45 min"></div>
+        <div class="field"><label class="lbl" for="rcServes">Serves</label><input type="text" id="rcServes" placeholder="4"></div>
+      </div>
+      <div class="field"><label class="lbl" for="rcIng">Ingredients, one per line</label><textarea id="rcIng" rows="8"></textarea></div>
+      <div class="field"><label class="lbl" for="rcSteps">Steps, one per line</label><textarea id="rcSteps" rows="8"></textarea></div>
+      <div class="field"><label class="lbl" for="rcVideo">YouTube video (optional)</label><input type="url" id="rcVideo" inputmode="url" autocomplete="off"></div>
+      <button class="big dark" id="rcSave">Save to recipes</button>
+    </div>
+  </div>
 </section>
 
 <!-- Photos -->
@@ -963,6 +1009,9 @@ function timerFromInputs(){
   return { label: label[0].toUpperCase() + label.slice(1), secs };
 }
 function renderAdd(){
+  $("eventArea").hidden = addKind === "recipe";
+  $("recipeArea").hidden = addKind !== "recipe";
+  if (addKind === "recipe"){ $("addTitle").textContent = "Add a recipe"; return; }
   if (addKind === "timer"){
     $("addTitle").textContent = "Timer on the board";
     $("quickLbl").textContent = "What’s it for?";
@@ -1042,6 +1091,86 @@ $("saveEvent").addEventListener("click", async () => {
   toast(`Added to ${c.name}’s calendar.`);
   if (!DEMO) try{ await api({ action: "addEvent", calendarId: addCal, text }); }catch(err){ toast("That didn’t save. Try again."); }
 });
+
+/* ---------- Recipes: read from a page, photo or pasted text, check, then save ---------- */
+let rcFrom = "link", rcSource = "";
+$("rcFrom").addEventListener("click", e => {
+  const b = e.target.closest("[data-from]"); if (!b) return;
+  rcFrom = b.dataset.from;
+  document.querySelectorAll("#rcFrom button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  $("rcLink").hidden = rcFrom !== "link"; $("rcPhoto").hidden = rcFrom !== "photo"; $("rcText").hidden = rcFrom !== "text";
+  $("rcRead").hidden = rcFrom === "photo"; $("rcErr").textContent = "";
+});
+function fillRecipe(r){
+  $("rcTitle").value = r.title || ""; $("rcTime").value = r.time || ""; $("rcServes").value = r.serves || "";
+  $("rcIng").value = (r.ingredients || []).map(g => (g.qty ? g.qty + " " : "") + g.item).join("\n");
+  $("rcSteps").value = (r.steps || []).join("\n");
+  $("rcVideo").value = r.video || ""; rcSource = r.source || "";
+  $("rcNote").hidden = !r.note; $("rcNote").textContent = r.note || "";
+  $("rcEdit").hidden = false;
+  setTimeout(() => $("rcEdit").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+}
+async function readRecipe(body, busyText){
+  if (DEMO) return $("rcErr").textContent = "Reading recipes works once this phone is connected to your board.";
+  $("rcErr").textContent = busyText; $("rcRead").disabled = true;
+  try{
+    const r = await api({ action: "recipeRead", ...body });
+    $("rcErr").textContent = "";
+    if (!r.recipe.ingredients.length && !r.recipe.steps.length && !r.recipe.video)
+      $("rcErr").textContent = "Couldn’t find a recipe there. Fill it in below, or try Paste text.";
+    fillRecipe(r.recipe);
+  }catch(err){ $("rcErr").textContent = "That didn’t work: " + (err.message || "try again") + "."; }
+  $("rcRead").disabled = false;
+}
+$("rcRead").addEventListener("click", () => {
+  if (rcFrom === "link"){
+    const u = $("rcUrl").value.trim();
+    if (!/^https?:\/\//i.test(u)) return $("rcErr").textContent = "Paste the whole link, starting with https://";
+    readRecipe({ url: u }, "Reading the page…");
+  } else {
+    const t = $("rcPaste").value.trim();
+    if (t.length < 20) return $("rcErr").textContent = "Paste the recipe first.";
+    readRecipe({ text: t }, "Reading…");
+  }
+});
+$("rcImage").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const data = await shrink(f); if (!data) return $("rcErr").textContent = "Couldn’t open that photo.";
+  readRecipe({ image: data.split(",")[1] }, "Reading the photo… this takes a few seconds.");
+});
+$("rcSave").addEventListener("click", async () => {
+  const split = line => { const m = line.match(/^((?:\d+\s+)?(?:\d+\/\d+|\d*\.?\d+|[½⅓⅔¼¾⅛])\s*(?:cups?|tablespoons?|tbsps?|teaspoons?|tsps?|ounces?|oz|pounds?|lbs?|grams?|g|cloves?|cans?|packages?|sticks?|slices?|pinch|large|medium|small)?\.?)\s+(.+)$/i);
+    return m ? { qty: m[1].trim(), item: m[2].trim() } : { qty: "", item: line.trim() }; };
+  const recipe = {
+    title: $("rcTitle").value.trim(), time: $("rcTime").value.trim(), serves: $("rcServes").value.trim(),
+    ingredients: $("rcIng").value.split("\n").map(l => l.trim()).filter(Boolean).map(split),
+    steps: $("rcSteps").value.split("\n").map(l => l.trim()).filter(Boolean),
+    video: $("rcVideo").value.trim(), source: rcSource, tags: []
+  };
+  if (!recipe.title) return toast("Give the recipe a name.");
+  if (DEMO){ toast(`${recipe.title} saved.`); return; }
+  $("rcSave").disabled = true;
+  try{
+    await api({ action: "recipeSave", recipe });
+    toast(`${recipe.title} saved. It’s in Recipes on the board.`);
+    $("rcEdit").hidden = true; $("rcUrl").value = ""; $("rcPaste").value = ""; window.scrollTo(0, 0);
+  }catch(err){ toast("That didn’t save. Try again."); }
+  $("rcSave").disabled = false;
+});
+
+/* Android: Share a recipe page to Lamplight and it opens here, already reading it. */
+function sharedIn(){
+  const p = new URLSearchParams(location.search);
+  const shared = p.get("shared_url") || p.get("shared_text") || "";
+  const link = (shared.match(/https?:\/\/\S+/) || [])[0];
+  if (!link) return false;
+  history.replaceState(history.state, "", location.pathname);
+  show("add");
+  document.querySelector("#p-add .seg [data-kind='recipe']").click();
+  $("rcUrl").value = link;
+  readRecipe({ url: link }, "Reading the page…");
+  return true;
+}
 
 /* ===================== Photos ===================== */
 function renderPhotos(){
@@ -1589,7 +1718,7 @@ $("connectSave").addEventListener("click", connectFromLink);
 if (DEMO && standalone){
   $("connectSheet").hidden = false;
 } else {
-  load();
+  load().then(() => sharedIn());
 }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
