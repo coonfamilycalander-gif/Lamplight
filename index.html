@@ -69,12 +69,12 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 /* Clock: the one big thing */
 .clock-wrap{ padding:.2rem .3rem .4rem; text-align:left; }
 .clock{
-  font-family:var(--font-display); font-weight:500; font-size:6.4rem; line-height:.9;
+  font-family:var(--font-display); font-weight:500; font-size:5.4rem; line-height:.9;
   letter-spacing:-.025em; font-variant-numeric:lining-nums tabular-nums;
   display:flex; align-items:baseline;
 }
 .clock .ampm{ font-family:var(--font-ui); font-weight:700; font-size:1.5rem; letter-spacing:0; margin-left:.45rem; color:var(--ink-2); }
-.date{ font-size:1.35rem; margin-top:.55rem; color:var(--ink-2); }
+.date{ font-size:1.2rem; margin-top:.45rem; color:var(--ink-2); }
 
 /* Weather */
 .wx-now{ display:flex; align-items:center; gap:.75rem; }
@@ -120,7 +120,8 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .cd-t small{ font-size:.88rem; color:var(--ink-2); }
 
 /* Verse */
-.verse{ margin-top:auto; }
+.verse-slot{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; justify-content:flex-end; }
+.verse{ max-height:100%; overflow:hidden; }
 .verse p{
   margin:0; font-family:var(--font-display); font-style:italic; font-weight:400;
   font-size:1.12rem; line-height:1.55; text-wrap:pretty;
@@ -538,7 +539,7 @@ body.photo-mode .amb-corner{ display:block; }
     <section class="panel" id="weather" aria-label="Weather"></section>
     <section class="panel celebrate" id="celebrate" aria-label="Celebrations" hidden></section>
     <section class="panel cds" id="countdowns" aria-label="Countdowns" hidden></section>
-    <section class="panel verse" id="verse" aria-label="Verse of the day"></section>
+    <div class="verse-slot" id="verseSlot"><section class="panel verse" id="verse" aria-label="Verse of the day"></section></div>
   </aside>
 
   <div class="main">
@@ -1293,6 +1294,7 @@ function renderWeather(){
       <div class="wx-temp">${t}°</div>
       <div class="wx-text"><div class="wx-desc">${desc}</div><div class="wx-sub">${sub}</div></div></div>
     <div class="wx-days">${days}</div>`;
+  requestAnimationFrame(fitVerse);
 }
 
 /* ===================== Sky and theme ===================== */
@@ -1646,12 +1648,26 @@ fetch("verse-of-the-day.json", { cache: "no-cache" }).then(r => r.ok ? r.json() 
   const list = d.slice().sort((a, b) => a.day - b.day).map(v => [String(v.text || "").trim(), String(v.reference || "")]).filter(v => v[0] && v[1]);
   if (list.length >= 300){ fileVerses = list; renderVerse(); }
 }).catch(() => {});
+/* The verse takes whatever room the sidebar has left, and its type shrinks until the whole verse fits. */
+function fitVerse(){
+  const slot = $("verseSlot"), el = $("verse"), p = el && el.querySelector("p");
+  if (!slot || !p || el.hidden) return;
+  let size = 1.12;
+  p.style.fontSize = size + "rem"; p.style.lineHeight = "1.5";
+  while (el.scrollHeight > slot.clientHeight + 1 && size > 0.74){
+    size = Math.round((size - 0.04) * 100) / 100;
+    p.style.fontSize = size + "rem";
+    if (size < 0.95) p.style.lineHeight = "1.38";
+  }
+}
+addEventListener("resize", () => requestAnimationFrame(fitVerse));
+if (document.fonts) document.fonts.ready.then(() => fitVerse());
 function renderVerse(){
   $("verse").hidden = !S.showVerse; $("ambVerse").hidden = !S.showVerse;
   const [text, ref] = todaysVerse();
   $("verse").innerHTML = `<p>${text}</p><cite>${ref}</cite>`;
-  $("verse").classList.toggle("long", text.length > 190);       // the longest verses get a slightly smaller size
   $("ambVerse").innerHTML = `${text}<cite>${ref}</cite>`;
+  requestAnimationFrame(fitVerse);
 }
 
 function renderLegend(){
@@ -1718,6 +1734,7 @@ $("status").addEventListener("click", () => { loadBoard(true); loadWeather(); })
 /* ===================== Render loop ===================== */
 function renderAll(){
   renderWeek(); renderCountdowns(); renderLegend(); renderStatus(); renderNext(); renderCelebrate();
+  requestAnimationFrame(fitVerse);
 }
 
 let lastMinute = -1, lastDay = ymd(new Date());

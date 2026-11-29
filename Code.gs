@@ -56,6 +56,7 @@ const CONFIG = {
 
   /* ═══════════════ Optional settings (the defaults are fine) ═══════════════ */
   COUNTDOWN_CALENDAR_NAME: 'Countdowns',   // all-day events here become countdowns
+  AUTO_COUNTDOWNS: true,                    // also count down to birthdays, anniversaries, Christmas, Thanksgiving, Easter, New Year's, the Fourth
   BILLS_CALENDAR_NAME: 'Bills',            // unpaid bills are mirrored here (setup() creates it)
   PHOTO_FOLDER_NAME: 'Lamplight Photos',
   DATA_SHEET_NAME: 'Lamplight Data',        // bills and homework live in this Google Sheet
@@ -500,6 +501,24 @@ function calendarData_(skipCache) {
       countdowns.push({ title: ev.getTitle(), date: ymd_(ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()) });
     });
   }
+  // Big days count down on their own: birthdays and anniversaries on any Lamplight calendar, and the main holidays.
+  if (CONFIG.AUTO_COUNTDOWNS !== false) {
+    const cdEnd = new Date(start.getTime() + CONFIG.COUNTDOWN_DAYS_AHEAD * 86400000);
+    const HOLIDAYS = [[/^christmas( day)?$/i, 'Christmas'], [/^thanksgiving( day)?$/i, 'Thanksgiving'], [/^easter( sunday)?$/i, 'Easter'],
+                      [/^new year[’']?s day$/i, 'New Year’s Day'], [/^independence day$/i, 'Independence Day']];
+    CONFIG.CALENDARS.forEach(function (c) {
+      if (/^bills$/i.test(c.name)) return;
+      const cal = calOf_(c); if (!cal) return;
+      let evs; try { evs = cal.getEvents(start, cdEnd); } catch (e) { return; }
+      evs.forEach(function (ev) {
+        const t = String(ev.getTitle() || '').trim();
+        let title = '';
+        if (/\b(birthday|bday|b-day|anniversary)\b/i.test(t)) title = t;
+        else HOLIDAYS.forEach(function (h) { if (!title && h[0].test(t)) title = h[1]; });
+        if (title) countdowns.push({ title: title, date: ymd_(ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()) });
+      });
+    });
+  }
 
   const data = { ok: true, generated: new Date().toISOString(), timeZone: tz, calendars: calendars, events: events, countdowns: countdowns };
   try { cache.put('board', JSON.stringify(data), CONFIG.CACHE_SECONDS); } catch (e) {}
@@ -579,7 +598,7 @@ function tasksAsEvents_(start, end, calendars) {
       }
       let step = null;
       REPEATS.forEach(function (r) { if (!step && (r[0].test(t.title) || r[0].test(t.notes || ''))) step = r[1]; });
-      title = title.replace(/\s*[(\[]?\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').trim();
+      title = title.replace(/\s*[-–—(\[]?\s*\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').replace(/[\s\-–—,]+$/, '').trim();
       const push = function (day, upcoming) {
         if (day < s0 || day >= e0) return;
         out.push({ id: 'task|' + t.id + '|' + day, title: '☐ ' + title + (overdue && !upcoming ? ' (overdue)' : '') + (step ? ' ↻' : ''), location: '',

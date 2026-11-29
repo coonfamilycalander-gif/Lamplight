@@ -158,8 +158,11 @@ in the family account, run **listMyCalendars** in Apps Script, and paste that ca
 `CALENDARS` line in place of the empty `id`. Deploy a new version. Then Gemini on that person's phone can
 add straight to their own calendar.
 
-**Countdowns:** all-day events on the **Countdowns** calendar show as "12 days to go" on the board (up to
-three). Add them in the phone app (+ > Countdown) or in Google Calendar.
+**Countdowns:** the board shows the three nearest big days as "12 days to go": birthdays and anniversaries
+on any of the calendars, Christmas, Thanksgiving, Easter, New Year's Day and the Fourth of July, all
+automatically, plus anything you put on the **Countdowns** calendar (a vacation, the last day of school). Add
+those in the phone app (+ > Countdown) or in Google Calendar. Turn the automatic ones off with
+`AUTO_COUNTDOWNS: false`.
 
 **Birthdays and anniversaries:** any event with "birthday", "bday" or "anniversary" in the title becomes a
 yearly repeating event within 10 minutes, and gets 🎂 or 💍 on the board, plus a celebration card on the day.
