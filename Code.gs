@@ -251,6 +251,7 @@ function doPost(e) {
         if ('due' in b && ymdOk_(b.due)) ch.due = ymdOk_(b.due);
         if ('autopay' in b) ch.autopay = !!b.autopay;
         if ('repeats' in b) ch.repeats = !!b.repeats;
+        if ('every' in b) { ch.every = cleanEvery_(b.every); ch.repeats = !!ch.every; }
         update_('Bills', r._row, ch);
         if ('amount' in ch || 'name' in ch || 'due' in ch || 'autopay' in ch) {
           removeBillEvent_(r.eventId);                          // redraw its calendar copy with the new details
@@ -981,13 +982,14 @@ function billsForDisplay_() {
     return { id: b.id, name: b.name, amount: b.amount === '' ? null : Number(b.amount), due: ymdCell_(b.due),
              paidOn: ymdCell_(b.paidOn) || '',
              payOn: ymdCell_(b.payOn) || ymdCell_(b.due), grace: Number(b.grace) || 0,
-             autopay: bool_(b.autopay), repeats: bool_(b.repeats), paid: bool_(b.paid), source: b.source || 'manual' };
+             autopay: bool_(b.autopay), repeats: bool_(b.repeats), every: everyOf_(b), paid: bool_(b.paid), source: b.source || 'manual' };
   });
 }
 function addBill_(bill, source) {
   const row = {
     id: id_(), name: clean_(bill.name, 80), amount: bill.amount === null || bill.amount === '' || bill.amount === undefined ? '' : String(Math.round(Number(bill.amount) * 100) / 100),
-    due: ymdOk_(bill.due), autopay: !!bill.autopay, repeats: !!bill.repeats, paid: false, source: source || 'manual',
+    due: ymdOk_(bill.due), autopay: !!bill.autopay, repeats: !!(bill.repeats || cleanEvery_(bill.every)), every: cleanEvery_(bill.every) || (bill.repeats ? 'm1' : ''),
+    paid: false, source: source || 'manual',
     paidOn: '', eventId: '', created: nowIso_(),
     payOn: ymdOk_(bill.payOn) || ymdOk_(bill.due), grace: String(Math.max(0, Math.min(60, Math.round(Number(bill.grace) || 0))))
   };
@@ -1004,12 +1006,29 @@ function setBillPaid_(id, paid) {
   removeBillEvent_(r.eventId);
   changes.eventId = mirrorBill_(Object.assign({}, r, { paid: paid }));
   update_('Bills', r._row, changes);
-  if (paid && bool_(r.repeats)) nextMonthBill_(r);
+  if (paid && everyOf_(r)) nextMonthBill_(r);
+}
+/*
+ * How a bill repeats: '' (once), 'w1' weekly, 'w2' every 2 weeks, 'm1' monthly, 'm3' every 3 months,
+ * 'm12' yearly, or any 'wN' / 'mN' (every N weeks or months). Older bills marked "repeats" are monthly.
+ */
+function cleanEvery_(v) {
+  const m = String(v || '').match(/^([wm])(\d{1,2})$/);
+  if (!m) return '';
+  const n = Math.max(1, Math.min(m[1] === 'w' ? 52 : 24, Number(m[2])));
+  return m[1] + n;
+}
+function everyOf_(b) { return cleanEvery_(b.every) || (bool_(b.repeats) ? 'm1' : ''); }
+function nextDue_(due, every) {
+  const n = Number(every.slice(1));
+  if (every[0] === 'w') { const d = dateFromYmd_(due); return ymd_(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * n)); }
+  let x = due; for (let i = 0; i < n; i++) x = addMonth_(x); return x;
 }
 function nextMonthBill_(r) {
-  const nextDue = addMonth_(ymdCell_(r.due));
+  const every = everyOf_(r); if (!every) return;
+  const nextDue = nextDue_(ymdCell_(r.due), every);
   const exists = rows_('Bills').some(function (b) { return b.name === r.name && ymdCell_(b.due) === nextDue; });
-  if (!exists) addBill_({ name: r.name, amount: r.amount === '' ? null : r.amount, due: nextDue, autopay: bool_(r.autopay), repeats: true, grace: r.grace }, 'repeat');
+  if (!exists) addBill_({ name: r.name, amount: r.amount === '' ? null : r.amount, due: nextDue, autopay: bool_(r.autopay), repeats: true, every: every, grace: r.grace }, 'repeat');
 }
 function mirrorBill_(b) {
   const cal = CalendarApp.getCalendarsByName(CONFIG.BILLS_CALENDAR_NAME)[0];
@@ -1782,7 +1801,7 @@ function billFromEmail_(msg, dryRun) {
   const last = bills.filter(function (b) { return String(b.name).toLowerCase() === name.toLowerCase(); })
     .sort(function (a, b) { return ymdCell_(b.due) < ymdCell_(a.due) ? -1 : 1; })[0];
   addBill_({ name: name, amount: amount, due: dueStr, payOn: dueStr,
-             grace: last ? last.grace : 0, autopay: last ? bool_(last.autopay) : autopay, repeats: last ? bool_(last.repeats) : false }, 'email');
+             grace: last ? last.grace : 0, autopay: last ? bool_(last.autopay) : autopay, repeats: last ? bool_(last.repeats) : false, every: last ? everyOf_(last) : '' }, 'email');
   return { ok: true, text: 'Added a bill: ' + name + ', ' + amt + ', due ' + nice + '.' + from +
     (last ? '' : '\nIt’s new to Lamplight, so set its grace period and whether it repeats in the app (Bills, tap the bill).') +
     (autopay && !last ? '\nThe email mentions autopay, so it’s marked autopay.' : '') };
@@ -1938,7 +1957,7 @@ function installTriggers_() {
    ====================================================================== */
 
 const SHEETS = {
-  Bills: ['id', 'name', 'amount', 'due', 'autopay', 'repeats', 'paid', 'source', 'paidOn', 'eventId', 'created', 'payOn', 'grace'],
+  Bills: ['id', 'name', 'amount', 'due', 'autopay', 'repeats', 'paid', 'source', 'paidOn', 'eventId', 'created', 'payOn', 'grace', 'every'],
   Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders'],
   Classes: ['id', 'name', 'color'],
   Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],

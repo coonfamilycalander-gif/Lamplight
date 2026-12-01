@@ -329,6 +329,9 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 #p-add .seg{ flex-wrap:wrap; }
 #p-add .seg button{ font-size:.92rem; }
 
+.every-other{ display:flex; align-items:center; gap:.6rem; margin-top:.6rem; font-weight:700; color:var(--ink-2); }
+.every-other input{ width:4.2rem; text-align:center; }
+
 /* Tab bar */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
@@ -576,8 +579,11 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
     <p class="hint">How many days after the due date it can be paid without a late fee.</p></div>
   <div class="field">
     <button class="toggle" id="bdAuto" role="switch" aria-checked="false"><span><b>Autopay</b><small>It pays itself. You’ll just see it.</small></span><span class="switch"></span></button>
-    <button class="toggle" id="bdRepeat" role="switch" aria-checked="false"><span><b>Repeats every month</b><small>Next month’s is added when this one is paid.</small></span><span class="switch"></span></button>
   </div>
+  <div class="field every-field"><span class="lbl">Repeats</span><div class="chips" id="bdEvery"></div>
+      <div class="every-other" id="bdEveryOther" hidden>Every <input type="text" inputmode="numeric" id="bdEveryN" value="2" aria-label="How many">
+        <div class="chips" id="bdEveryUnit"><button type="button" data-u="w">weeks</button><button type="button" data-u="m">months</button></div></div>
+      <p class="hint" id="bdEveryHint"></p></div>
   <button class="link danger" id="bdDelete" style="margin:.2rem auto 1rem;display:block">Delete this bill</button>
   <div class="bar"><button class="big dark" id="bdSave">Save</button></div>
 </section>
@@ -605,8 +611,11 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <div class="field"><span class="lbl">Grace period</span><div class="chips" id="addGrace"></div></div>
   <div class="field">
     <button class="toggle" id="tAuto" role="switch" aria-checked="false"><span><b>Autopay</b><small>It pays itself. You’ll just see it.</small></span><span class="switch"></span></button>
-    <button class="toggle" id="tRepeat" role="switch" aria-checked="false"><span><b>Repeats every month</b><small>Next month’s is added for you.</small></span><span class="switch"></span></button>
   </div>
+  <div class="field every-field"><span class="lbl">Repeats</span><div class="chips" id="tEvery"></div>
+      <div class="every-other" id="tEveryOther" hidden>Every <input type="text" inputmode="numeric" id="tEveryN" value="2" aria-label="How many">
+        <div class="chips" id="tEveryUnit"><button type="button" data-u="w">weeks</button><button type="button" data-u="m">months</button></div></div>
+      <p class="hint" id="tEveryHint"></p></div>
   <p class="err" id="billErr" aria-live="polite"></p>
   <div class="bar"><button class="big dark" id="saveBill">Save bill</button></div>
 </section>
@@ -1885,6 +1894,47 @@ function payWeekOf(p, day){
   if (p.overrides && p.overrides[s] != null) income = Number(p.overrides[s]);
   return { start: s, end: e, startDate: start, income, who };
 }
+/* ---------- How a bill repeats: '' once, 'w1' weekly, 'w2' every 2 weeks, 'm1' monthly, 'm3', 'm12' yearly, or any wN / mN ---------- */
+const EVERY = [["", "Once"], ["w1", "Weekly"], ["w2", "Every 2 weeks"], ["m1", "Monthly"], ["m3", "Every 3 months"], ["m12", "Yearly"], ["other", "Other…"]];
+const everyOfBill = b => b.every || (b.repeats ? "m1" : "");
+function everyLabel(e){
+  if (!e) return "";
+  const pre = EVERY.find(x => x[0] === e); if (pre) return pre[1];
+  const n = Number(e.slice(1)); return `Every ${n} ${e[0] === "w" ? "weeks" : "months"}`;
+}
+function nextDueJS(due, e){
+  const n = Number(e.slice(1)) || 1;
+  if (e[0] === "w") return ymd(addDays(ymdToDate(due), 7 * n));
+  let x = due; for (let i = 0; i < n; i++) x = addMonthYmd(x); return x;
+}
+const everyState = {};
+function renderEvery(pre, value){
+  const custom = value && !EVERY.some(x => x[0] === value);
+  everyState[pre] = { value: value || "", other: custom, n: custom ? Number(value.slice(1)) : (everyState[pre]?.n || 2), u: custom ? value[0] : (everyState[pre]?.u || "w") };
+  drawEvery(pre);
+}
+function drawEvery(pre){
+  const st = everyState[pre];
+  $(pre + "Every").innerHTML = EVERY.map(([v, l]) => `<button type="button" data-e="${v}" aria-pressed="${st.other ? v === "other" : v === st.value}">${l}</button>`).join("");
+  $(pre + "EveryOther").hidden = !st.other;
+  $(pre + "EveryN").value = st.n;
+  document.querySelectorAll(`#${pre}EveryUnit button`).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.u === st.u)));
+  const e = readEvery(pre);
+  $(pre + "EveryHint").textContent = e ? `The next one is added when this one is paid.` : "";
+}
+function readEvery(pre){
+  const st = everyState[pre]; if (!st) return "";
+  if (!st.other) return st.value;
+  const n = Math.max(1, Math.min(st.u === "w" ? 52 : 24, Number(st.n) || 1));
+  return st.u + n;
+}
+["t", "bd"].forEach(pre => {
+  $(pre + "Every").addEventListener("click", e => { const b = e.target.closest("[data-e]"); if (!b) return;
+    const st = everyState[pre]; st.other = b.dataset.e === "other"; if (!st.other) st.value = b.dataset.e; drawEvery(pre); });
+  $(pre + "EveryUnit").addEventListener("click", e => { const b = e.target.closest("[data-u]"); if (!b) return; everyState[pre].u = b.dataset.u; drawEvery(pre); });
+  $(pre + "EveryN").addEventListener("input", e => { everyState[pre].n = e.target.value.replace(/\D/g, ""); });
+});
+
 /* ---------- Estimates: repeating bills projected ahead (about three months) so future paychecks show them ---------- */
 function addMonthYmd(v){
   const [y, m, d] = v.split("-").map(Number), dt = new Date(y, m, d);
@@ -1896,13 +1946,14 @@ function estimatedBills(horizon = 95){
   for (const b of bills) (byName[b.name.toLowerCase()] = byName[b.name.toLowerCase()] || []).push(b);
   for (const key in byName){
     const list = byName[key].sort((a, b) => a.due.localeCompare(b.due)), last = list[list.length - 1];
-    if (!last.repeats) continue;
-    let due = addMonthYmd(last.due);
+    const every = everyOfBill(last); if (!every) continue;
+    const near = every[0] === "w" ? Math.min(3, 3 * Number(every.slice(1))) : 10;      // how close counts as "already there"
+    let due = nextDueJS(last.due, every);
     while (due <= end){
-      const near = list.some(b => Math.abs((ymdToDate(b.due) - ymdToDate(due)) / 86400000) <= 10);
-      if (!near && due >= ymd(today())) out.push({ id: "est-" + key + due, name: last.name, amount: last.amount, due, payOn: due,
-        grace: last.grace || 0, autopay: last.autopay, repeats: true, est: true });
-      due = addMonthYmd(due);
+      const have = list.some(b => Math.abs((ymdToDate(b.due) - ymdToDate(due)) / 86400000) <= near);
+      if (!have && due >= ymd(today())) out.push({ id: "est-" + key + due, name: last.name, amount: last.amount, due, payOn: due,
+        grace: last.grace || 0, autopay: last.autopay, repeats: true, every, est: true });
+      due = nextDueJS(due, every);
     }
   }
   return out;
@@ -1944,7 +1995,7 @@ function billTags(b){
   if (on > b.due) tags.push(`<span>Deferred from ${shortDate(b.due)}</span>`);
   if (on > ge && !b.autopay) tags.push(`<span class="warn">After the grace period</span>`);
   if (b.autopay) tags.push("<span>Autopay</span>");
-  if (b.repeats) tags.push("<span>Every month</span>");
+  if (everyOfBill(b)) tags.push(`<span>${everyLabel(everyOfBill(b))}</span>`);
   if (b.amount == null) tags.push(`<span class="warn">Check amount</span>`);
   return tags;
 }
@@ -2007,7 +2058,8 @@ function renderAllBills(){
     const next = list.filter(x => !x.paid).sort((a, b) => (a.payOn || a.due).localeCompare(b.payOn || b.due))[0];
     const last = list.filter(x => x.paid).sort((a, b) => (b.paidOn || b.due).localeCompare(a.paidOn || a.due))[0];
     const est = !next && first.repeats ? estimatedBills().find(x => x.name.toLowerCase() === k) : null;
-    const kind = [first.autopay ? "Autopay" : "", list.some(x => x.repeats) ? "Every month" : "", first.grace ? `${first.grace}-day grace` : ""].filter(Boolean).join(", ");
+    const ev = list.map(everyOfBill).find(Boolean);
+    const kind = [first.autopay ? "Autopay" : "", ev ? everyLabel(ev) : "", first.grace ? `${first.grace}-day grace` : ""].filter(Boolean).join(", ");
     let nextTxt = next ? `Next: ${shortDate(next.payOn || next.due)}${(next.payOn || next.due) !== next.due ? ` (due ${shortDate(next.due)})` : ""}`
                 : est ? `Next (estimate): ${shortDate(est.due)}` : "Nothing due";
     if (next && ymd(today()) > graceEnd(next) && !next.autopay) nextTxt = `<span class="warn">Past due since ${shortDate(next.due)}</span>`;
@@ -2049,9 +2101,10 @@ let bd = null, bdPayOn = "", bdGrace = 0;
 const GRACE = [0, 5, 10, 15, 30];
 function openBill(b){
   bd = b; bdPayOn = b.payOn || b.due; bdGrace = b.grace || 0;
-  bdDraft = { name: b.name, due: b.due, autopay: !!b.autopay, repeats: !!b.repeats };
+  bdDraft = { name: b.name, due: b.due, autopay: !!b.autopay };
+  renderEvery("bd", everyOfBill(b));
   $("bdTitle").textContent = b.name; $("bdName").value = b.name; $("bdDue").value = b.due;
-  $("bdAuto").setAttribute("aria-checked", String(bdDraft.autopay)); $("bdRepeat").setAttribute("aria-checked", String(bdDraft.repeats));
+  $("bdAuto").setAttribute("aria-checked", String(bdDraft.autopay));
   $("bdAmount").value = b.amount == null ? "" : b.amount.toFixed(2);
   renderBillDetail(); $("billDetail").hidden = false; window.scrollTo(0, 0);
 }
@@ -2085,7 +2138,7 @@ $("bdDue").addEventListener("change", () => {
   bdDraft.due = v; renderBillDetail();
 });
 $("bdAuto").addEventListener("click", () => { bdDraft.autopay = !bdDraft.autopay; $("bdAuto").setAttribute("aria-checked", String(bdDraft.autopay)); renderBillDetail(); });
-$("bdRepeat").addEventListener("click", () => { bdDraft.repeats = !bdDraft.repeats; $("bdRepeat").setAttribute("aria-checked", String(bdDraft.repeats)); });
+
 $("bdDelete").addEventListener("click", async () => {
   const b = bd;
   if (!confirm(`Delete the ${b.name} bill due ${shortDate(b.due)}?`)) return;
@@ -2100,11 +2153,12 @@ $("bdSave").addEventListener("click", async () => {
   if (raw !== "" && !(amount >= 0)) return toast("The amount should be a number, like 61.25.");
   const name = $("bdName").value.trim() || b.name;
   const before = { ...b };
-  Object.assign(b, { amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, repeats: bdDraft.repeats });
+  const every = readEvery("bd");
+  Object.assign(b, { amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, repeats: !!every, every });
   $("billDetail").hidden = true; renderBills(); renderToday();
   toast(bdPayOn !== before.payOn ? `${b.name} moved to ${shortDate(bdPayOn)}.` : `${b.name} saved.`);
   if (DEMO) return;
-  try{ await api({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, repeats: bdDraft.repeats }); }
+  try{ await api({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, every }); }
   catch(err){ Object.assign(b, before); renderBills(); toast("That didn’t save. Try again."); }
 });
 
@@ -2187,18 +2241,18 @@ function renderBillers(){
     + `<button type="button" data-other="1" aria-pressed="${picked === "__other"}">Other</button>`;
   $("otherName").hidden = picked !== "__other";
 }
-function syncToggles(){ $("tAuto").setAttribute("aria-checked", String(bf.auto)); $("tRepeat").setAttribute("aria-checked", String(bf.repeat)); }
+function syncToggles(){ $("tAuto").setAttribute("aria-checked", String(bf.auto)); renderEvery("t", bf.every || ""); }
 $("billers").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   picked = b.dataset.other ? "__other" : b.textContent;
   const last = bills.filter(x => x.name === picked).sort((a, c) => c.due.localeCompare(a.due))[0];
-  if (last){ bf.auto = !!last.autopay; bf.repeat = !!last.repeats; bf.grace = last.grace || 0; syncToggles(); renderAddGrace(); }
+  if (last){ bf.auto = !!last.autopay; bf.every = everyOfBill(last); bf.grace = last.grace || 0; syncToggles(); renderAddGrace(); }
   renderBillers(); if (picked === "__other") $("otherName").focus();
 });
 $("tAuto").addEventListener("click", () => { bf.auto = !bf.auto; syncToggles(); });
-$("tRepeat").addEventListener("click", () => { bf.repeat = !bf.repeat; syncToggles(); });
+
 $("openAddBill").addEventListener("click", () => {
-  picked = ""; bf.auto = false; bf.repeat = false; bf.grace = 0; renderAddGrace();
+  picked = ""; bf.auto = false; bf.every = ""; bf.grace = 0; renderAddGrace();
   $("otherName").value = ""; $("amount").value = ""; $("due").value = ""; $("billErr").textContent = "";
   renderBillers(); syncToggles(); $("billSheet").hidden = false;
 });
@@ -2209,7 +2263,7 @@ $("saveBill").addEventListener("click", async () => {
   if (!name) return $("billErr").textContent = "Pick who the bill is from.";
   if (raw !== "" && !(amount >= 0)) return $("billErr").textContent = "The amount should be a number, like 61.25.";
   if (!due) return $("billErr").textContent = "Choose the due date.";
-  const bill = { id: "n" + Date.now(), name, amount: amount == null ? null : Math.round(amount * 100) / 100, due, payOn: due, grace: bf.grace, autopay: bf.auto, repeats: bf.repeat, source: "manual" };
+  const bill = { id: "n" + Date.now(), name, amount: amount == null ? null : Math.round(amount * 100) / 100, due, payOn: due, grace: bf.grace, autopay: bf.auto, repeats: !!readEvery("t"), every: readEvery("t"), source: "manual" };
   bills.push(bill); $("billSheet").hidden = true; renderBills(); renderToday();
   const [, m, d] = due.split("-").map(Number);
   toast(`${name} added for ${MONS[m - 1]} ${d}. It’s on the board now.`);

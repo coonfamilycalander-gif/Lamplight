@@ -515,8 +515,20 @@ body.idle .ambient{ opacity:1; pointer-events:auto; }
 }
 .amb-verse cite{ display:block; font-family:var(--font-ui); font-style:normal; font-weight:700; font-size:1.05rem; color:var(--ink-2); margin-top:.6rem; }
 
+.amb-wx{ display:flex; align-items:center; gap:.9rem; margin-top:1.2rem; font-size:1.6rem; color:var(--ink); }
+.amb-wx:empty{ display:none; }
+.amb-wx svg{ width:3.2rem; height:3.2rem; }
+.amb-wx b{ font-family:var(--font-display); font-weight:600; font-size:2.6rem; }
+.amb-wx span{ color:var(--ink-2); }
+
 /* Photo screensaver */
 .photos, .amb-corner{ display:none; }
+/* "Both": the clock, weather, sky and verse take a turn between photos */
+body.photo-mode .photos{ transition:opacity 1.6s ease; }
+body.photo-mode.clock-turn .photos{ opacity:0; }
+body.photo-mode.clock-turn .amb-corner{ display:none; }
+body.photo-mode.clock-turn .amb-center{ display:flex; animation:ambIn 1.6s ease both; }
+@keyframes ambIn{ from{ opacity:0; } to{ opacity:1; } }
 body.photo-mode .amb-center{ display:none; }
 body.photo-mode .photos{ display:block; position:absolute; inset:0; background:#000; overflow:hidden; }
 body.photo-mode .amb-corner{ display:block; }
@@ -648,6 +660,7 @@ body.photo-mode .amb-corner{ display:block; }
   <div class="amb-center">
     <div class="amb-clock" id="ambClock"></div>
     <div class="amb-date" id="ambDate"></div>
+    <div class="amb-wx" id="ambWx"></div>
     <div class="amb-next" id="ambNext"></div>
     <div class="amb-verse" id="ambVerse"></div>
   </div>
@@ -1225,7 +1238,7 @@ const DEFAULTS = {
   place: "", lat: null, lon: null,
   units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
   showVerse: true, showCountdowns: true,
-  screensaver: "photos", photoSeconds: 20, hideAmounts: false,
+  screensaver: "both", photoSeconds: 20, clockEvery: 5, hideAmounts: false,
   pseId: "",
   apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
   people: {},            // { calendarId: { name, color, hidden } }
@@ -1395,6 +1408,7 @@ function renderWeather(){
       <div class="wx-text"><div class="wx-desc">${desc}</div><div class="wx-sub">${sub}</div></div></div>
     <div class="wx-days">${days}</div>`;
   requestAnimationFrame(fitVerse);
+  $("ambWx").innerHTML = `${wxIcon(c.weather_code, c.is_day === 0)}<b>${t}°</b><span>${esc(desc)}, high ${hi}°, low ${lo}°</span>`;
 }
 
 /* ===================== Sky and theme ===================== */
@@ -2650,10 +2664,12 @@ function boardEstimates(horizon = 60){
   for (const b of getBills()) (byName[b.name.toLowerCase()] = byName[b.name.toLowerCase()] || []).push(b);
   for (const k in byName){
     const list = byName[k].sort((a, b) => a.due.localeCompare(b.due)), last = list[list.length - 1];
-    if (!last.repeats) continue;
-    for (let due = addM(last.due); due <= end; due = addM(due)){
+    const every = everyOfBillB(last); if (!every) continue;
+    const n = Number(every.slice(1)) || 1, step = v => { if (every[0] === "w") return ymd(addDays(ymdDate(v), 7 * n)); let x = v; for (let i = 0; i < n; i++) x = addM(x); return x; };
+    const near = every[0] === "w" ? 3 : 10;
+    for (let due = step(last.due); due <= end; due = step(due)){
       if (due < ymd(new Date())) continue;
-      if (list.some(b => Math.abs((ymdDate(b.due) - ymdDate(due)) / 86400000) <= 10)) continue;
+      if (list.some(b => Math.abs((ymdDate(b.due) - ymdDate(due)) / 86400000) <= near)) continue;
       out.push({ id: "est-" + k + due, name: last.name, amount: last.amount, due, payOn: due, grace: last.grace || 0, autopay: last.autopay, est: true });
     }
   }
@@ -2745,6 +2761,10 @@ $("billsView").addEventListener("click", async e => {
   catch(err){ b.paid = !b.paid; renderBills(); }
 });
 
+const EVERY_B = [["", "Once"], ["w1", "Weekly"], ["w2", "Every 2 weeks"], ["m1", "Monthly"], ["m3", "Every 3 months"], ["m6", "Every 6 months"], ["m12", "Yearly"]];
+const everyOfBillB = b => b.every || (b.repeats ? "m1" : "");
+function everyLabelB(e){ const p = EVERY_B.find(x => x[0] === e); return p ? p[1] : e ? `Every ${Number(e.slice(1))} ${e[0] === "w" ? "weeks" : "months"}` : ""; }
+function everyOptionsB(cur){ const o = EVERY_B.map(([v, l]) => ({ v, l })); if (cur && !EVERY_B.some(x => x[0] === cur)) o.push({ v: cur, l: everyLabelB(cur) }); return o; }
 function openBillB(b){
   const pay = getPay(), choices = [{ v: b.due, l: `Due date, ${shortDay(b.due)}` }];
   if (pay.paydays && pay.paydays.length){
@@ -2758,15 +2778,15 @@ function openBillB(b){
       { id: "p", label: "Pay it with", type: "chips", value: on, options: choices },
       { id: "g", label: "Grace period", type: "chips", value: String(b.grace || 0), options: [0, 5, 10, 15, 30].map(g => ({ v: String(g), l: g ? g + " days" : "None" })) },
       { id: "au", label: "Autopay", type: "chips", value: b.autopay ? "1" : "", options: [{ v: "", l: "No" }, { v: "1", l: "Yes" }] },
-      { id: "r", label: "Repeats every month", type: "chips", value: b.repeats ? "1" : "", options: [{ v: "", l: "No" }, { v: "1", l: "Yes" }] }],
+      { id: "r", label: "Repeats", type: "chips", value: everyOfBillB(b), options: everyOptionsB(everyOfBillB(b)) }],
     onSave: async v => {
       const raw = v.a.replace(/[$,\s]/g, ""), amount = raw === "" ? null : Math.round(Number(raw) * 100) / 100;
       if (raw !== "" && !(amount >= 0)) throw new Error("The amount should be a number, like 61.25.");
       const due = v.d || b.due, payOn = v.p === b.due && due !== b.due ? due : (v.p || due);
       const before = { ...b };
-      Object.assign(b, { name: v.n || b.name, due, amount, payOn, grace: Number(v.g) || 0, autopay: v.au === "1", repeats: v.r === "1" });
+      Object.assign(b, { name: v.n || b.name, due, amount, payOn, grace: Number(v.g) || 0, autopay: v.au === "1", repeats: !!v.r, every: v.r });
       renderBills(); renderWeek();
-      if (!DEMO) try{ await post({ action: "billUpdate", id: b.id, name: b.name, due, amount, payOn, grace: b.grace, autopay: b.autopay, repeats: b.repeats }); setTimeout(() => loadBoard(true), 1200); }
+      if (!DEMO) try{ await post({ action: "billUpdate", id: b.id, name: b.name, due, amount, payOn, grace: b.grace, autopay: b.autopay, every: b.every }); setTimeout(() => loadBoard(true), 1200); }
       catch(err){ Object.assign(b, before); renderBills(); throw err; } },
     onDelete: async () => { if (board && board.bills) board.bills = board.bills.filter(x => x !== b); renderBills(); renderWeek();
       if (!DEMO) await post({ action: "billDelete", id: b.id }); },
@@ -2786,7 +2806,18 @@ async function loadPhotos(){
     photoList = list;
   }catch(e){ /* keep what we had */ }
 }
-const usePhotos = () => S.screensaver === "photos" && photoList.length > 0;
+const usePhotos = () => (S.screensaver === "photos" || S.screensaver === "both") && photoList.length > 0;
+let photosSince = 0;
+/* Next turn of the screensaver: a photo, or (in "both") the clock, weather, sky and verse after every few photos. */
+function nextTurn(){
+  const every = Number(S.clockEvery) || 5;
+  if (S.screensaver === "both" && photosSince >= every){
+    photosSince = 0; renderNext(); document.body.classList.add("clock-turn");
+    return;
+  }
+  document.body.classList.remove("clock-turn");
+  photosSince++; showNextPhoto();
+}
 function loadImg(src){
   return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 }
@@ -2809,13 +2840,14 @@ async function showNextPhoto(){
 function startPhotos(){
   if (!usePhotos()) return;
   document.body.classList.add("photo-mode");
+  document.body.classList.remove("clock-turn"); photosSince = 1;
   showNextPhoto();
   clearInterval(photoTimer);
-  photoTimer = setInterval(showNextPhoto, S.photoSeconds * 1000);
+  photoTimer = setInterval(nextTurn, (Number(S.photoSeconds) || 20) * 1000);
 }
 function stopPhotos(){
   clearInterval(photoTimer); photoTimer = null;
-  document.body.classList.remove("photo-mode");
+  document.body.classList.remove("photo-mode", "clock-turn");
 }
 
 /* ===================== Month view ===================== */
@@ -3148,7 +3180,8 @@ function renderDisplayOptions(){
     ["Colors", "theme", [["auto","Follow the sky"],["light","Always light"],["dark","Always dark"]]],
     ["Verse of the day", "showVerse", [["true","Show"],["false","Hide"]]],
     ["Countdowns", "showCountdowns", [["true","Show"],["false","Hide"]]],
-    ["Screensaver shows", "screensaver", [["photos","Photos"],["clock","Clock and verse"]]],
+    ["Screensaver shows", "screensaver", [["both","Photos, with the clock now and then"],["photos","Photos only"],["clock","Clock and verse only"]]],
+    ["Clock and verse between photos", "clockEvery", [["3","After every 3 photos"],["5","Every 5"],["10","Every 10"]]],
     ["Bill amounts on the board", "hideAmounts", [["false","Show"],["true","Hide"]]],
     ["Each photo for", "photoSeconds", [["10","10 sec"],["20","20 sec"],["45","45 sec"]]]
   ];
