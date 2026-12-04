@@ -1027,7 +1027,7 @@ $("items").addEventListener("click", async e => {
   const ed = e.target.closest("[data-edit]");
   if (ed){
     e.stopPropagation();
-    const l = activeList(), it = l.items.find(i => i.id === ed.dataset.edit); if (!it) return;
+    const l = activeList(), it = l.items.find(i => String(i.id) === ed.dataset.edit); if (!it) return;
     return openMini({ title: "Change item", fields: [{ id: "t", label: l.title, value: it.title }],
       onSave: async v => { if (!v.t) throw new Error("Type something, or delete it.");
         const old = it.title; it.title = v.t; renderLists();
@@ -1037,7 +1037,7 @@ $("items").addEventListener("click", async e => {
       confirm: `Delete “${it.title}”?` });
   }
   const b = e.target.closest(".item"); if (!b) return;
-  const l = activeList(), it = l.items.find(i => i.id === b.dataset.id); if (!it) return;
+  const l = activeList(), it = l.items.find(i => String(i.id) === b.dataset.id); if (!it) return;
   it.done = !it.done; renderLists(); renderToday();
   if (DEMO) return;
   try{ await api({ action: "toggle", listId: l.id, taskId: it.id, done: it.done }); }
@@ -1074,7 +1074,7 @@ function renderStaples(shop){
 $("stEdit").addEventListener("click", () => { stEditing = !stEditing; renderLists(); });
 $("stChips").addEventListener("click", async e => {
   const b = e.target.closest("[data-st]"); if (!b) return;
-  const st = staples.items.find(x => x.id === b.dataset.st); if (!st) return;
+  const st = staples.items.find(x => String(x.id) === b.dataset.st); if (!st) return;
   const shop = activeList();
   if (stEditing){
     staples.items = staples.items.filter(x => x !== st); renderLists();
@@ -1328,7 +1328,7 @@ function sharedIn(){
 
 $("photoGrid").addEventListener("click", e => {
   const c = e.target.closest("[data-photo]"); if (!c) return;
-  const p = photos.recent.find(x => x.id === c.dataset.photo); if (!p) return;
+  const p = photos.recent.find(x => String(x.id) === c.dataset.photo); if (!p) return;
   openMini({ title: "Photo", fields: [{ type: "img", src: p.src }, isParent() ? null : { type: "note", html: "Ask a parent to remove a photo." }].filter(Boolean),
     onDelete: isParent() ? async () => { photos.recent = photos.recent.filter(x => x !== p); photos.count--; renderPhotos();
       if (!DEMO) await api({ action: "photoDelete", id: p.id }); toast("Photo removed from the board."); } : null,
@@ -1384,7 +1384,7 @@ async function renderManage(){
 $("manageArea").addEventListener("click", async e => {
   const cd = e.target.closest("[data-cd]"), st = e.target.closest("[data-stop]"), rc = e.target.closest("[data-rc]");
   if (cd){
-    const c = countdowns.find(x => x.id === cd.dataset.cd); if (!c) return;
+    const c = countdowns.find(x => String(x.id) === cd.dataset.cd); if (!c) return;
     openMini({ title: "Countdown", fields: [{ id: "t", label: "What", value: c.title }, { id: "d", label: "Date", type: "date", value: c.date }],
       onSave: async v => { await api({ action: "countdownUpdate", id: c.id, title: v.t, date: v.d }); Object.assign(c, { title: v.t || c.title, date: v.d || c.date }); renderManage(); renderToday(); toast("Countdown saved."); },
       onDelete: async () => { await api({ action: "countdownDelete", id: c.id }); countdowns = countdowns.filter(x => x !== c); renderManage(); renderToday(); toast("Countdown deleted."); },
@@ -1392,7 +1392,7 @@ $("manageArea").addEventListener("click", async e => {
   }
   if (st){ st.disabled = true; try{ await api({ action: "timerStop", id: st.dataset.stop }); toast("Timer stopped on the board."); renderManage(); }catch(err){ st.disabled = false; toast("That didn’t work. Try again."); } }
   if (rc){
-    const r = savedRecipes.find(x => x.id === rc.dataset.rc); if (!r) return;
+    const r = savedRecipes.find(x => String(x.id) === rc.dataset.rc); if (!r) return;
     openMini({ title: "Recipe", fields: [
         { id: "t", label: "Name", value: r.title }, { id: "time", label: "Time", value: r.time || "" }, { id: "serves", label: "Serves", value: r.serves || "" },
         { id: "ing", label: "Ingredients, one per line", type: "textarea", value: (r.ingredients || []).map(g => (g.qty ? g.qty + " " : "") + g.item).join("\n") },
@@ -1750,7 +1750,7 @@ function renderHomework(){
 }
 $("hwList").addEventListener("click", async e => {
   const row = e.target.closest(".hw"); if (!row) return;
-  const h = homework.items.find(x => x.id === row.dataset.id); if (!h) return;
+  const h = homework.items.find(x => String(x.id) === row.dataset.id); if (!h) return;
   if (!e.target.closest(".tick") && !e.target.closest(".remind")){
     const fields = [{ id: "t", label: "Assignment", value: h.title }, { id: "d", label: "Due", type: "date", value: h.due },
       { id: "c", label: "Class", type: "chips", value: h.cls, options: homework.classes.map(c => ({ v: c.id, l: c.name })) }];
@@ -2087,7 +2087,7 @@ $("billSeg").addEventListener("click", e => {
 });
 $("billList").addEventListener("click", async e => {
   const row = e.target.closest(".bill"); if (!row) return;
-  const b = bills.find(x => x.id === row.dataset.id);
+  const b = bills.find(x => String(x.id) === row.dataset.id);
   if (!b){ if (String(row.dataset.id).startsWith("est-")) toast("That’s an estimate from last month. It becomes a real bill when the current one is paid."); return; }
   if (!e.target.closest(".pay")) return openBill(b);
   b.paid = !b.paid; b.paidOn = b.paid ? ymd(today()) : ""; renderBills(); renderToday();
