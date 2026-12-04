@@ -417,6 +417,17 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
     <input type="text" id="quick" autocomplete="off" placeholder="Dentist Tuesday at 3">
     <p class="hint" id="quickHint">Type it the way you’d say it.</p>
   </div>
+  <div id="evFields">
+    <div class="two-col">
+      <div class="field"><label class="lbl" for="evfDate">Date</label><input type="date" id="evfDate"></div>
+      <div class="field"><span class="lbl">When</span><div class="chips" id="evfKind"><button type="button" data-k="timed">At a time</button><button type="button" data-k="allday">All day</button></div></div>
+    </div>
+    <div class="two-col" id="evfTimes">
+      <div class="field"><label class="lbl" for="evfStart">Starts</label><input type="time" id="evfStart"></div>
+      <div class="field"><label class="lbl" for="evfEnd">Ends</label><input type="time" id="evfEnd"></div>
+    </div>
+    <div class="field"><label class="lbl" for="evfWhere">Where</label><input type="text" id="evfWhere" placeholder="Optional" autocomplete="off"></div>
+  </div>
   <div class="field" id="cdDateField" hidden>
     <label class="lbl" for="cdDate">Date</label>
     <input type="date" id="cdDate">
@@ -1117,12 +1128,26 @@ function parseQuick(text){
   else if ((x = take(/\s(?:on\s+)?(?:next\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?\s/i))){
     const want = ["sun","mon","tue","wed","thu","fri","sat"].findIndex(d => x[1].toLowerCase().startsWith(d));
     date = addDays(t0, ((want - t0.getDay() + 7) % 7) || 7);
-  } else if ((x = take(/\s(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s/i))){
+  } else if ((x = take(/\s(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s/i))){
     const mo = MONS.findIndex(s => s.toLowerCase() === x[1].toLowerCase().slice(0, 3));
     date = new Date(t0.getFullYear(), mo, Number(x[2]));
     if (date < t0) date = new Date(t0.getFullYear() + 1, mo, Number(x[2]));
+  } else if ((x = take(/\s(?:on\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s/))){
+    let y = x[3] ? Number(x[3]) : t0.getFullYear(); if (y < 100) y += 2000;
+    date = new Date(y, Number(x[1]) - 1, Number(x[2]));
+    if (!x[3] && date < t0) date = new Date(y + 1, Number(x[1]) - 1, Number(x[2]));
   }
-  if ((x = take(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\s/i)) || (x = take(/\sat\s+(\d{1,2})(?::(\d{2}))?\s/i))){
+  // A time range like "4:45-8:30pm" or "4 to 6pm" gives the end time too.
+  let eh = null, em = 0;
+  const ampm = (hh, p) => { p = (p || "").toLowerCase(); if (p.startsWith("p") && hh < 12) return hh + 12; if (p.startsWith("a") && hh === 12) return 0; return hh; };
+  if ((x = take(/\s(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:-|–|to|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s/i))){
+    const p2 = x[6] || "", p1 = x[3] || p2;
+    h = ampm(Number(x[1]), p1); m = Number(x[2] || 0); eh = ampm(Number(x[4]), p2); em = Number(x[5] || 0);
+    if (!p1 && !p2 && h >= 1 && h <= 6){ h += 12; if (eh <= 11) eh += 12; }
+    if (!x[3] && p2.toLowerCase().startsWith("p") && h < 12 && h + 12 <= eh) h += 12;
+  }
+  else if ((x = take(/\s(?:at\s+)?noon\s/i))){ h = 12; m = 0; }
+  if (h === null && ((x = take(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\s/i)) || (x = take(/\sat\s+(\d{1,2})(?::(\d{2}))?\s/i)))){
     h = Number(x[1]); m = Number(x[2] || 0);
     const p = (x[3] || "").toLowerCase();
     if (p.startsWith("p") && h < 12) h += 12;
@@ -1132,7 +1157,7 @@ function parseQuick(text){
   if (/\btonight\b/i.test(text) && h !== null && h < 12) h += 12;
   let title = rest.replace(/\s(at|on)\s*$/i, " ").replace(/\s+/g, " ").trim();
   title = title ? title[0].toUpperCase() + title.slice(1) : "";
-  return { title, date, h, m };
+  return { title, date, h, m, eh, em };
 }
 /* Timers started here run on the kitchen board. "pasta 9 minutes" fills in both parts. */
 let tMins = 0;
@@ -1182,13 +1207,14 @@ function renderAdd(){
   $("addTitle").textContent = "Add to the calendar";
   $("quickHint").textContent = "Type it the way you’d say it.";
   $("timerField").hidden = true;
-  if (!addCal) addCal = (CALS.find(c => c.name === me.name) || CALS[0])?.id;
-  $("cals").innerHTML = CALS.map(c => `<button type="button" data-cal="${esc(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === addCal}"><i></i>${esc(c.name)}</button>`).join("");
+  const addable = CALS.filter(c => !/^(bills|holidays|countdowns)/i.test(c.name));
+  if (!addable.some(c => c.id === addCal)) addCal = (addable.find(c => c.name === me.name) || addable[0])?.id;
+  $("cals").innerHTML = addable.map(c => `<button type="button" data-cal="${esc(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === addCal}"><i></i>${esc(c.name)}</button>`).join("");
   const isEvent = addKind === "event";
   $("quickLbl").textContent = isEvent ? "What and when?" : "What are you counting down to?";
   $("quick").placeholder = isEvent ? "Dentist Tuesday at 3" : "Beach trip";
   $("quickHint").hidden = !isEvent;
-  $("cdDateField").hidden = isEvent; $("whoseField").hidden = !isEvent;
+  $("cdDateField").hidden = isEvent; $("whoseField").hidden = !isEvent; $("evFields").hidden = !isEvent;
   $("saveEvent").textContent = isEvent ? "Add to calendar" : "Add countdown";
   const c = CALS.find(c => c.id === addCal) || { color: "var(--gold)", name: "" };
   const pv = $("preview"); pv.style.setProperty("--c", isEvent ? c.color : "var(--gold)");
@@ -1199,14 +1225,47 @@ function renderAdd(){
     pv.innerHTML = `<div class="pt">${esc(text)}</div><div class="pw">${d ? `${daysTo(d)} days to go` : "Pick the date."}</div>`;
     return;
   }
-  const q = parseQuick(text);
-  let when = "Add a day, like “Friday” or “Dec 3”.";
-  if (q.date){
-    when = `${DSHORT[q.date.getDay()]}, ${MONS[q.date.getMonth()]} ${q.date.getDate()}`;
-    if (q.h !== null){ const d = new Date(q.date); d.setHours(q.h, q.m); when += ` at ${fmtTime(d)}`; } else when += ", all day";
+  const f = evFormValues();
+  let when = "Pick the date.";
+  if (f.date){
+    const d0 = ymdToDate(f.date);
+    when = `${DSHORT[d0.getDay()]}, ${MONS[d0.getMonth()]} ${d0.getDate()}`;
+    if (!f.allDay && f.start){ const a = new Date(d0), b = new Date(d0); const [h1, m1] = f.start.split(":").map(Number); a.setHours(h1, m1);
+      when += ` at ${fmtTime(a)}`; if (f.end){ const [h2, m2] = f.end.split(":").map(Number); b.setHours(h2, m2); when += ` to ${fmtTime(b)}`; } }
+    else if (f.allDay) when += ", all day"; else when += ", pick a start time";
   }
-  pv.innerHTML = `<div class="pt">${esc(q.title || "Untitled")}</div><div class="pw">${when}</div><div class="pw">${esc(c.name)}’s calendar</div>`;
+  pv.innerHTML = `<div class="pt">${esc(f.title || "Untitled")}</div><div class="pw">${when}</div>${f.location ? `<div class="pw">${esc(f.location)}</div>` : ""}<div class="pw">${esc(c.name)}’s calendar</div>`;
 }
+/* The event form: typing "Dentist Tuesday 3-4pm" fills in the date and times; any field can be changed by hand. */
+let evfTouched = false, evfAllDay = false;
+const hhmmOf = (h, m) => String(h).padStart(2, "0") + ":" + String(m || 0).padStart(2, "0");
+function fillEvFields(){
+  if (evfTouched || addKind !== "event") return;
+  const q = parseQuick($("quick").value.trim());
+  $("evfDate").value = q.date ? ymd(q.date) : "";
+  evfAllDay = q.h === null && !!q.date;
+  $("evfStart").value = q.h !== null ? hhmmOf(q.h, q.m) : "";
+  $("evfEnd").value = q.eh !== null && q.eh !== undefined ? hhmmOf(q.eh, q.em) : (q.h !== null ? hhmmOf((q.h + 1) % 24, q.m) : "");
+  drawEvKind();
+}
+function drawEvKind(){
+  document.querySelectorAll("#evfKind button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.k === "allday") === evfAllDay)));
+  $("evfTimes").hidden = evfAllDay;
+}
+function evFormValues(){
+  const q = parseQuick($("quick").value.trim());
+  return { title: q.title || $("quick").value.trim(), date: $("evfDate").value, allDay: evfAllDay,
+           start: $("evfStart").value, end: $("evfEnd").value, location: $("evfWhere").value.trim() };
+}
+$("evfKind").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; evfTouched = true; evfAllDay = b.dataset.k === "allday";
+  if (!evfAllDay && !$("evfStart").value){ $("evfStart").value = "09:00"; $("evfEnd").value = "10:00"; } drawEvKind(); renderAdd(); });
+["evfDate", "evfStart", "evfWhere"].forEach(id => $(id).addEventListener("input", () => { if (id !== "evfWhere") evfTouched = true; renderAdd(); }));
+$("evfEnd").addEventListener("input", () => { evfTouched = true; renderAdd(); });
+$("evfStart").addEventListener("change", () => {           // keep the length the same when the start moves
+  const s0 = $("evfStart").value, e0 = $("evfEnd").value; if (!s0) return;
+  if (!e0 || e0 <= s0){ const [h, m] = s0.split(":").map(Number); $("evfEnd").value = hhmmOf((h + 1) % 24, m); renderAdd(); }
+});
+function resetEvForm(){ evfTouched = false; evfAllDay = false; ["evfDate", "evfStart", "evfEnd", "evfWhere"].forEach(id => $(id).value = ""); drawEvKind(); }
 document.querySelector("#p-add .seg").addEventListener("click", e => {
   const b = e.target.closest("[data-kind]"); if (!b) return;
   addKind = b.dataset.kind;
@@ -1215,7 +1274,7 @@ document.querySelector("#p-add .seg").addEventListener("click", e => {
 });
 $("cals").addEventListener("click", e => { const b = e.target.closest("[data-cal]"); if (b){ addCal = b.dataset.cal; renderAdd(); } });
 $("tPresets").addEventListener("click", e => { const b = e.target.closest("[data-min]"); if (b){ tMins = Number(b.dataset.min); renderAdd(); } });
-$("quick").addEventListener("input", renderAdd);
+$("quick").addEventListener("input", () => { fillEvFields(); renderAdd(); });
 $("cdDate").addEventListener("input", renderAdd);
 $("saveEvent").addEventListener("click", async () => {
   if (addKind === "timer"){
@@ -1236,14 +1295,29 @@ $("saveEvent").addEventListener("click", async () => {
     if (!DEMO) try{ await api({ action: "addCountdown", title: text, date: d }); }catch(err){ toast("That didn’t save. Try again."); }
     return;
   }
-  const q = parseQuick(text);
-  if (!q.date) return $("addErr").textContent = "Add a day, like “Friday” or “Dec 3”.";
-  const c = CALS.find(x => x.id === addCal);
-  const start = new Date(q.date); if (q.h !== null) start.setHours(q.h, q.m);
-  events.push({ cal: addCal, title: q.title || "Untitled", start, end: new Date(start.getTime() + 3600000), allDay: q.h === null });
-  $("quick").value = ""; $("addErr").textContent = ""; renderAdd(); renderToday();
-  toast(`Added to ${c.name}’s calendar.`);
-  if (!DEMO) try{ await api({ action: "addEvent", calendarId: addCal, text }); }catch(err){ toast("That didn’t save. Try again."); }
+  const f = evFormValues(), c = CALS.find(x => x.id === addCal);
+  if (!f.date) return $("addErr").textContent = "Pick the date, or type it, like “Friday” or “Dec 3”.";
+  if (!f.allDay && !f.start) return $("addErr").textContent = "Pick a start time, or choose All day.";
+  if (!c) return $("addErr").textContent = "Pick whose calendar.";
+  $("addErr").textContent = ""; $("saveEvent").disabled = true; $("saveEvent").textContent = "Adding…";
+  try{
+    if (!DEMO){
+      const r = await api({ action: "addEvent", calendarId: addCal, text, title: f.title, date: f.date, allDay: f.allDay, start: f.start, end: f.end, location: f.location });
+      if (r && r.ok === false) throw new Error(r.error);
+    }
+    const d0 = ymdToDate(f.date), st = new Date(d0), en = new Date(d0);
+    if (!f.allDay){ const [h1, m1] = f.start.split(":").map(Number); st.setHours(h1, m1);
+      const [h2, m2] = (f.end || hhmmOf((h1 + 1) % 24, m1)).split(":").map(Number); en.setHours(h2, m2); if (en <= st) en.setDate(en.getDate() + 1); }
+    else en.setDate(en.getDate() + 1);
+    events.push({ cal: addCal, title: f.title, start: st, end: en, allDay: f.allDay, where: f.location, ad: f.allDay ? { s: f.date, e: ymd(en) } : null });
+    for (const k in rangeCache) delete rangeCache[k];
+    $("quick").value = ""; resetEvForm(); renderAdd(); renderToday();
+    toast(`Added: ${f.title}, ${DSHORT[d0.getDay()]} ${MONS[d0.getMonth()]} ${d0.getDate()}${f.allDay ? "" : " at " + fmtTime(st)}, ${c.name}’s calendar.`);
+    if (!DEMO) setTimeout(load, 1200);
+  }catch(err){
+    $("addErr").textContent = (err && err.message ? err.message : "That didn’t save.") + " Nothing was lost; try again.";
+  }
+  $("saveEvent").disabled = false; $("saveEvent").textContent = "Add to calendar";
 });
 
 /* ---------- Recipes: read from a page, photo or pasted text, check, then save ---------- */
