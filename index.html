@@ -1890,7 +1890,7 @@ $("abSave").addEventListener("click", async () => {
 /* Tap a ☐ task on the week to check it off (tap a ✓ one to undo). */
 $("week").addEventListener("click", async ev => {
   const el = ev.target.closest("[data-task]"); if (!el || DEMO) return;
-  const e = (board?.events || []).find(x => x.id === el.dataset.task); if (!e) return;
+  const e = (board?.events || []).find(x => String(x.id) === el.dataset.task); if (!e) return;
   const done = !e.done;
   e.done = done; e.title = (done ? "✓ " : "☐ ") + e.title.replace(/^\S+\s/, "");
   renderWeek();
@@ -2034,7 +2034,7 @@ function renderCountdowns(){
 
 $("countdowns").addEventListener("click", e => {
   const el = e.target.closest("[data-cd]"); if (!el) return;
-  const c = (board?.countdowns || []).find(x => x.id === el.dataset.cd); if (!c) return;
+  const c = (board?.countdowns || []).find(x => String(x.id) === el.dataset.cd); if (!c) return;
   openMiniB({ title: "Countdown", fields: [{ id: "t", label: "What", value: c.title }, { id: "d", label: "Date", type: "date", value: c.date }],
     onSave: async v => { await post({ action: "countdownUpdate", id: c.id, title: v.t, date: v.d }); Object.assign(c, { title: v.t || c.title, date: v.d || c.date }); renderCountdowns(); fitVerse(); },
     onDelete: async () => { await post({ action: "countdownDelete", id: c.id }); board.countdowns = board.countdowns.filter(x => x !== c); renderCountdowns(); fitVerse(); },
@@ -2309,7 +2309,7 @@ function renderLists(){
 
 $("stRow").addEventListener("click", async e => {
   const b = e.target.closest("[data-st]"); if (!b) return;
-  const st = staples.items.find(x => x.id === b.dataset.st), l = activeList(); if (!st || !l) return;
+  const st = staples.items.find(x => String(x.id) === b.dataset.st), l = activeList(); if (!st || !l) return;
   const existing = l.items.find(i => !i.done && i.title.trim().toLowerCase() === st.title.trim().toLowerCase());
   if (existing){
     l.items = l.items.filter(i => i !== existing); renderLists();
@@ -2329,7 +2329,7 @@ $("listScroll").addEventListener("click", async e => {
   const ed = e.target.closest("[data-edit]");
   if (ed){
     e.stopPropagation();
-    const l = activeList(), it = l.items.find(x => x.id === ed.dataset.edit); if (!it) return;
+    const l = activeList(), it = l.items.find(x => String(x.id) === ed.dataset.edit); if (!it) return;
     return openMiniB({ title: "Change item", focus: true, fields: [{ id: "t", label: l.title, value: it.title }],
       onSave: async v => { if (!v.t) throw new Error("Type something, or delete it.");
         const old = it.title; it.title = v.t; renderLists();
@@ -2339,7 +2339,7 @@ $("listScroll").addEventListener("click", async e => {
       confirm: `Delete “${it.title}”?` });
   }
   const b = e.target.closest(".item"); if (!b) return;
-  const l = activeList(), t = l.items.find(x => x.id === b.dataset.id); if (!t) return;
+  const l = activeList(), t = l.items.find(x => String(x.id) === b.dataset.id); if (!t) return;
   t.done = !t.done; renderLists();
   if (DEMO) return;
   try{ await post({ action: "toggle", listId: l.id, taskId: t.id, done: t.done }); store("lists", lists); }
@@ -2587,7 +2587,7 @@ function openHomeworkB(h){
 }
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-hw]"); if (!el) return;
-  const h = getHomework().items.find(x => x.id === el.dataset.hw); if (h) openHomeworkB(h);
+  const h = getHomework().items.find(x => String(x.id) === el.dataset.hw); if (h) openHomeworkB(h);
 });
 
 /* ===================== Bills ===================== */
@@ -2751,10 +2751,10 @@ $("billsView").addEventListener("click", async e => {
   const btn = e.target.closest(".pay");
   if (!btn){
     const row = e.target.closest(".bill[data-id]"); if (!row || String(row.dataset.id).startsWith("est-")) return;
-    const bb = getBills().find(x => x.id === row.dataset.id); if (bb) openBillB(bb);
+    const bb = getBills().find(x => String(x.id) === row.dataset.id); if (bb) openBillB(bb);
     return;
   }
-  const b = getBills().find(x => x.id === btn.closest(".bill").dataset.id); if (!b) return;
+  const b = getBills().find(x => String(x.id) === btn.closest(".bill").dataset.id); if (!b) return;
   b.paid = !b.paid; b.paidOn = b.paid ? ymd(new Date()) : ""; renderBills();
   if (DEMO) return;
   try{ await post({ action: "billPaid", id: b.id, paid: b.paid }); }
@@ -2986,10 +2986,10 @@ function timerTick(){
     renderTimers(); return;
   }
   document.querySelectorAll(".timer:not(.done)").forEach(el => {
-    const t = timers.find(x => x.id === el.dataset.id); if (t) el.querySelector(".tt").textContent = fmtLeft(t.end - now);
+    const t = timers.find(x => String(x.id) === el.dataset.id); if (t) el.querySelector(".tt").textContent = fmtLeft(t.end - now);
   });
   document.querySelectorAll("#runList .run-row").forEach(el => {
-    const t = timers.find(x => x.id === el.dataset.id); if (t && !t.done) el.querySelector("b").textContent = fmtLeft(t.end - now);
+    const t = timers.find(x => String(x.id) === el.dataset.id); if (t && !t.done) el.querySelector("b").textContent = fmtLeft(t.end - now);
   });
 }
 function timerAction(e){
