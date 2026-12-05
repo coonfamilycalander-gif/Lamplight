@@ -3,7 +3,7 @@
  *
  * Serves the kitchen board (index.html) and the phone app (phone.html): calendars, countdowns,
  * lists (Google Tasks), bills and paychecks, homework and reminders, recipes, timers, photos,
- * forwarded emails, and the 7 am morning note.
+ * forwarded emails, the 7 am morning note, chore stars, family notes, and schedule import.
  *
  * Lives in the family's own Google account. Deploy as a web app:
  *   Execute as: Me    Who has access: Anyone
@@ -17,47 +17,44 @@
  */
 
 const CONFIG = {
-  // Where the GitHub Pages site lives, ending with a slash.
-  SITE_URL: 'https://coonfamilycalander-gif.github.io/Lamplight/',
+  /* ════════════════ EDIT THIS SECTION FOR YOUR FAMILY ════════════════ */
 
-  // The web app address from Deploy > Manage deployments (it ends in /exec). Paste it here so
-  // printLinks() uses it. Apps Script sometimes reports a /dev address instead, which only works
-  // for you while signed in, so the board and phones can't use it.
-  WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzKseqHBFg0w1YNx6uvHXOZVCQA2-ZVUDPSABgjkg7ecnk-ijDLQq3lFDMfM8fjgnDkow/exec',
+  // Your GitHub Pages address, ending with a slash.
+  SITE_URL: 'https://YOUR-GITHUB-NAME.github.io/Lamplight/',
 
-  // People who get a phone link: use your own names. role: 'parent' sees everything;
-  // 'student' has no bills and owns the homework list. Reminders show the parent's name,
-  // so "Mom" and "Dad" read naturally on a student's phone.
+  // After the first deploy: Deploy > Manage deployments > copy the Web app URL ending in /exec.
+  WEB_APP_URL: '',
+
+  // Everyone in the family who gets the phone app: one line each, with the name they go by
+  // and 'parent' or 'child'. Parents see everything, including bills. A child has no bills and
+  // keeps the homework list (homework is for one child per family for now).
   PEOPLE: [
-    { name: 'Dad',    role: 'parent' },
-    { name: 'Mom',    role: 'parent' },
-    { name: 'Willow', role: 'student' }
+    { name: 'Dad', role: 'parent' },
+    { name: 'Mom', role: 'parent' },
+    { name: 'Sam', role: 'child' }
   ],
 
-  // Calendars on the board, in legend order. 'primary' is this account's main calendar.
-  // Run listMyCalendars() to see the IDs to paste here.
+  // Calendars on the board, in legend order.
+  //   id: 'primary'  this account's main calendar (shared family things)
+  //   id: ''         found by name; setup() creates it in this account if it doesn't exist
+  //   id: '...'      a calendar shared with this account (run listMyCalendars to see IDs)
+  // Keep the person calendars named exactly like PEOPLE, so routing and the morning note match them.
   CALENDARS: [
-    { id: '07c6daef71798999df58fccebc273c1c5f93d461852aa47d76926b58a0c0d184@group.calendar.google.com', name: 'Dad',      color: '#2C66D4' },   // Dad's own calendar, shared from his Google account
-    { id: '5ecf6d286ad11fdf6662040a8a07f0d863aa7c691c530cbfe487825e1abbee32@group.calendar.google.com', name: 'Mom',      color: '#C43C6E' },
-    { id: 'e81c96010074ed9af97d228450df424578dd1593a8ef68ea268e70fc734d90d3@group.calendar.google.com', name: 'Willow',   color: '#7A4CD0' },
-    { id: 'primary',                                                                                       name: 'Family',   color: '#178A62' },
-    { id: 'dcb9fd45f792efe9aa7b5f338cc76a7a3dc86e935bbf92f865bd0e885b398105@group.calendar.google.com', name: 'Church',   color: '#A8670F' },
-    { id: '872b98bd99248c8d490cc0ce956e959f146aa1f6707896df017baaa6d90f52a7@group.calendar.google.com', name: 'Bills',    color: '#0F8A9A' },
-    { id: 'en.usa#holiday@group.v.calendar.google.com',                                                     name: 'Holidays', color: '#5B6B7C' }
+    { id: '',        name: 'Dad',      color: '#2C66D4' },
+    { id: '',        name: 'Mom',      color: '#C43C6E' },
+    { id: '',        name: 'Sam',      color: '#7A4CD0' },
+    { id: 'primary', name: 'Family',   color: '#178A62' },
+    { id: '',        name: 'Bills',    color: '#0F8A9A' },   // bills are mirrored here; leave it in
+    { id: 'en.usa#holiday@group.v.calendar.google.com', name: 'Holidays', color: '#5B6B7C' }
   ],
 
-  // Forward an email to the family Gmail with "+add" (for example coonfamilycalander+add@gmail.com)
-  // and Lamplight adds the event. Put a person's name in the subject to put it on their calendar.
-  // List the addresses allowed to forward (your everyday email addresses). Empty means anyone who
-  // knows the +add address can add events, so fill this in.
+  // Everyday email addresses allowed to forward emails to the +add address. Leave empty only while testing:
+  // empty means anyone who learns the address can add events.
   FORWARD_FROM: [
-    'coon.c@comcast.net',        // Dad
-    'coondawg68@gmail.com',      // Dad
-    'jmansf8585@aol.com',        // Mom
-    'bows.princess888@gmail.com',// Willow
-    'willow.coon@whrsd.org'      // Willow (school; the district may block sending outside its own domain)
+    // 'you@example.com',
   ],
 
+  /* ═══════════════ Optional settings (the defaults are fine) ═══════════════ */
   COUNTDOWN_CALENDAR_NAME: 'Countdowns',   // all-day events here become countdowns
   AUTO_COUNTDOWNS: true,                    // also count down to birthdays, anniversaries, Christmas, Thanksgiving, Easter, New Year's, the Fourth
   BILLS_CALENDAR_NAME: 'Bills',            // unpaid bills are mirrored here (setup() creates it)
@@ -71,6 +68,15 @@ const CONFIG = {
   MORNING_SUMMARY: true,                   // 7 am: one note per person with today's events, to-dos, homework (and bills for parents), only when there's something
   CALENDAR_TASK_LISTS: ['To-do', 'Chores'],   // Google Tasks lists whose items with a due date also show on the calendar
   TODO_LIST: 'To-do',                      // the Google Tasks list for chores and assigned tasks; start an item with a name ("Sam: clean room") to assign it
+
+  // Chore stars: when a kid (role 'student' or 'child') checks off a chore on the Chores list that starts with
+  // their name ("Sam: feed the dog"), it waits for a parent to approve on their phone, then adds a star.
+  CHORE_STARS: true,
+  STAR_GOAL: 20,                           // the goal bar on the board; a parent taps "Start over" when it's reached
+
+  // Family notes ("Took the dog out", "Pick up milk"): show on the board, ping everyone's phone,
+  // and clear after this many hours unless pinned.
+  NOTE_HOURS: 24,
 
   DAYS_AHEAD: 14,
   COUNTDOWN_DAYS_AHEAD: 366,
@@ -133,7 +139,10 @@ const PERMS = {
   addEvent: ['board', 'parent', 'student'], addCountdown: ['board', 'parent', 'student'], addPhoto: ['parent', 'student'],
   eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['board', 'parent'],
   addChore: ['board', 'parent', 'student'],
-  addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student']
+  addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student'],
+  starDecide: ['parent'], starAdjust: ['parent'],
+  noteAdd: ['board', 'parent', 'student'], noteRemove: ['board', 'parent', 'student'], notePin: ['board', 'parent', 'student'],
+  importRead: ['parent', 'student'], addEvents: ['board', 'parent', 'student']
 };
 
 /** Changes arrive as POST with a text/plain JSON body (no CORS preflight). */
@@ -159,7 +168,10 @@ function doPost(e) {
       }
       case 'toggle': {
         const patch = b.done ? { status: 'completed' } : { status: 'needsAction', completed: null };
-        return json_({ ok: true, task: taskJson_(Tasks.Tasks.patch(patch, b.listId, b.taskId)) });
+        const before = CONFIG.CHORE_STARS ? Tasks.Tasks.get(b.listId, b.taskId) : null;
+        const t = Tasks.Tasks.patch(patch, b.listId, b.taskId);
+        if (before) { try { starOnToggle_(b.listId, before, !!b.done); } catch (e) { /* stars are extra; the check-off still counts */ } }
+        return json_({ ok: true, task: taskJson_(t) });
       }
       case 'recipeRead': return json_({ ok: true, recipe: readRecipe_(b) });
       case 'recipeSave': {
@@ -319,26 +331,76 @@ function doPost(e) {
         const cal = calendarByKey_(b.calendarId);
         if (!cal) return json_({ ok: false, error: 'That calendar can’t be added to. Pick another one.' });
         let ev;
-        const day = ymdOk_(b.date), title = clean_(b.title, 200);
-        if (day && title) {
-          // The phone sends exactly what was shown to the person: title, day, times, place.
-          const opts = { location: clean_(b.location, 300), description: clean_(b.notes, 2000) };
-          if (b.allDay) ev = cal.createAllDayEvent(title, dateFromYmd_(day), opts);
-          else {
-            const hm = function (v) { const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/); return m ? [+m[1], +m[2]] : null; };
-            const s0 = hm(b.start), e0 = hm(b.end), base = dateFromYmd_(day);
-            if (!s0) return json_({ ok: false, error: 'Pick a start time.' });
-            const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), s0[0], s0[1]);
-            let end = e0 ? new Date(base.getFullYear(), base.getMonth(), base.getDate(), e0[0], e0[1]) : new Date(start.getTime() + 3600000);
-            if (end <= start) end = new Date(end.getTime() + 86400000);
-            ev = cal.createEvent(title, start, end, opts);
-          }
+        if (ymdOk_(b.date) && clean_(b.title, 200)) {
+          ev = makeEvent_(cal, b);                                   // exactly what was shown to the person: title, day, times, place
+          if (!ev) return json_({ ok: false, error: 'Pick a start time.' });
         } else {
-          ev = cal.createEventFromDescription(clean_(b.text, 300));    // the board's typed or spoken entry: Google's "quick add"
+          ev = cal.createEventFromDescription(clean_(b.text, 300));    // older boards: Google's "quick add"
         }
         clearDataCache_();                                           // so the week and month views show it right away
-        return json_({ ok: true, event: { title: ev.getTitle(), allDay: ev.isAllDayEvent(),
-          start: (ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()).toISOString(), end: ev.getEndTime().toISOString() } });
+        return json_({ ok: true, event: eventSummary_(ev) });
+      }
+      case 'addEvents': {
+        // A schedule pasted or read from a screenshot, after the person reviewed it.
+        const cal = calendarByKey_(b.calendarId);
+        if (!cal) return json_({ ok: false, error: 'That calendar can’t be added to. Pick another one.' });
+        const list = (Array.isArray(b.events) ? b.events : []).slice(0, 100);
+        const added = [], skipped = [];
+        list.forEach(function (x) {
+          if (!ymdOk_(x.date) || !clean_(x.title, 200)) { skipped.push(clean_(x.title, 80) || '(no title)'); return; }
+          const ev = makeEvent_(cal, x);
+          if (ev) added.push(eventSummary_(ev)); else skipped.push(clean_(x.title, 80));
+        });
+        clearDataCache_();
+        return json_({ ok: true, added: added, skipped: skipped });
+      }
+      case 'importRead': {
+        // A screenshot of a schedule: send back the words; the phone finds the dates and shows them for review.
+        const bytes = Utilities.base64Decode(String(b.image || ''));
+        if (!bytes.length || bytes.length > 8 * 1024 * 1024) return json_({ ok: false, error: 'That picture didn’t come through. Try again.' });
+        return json_({ ok: true, text: ocrText_(Utilities.newBlob(bytes, 'image/jpeg', 'schedule.jpg')) });
+      }
+
+      /* Chore stars (a parent approves) */
+      case 'starDecide': {
+        const r = find_('Stars', b.id);
+        if (!r) return json_({ ok: false, error: 'That one was already handled.' });
+        update_('Stars', r._row, { status: b.approve ? 'approved' : 'declined', decided: nowIso_(), by: who.name });
+        return json_({ ok: true, stars: starsData_() });
+      }
+      case 'starAdjust': {
+        // "Start over" after a reward (takes the count back to zero), or a bonus star or two.
+        const kid = starKids_().filter(function (n) { return n === b.who; })[0];
+        if (!kid) return json_({ ok: false, error: 'Who is this for?' });
+        let n = Math.round(Number(b.n) || 0);
+        if (b.reset) n = -starTotals_()[kid].total;
+        if (!n) return json_({ ok: true, stars: starsData_() });
+        append_('Stars', { id: id_(), who: kid, chore: clean_(b.note, 80) || (b.reset ? 'Started over' : n > 0 ? 'Bonus' : 'Adjusted'),
+                           day: ymd_(new Date()), status: 'approved', stars: n, created: nowIso_(), decided: nowIso_(), by: who.name });
+        return json_({ ok: true, stars: starsData_() });
+      }
+
+      /* Family notes */
+      case 'noteAdd': {
+        const text = clean_(b.text, 280);
+        if (!text) return json_({ ok: false, error: 'What’s the note?' });
+        const by = who.role === 'board' ? '' : who.name;
+        append_('Notes', { id: id_(), text: text, by: by, created: nowIso_(), pinned: b.pinned ? 'true' : 'false', gone: 'false' });
+        CONFIG.PEOPLE.forEach(function (p) {                     // everyone's phone, except whoever wrote it
+          if (p.name === by) return;
+          try { notifyTopic_(topicFor_(p.name), by ? 'Note from ' + by : 'Note on the board', text, 'pushpin'); } catch (e) {}
+        });
+        return json_({ ok: true, notes: notesData_() });
+      }
+      case 'noteRemove': {
+        const r = find_('Notes', b.id);
+        if (r) update_('Notes', r._row, { gone: 'true' });
+        return json_({ ok: true, notes: notesData_() });
+      }
+      case 'notePin': {
+        const r = find_('Notes', b.id);
+        if (r) update_('Notes', r._row, { pinned: b.pinned ? 'true' : 'false' });
+        return json_({ ok: true, notes: notesData_() });
       }
       case 'eventUpdate': case 'eventDelete': return json_(editEvent_(b, who));
       case 'addChore': {
@@ -389,6 +451,98 @@ function doPost(e) {
     clearDataCache_();           // every change shows up on the next load
     lock.releaseLock();
   }
+}
+
+/* ======================================================================
+   Events made from exact fields (the board, the phone, schedule import)
+   ====================================================================== */
+function makeEvent_(cal, x) {
+  const day = ymdOk_(x.date), title = clean_(x.title, 200);
+  const opts = { location: clean_(x.location, 300), description: clean_(x.notes, 2000) };
+  if (x.allDay || !x.start) return cal.createAllDayEvent(title, dateFromYmd_(day), opts);
+  const hm = function (v) { const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/); return m ? [+m[1], +m[2]] : null; };
+  const s0 = hm(x.start), e0 = hm(x.end), base = dateFromYmd_(day);
+  if (!s0) return null;
+  const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), s0[0], s0[1]);
+  let end = e0 ? new Date(base.getFullYear(), base.getMonth(), base.getDate(), e0[0], e0[1]) : new Date(start.getTime() + 3600000);
+  if (end <= start) end = new Date(end.getTime() + 86400000);
+  return cal.createEvent(title, start, end, opts);
+}
+function eventSummary_(ev) {
+  return { title: ev.getTitle(), allDay: ev.isAllDayEvent(),
+           start: (ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()).toISOString(), end: ev.getEndTime().toISOString() };
+}
+
+/* ======================================================================
+   Chore stars: a kid checks off their chore, a parent approves, the star counts
+   ====================================================================== */
+function starKids_() {
+  return CONFIG.PEOPLE.filter(function (p) { return p.role === 'student'; }).map(function (p) { return p.name; });
+}
+/** Called when anything is checked or unchecked. Only Chores-list items that start with a kid's name earn stars. */
+function starOnToggle_(listId, task, done) {
+  const list = Tasks.Tasklists.get(listId);
+  if (!list || !/chore/i.test(list.title)) return;
+  const title = String(task.title || '').trim();
+  const kid = starKids_().filter(function (n) {
+    return new RegExp('^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[’\']s)?[\\s:,\\-–—]+', 'i').test(title);
+  })[0];
+  if (!kid) return;
+  const chore = title.replace(new RegExp('^' + kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[’\']s)?[\\s:,\\-–—]+', 'i'), '')
+    .replace(/\s*[-–—(\[]?\s*\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').trim();
+  const day = String(task.due || '').slice(0, 10) || ymd_(new Date());
+  const mine = rows_('Stars').filter(function (r) { return String(r.taskId) === String(task.id) && ymdCell_(r.day) === day; });
+  if (done) {
+    if (mine.some(function (r) { return r.status !== 'declined'; })) return;   // already counted or waiting
+    append_('Stars', { id: id_(), who: kid, chore: chore.charAt(0).toUpperCase() + chore.slice(1), day: day, status: 'pending', stars: 1,
+                       taskId: task.id, created: nowIso_(), decided: '', by: '' });
+  } else {
+    // Unchecked again: it no longer counts, whether or not it was approved.
+    const sh = sheet_('Stars');
+    mine.map(function (r) { return r._row; }).sort(function (a, b) { return b - a; }).forEach(function (row) { sh.deleteRow(row); });
+  }
+}
+function starTotals_() {
+  const out = {};
+  starKids_().forEach(function (n) { out[n] = { total: 0, pending: 0, today: 0 }; });
+  const today = ymd_(new Date());
+  rows_('Stars').forEach(function (r) {
+    const k = out[r.who]; if (!k) return;
+    if (r.status === 'approved') { k.total += Number(r.stars) || 0; if (ymdCell_(r.day) === today && Number(r.stars) > 0) k.today += Number(r.stars) || 0; }
+    else if (r.status === 'pending') k.pending++;
+  });
+  return out;
+}
+function starsData_() {
+  if (!CONFIG.CHORE_STARS) return { on: false, kids: [], pending: [] };
+  const t = starTotals_();
+  return {
+    on: true, goal: Number(CONFIG.STAR_GOAL) || 20,
+    kids: starKids_().map(function (n) { return { name: n, total: Math.max(0, t[n].total), pending: t[n].pending, today: t[n].today }; }),
+    pending: rows_('Stars').filter(function (r) { return r.status === 'pending'; })
+      .map(function (r) { return { id: String(r.id), who: r.who, chore: r.chore, day: ymdCell_(r.day) }; })
+      .sort(function (a, b) { return a.day < b.day ? -1 : 1; })
+  };
+}
+/** Parents see every kid and what's waiting; a kid sees their own count and what's waiting for them. */
+function starsForPhone_(who) {
+  const d = cached_('stars', 120, starsData_);
+  if (!d.on) return d;
+  if (who.role === 'parent') return d;
+  return { on: true, goal: d.goal, kids: d.kids.filter(function (k) { return k.name === who.name; }),
+           pending: d.pending.filter(function (p) { return p.who === who.name; }) };
+}
+
+/* ======================================================================
+   Family notes
+   ====================================================================== */
+function notesData_() {
+  const cutoff = Date.now() - (Number(CONFIG.NOTE_HOURS) || 24) * 3600000;
+  return rows_('Notes').filter(function (r) {
+    if (bool_(r.gone)) return false;
+    return bool_(r.pinned) || new Date(r.created).getTime() > cutoff;
+  }).map(function (r) { return { id: String(r.id), text: String(r.text), by: String(r.by || ''), created: String(r.created), pinned: bool_(r.pinned) }; })
+    .sort(function (a, b) { return (b.pinned - a.pinned) || (a.created < b.created ? 1 : -1); });
 }
 
 /* ======================================================================
@@ -664,7 +818,7 @@ function cached_(key, secs, fn) {
 }
 function clearDataCache_() {
   CacheService.getScriptCache().put('evv', String(Date.now()), 21600);   // month and phone calendar views start fresh
-  CacheService.getScriptCache().removeAll(['board', 'plists', 'blists', 'bills', 'hw', 'recipes']);
+  CacheService.getScriptCache().removeAll(['board', 'plists', 'blists', 'bills', 'hw', 'recipes', 'stars', 'notes']);
 }
 
 /* ======================================================================
@@ -690,6 +844,8 @@ function boardData_(skipCache) {
   data.bills = cached_('bills', 120, billsForDisplay_);
   data.pay = getPay_();
   data.homework = cached_('hw', 120, homeworkForDisplay_);
+  data.stars = cached_('stars', 120, starsData_);
+  data.notes = cached_('notes', 120, notesData_);
   return data;
 }
 
@@ -918,7 +1074,7 @@ function phoneData_(who) {
 
   return {
     ok: true,
-    me: { name: who.name, can: can, homework: isParent ? 'parent' : 'student', student: student },
+    me: { name: who.name, role: who.role, can: can, homework: isParent ? 'parent' : 'student', student: student },
     calendars: cal.calendars.filter(function (c) { return !c.missing && hideBills.indexOf(c.key) < 0; }).map(function (c) { return { id: c.key, name: c.name, color: c.color }; }),
     events: events,
     countdowns: cal.countdowns,
@@ -928,7 +1084,9 @@ function phoneData_(who) {
     bills: isParent ? cached_('bills', 120, billsForDisplay_) : [],
     pay: isParent ? getPay_() : null,
     homework: cached_('hw', 120, homeworkForDisplay_),
-    photos: photoSummary_()
+    photos: photoSummary_(),
+    stars: starsForPhone_(who),
+    notes: cached_('notes', 120, notesData_)
   };
 }
 
@@ -1194,6 +1352,8 @@ function morningSummary(dryRun) {
     if (p.role === 'parent') {
       const bills = rows_('Bills').filter(function (b) { return !bool_(b.paid) && !bool_(b.autopay) && (ymdCell_(b.payOn) || ymdCell_(b.due)) === todayStr; });
       if (bills.length) lines.push('💵 Pay today: ' + bills.map(function (b) { return b.name + (b.amount !== '' ? ' ' + money_(Number(b.amount)) : ''); }).join(' · '));
+      const waiting = CONFIG.CHORE_STARS ? starsData_().pending.length : 0;
+      if (waiting) lines.push('⭐ ' + waiting + (waiting === 1 ? ' chore' : ' chores') + ' waiting for your OK in Lamplight');
     }
     if (!lines.length) return;                                 // a quiet day: no notification
     const title = 'Good morning, ' + p.name + ' — ' + Utilities.formatDate(today, tz, 'EEEE');
@@ -1982,7 +2142,9 @@ const SHEETS = {
   Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders'],
   Classes: ['id', 'name', 'color'],
   Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],
-  Meals: ['date', 'title', 'recipeId', 'by']
+  Meals: ['date', 'title', 'recipeId', 'by'],
+  Stars: ['id', 'who', 'chore', 'day', 'status', 'stars', 'taskId', 'created', 'decided', 'by'],
+  Notes: ['id', 'text', 'by', 'created', 'pinned', 'gone']
 };
 function ss_() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');

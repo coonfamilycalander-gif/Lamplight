@@ -327,7 +327,34 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 .meal-row .mi{ font-size:1.1rem; }
 [data-photo]{ cursor:pointer; }
 #p-add .seg{ flex-wrap:wrap; }
-#p-add .seg button{ font-size:.92rem; }
+#p-add .seg{ flex-wrap:wrap; }
+#p-add .seg button{ font-size:.92rem; flex:1 1 22%; }
+/* Family notes and chore stars on Today */
+.note-row{ display:flex; gap:.7rem; align-items:flex-start; width:100%; text-align:left; padding:.8rem 1rem; border-bottom:1px solid var(--line, rgba(0,0,0,.08)); color:var(--ink); }
+.note-row:last-child{ border-bottom:0; }
+.note-row b{ display:block; font-size:1.02rem; }
+.note-row small{ color:var(--ink-2); font-size:.85rem; }
+.star-card{ background:var(--card); border-radius:18px; padding:.9rem 1rem; display:flex; flex-direction:column; gap:.65rem; }
+.star-line{ display:grid; grid-template-columns:auto 1fr auto; gap:.7rem; align-items:center; font-weight:700; width:100%; text-align:left; color:var(--ink); }
+.star-line .bar{ height:.6rem; border-radius:99px; background:color-mix(in srgb, var(--ink) 10%, transparent); overflow:hidden; }
+.star-line .bar i{ display:block; height:100%; border-radius:99px; background:var(--gold, #E2A62B); }
+.star-big{ font-family:var(--font-display); font-size:2rem; font-weight:600; }
+.appr{ display:grid; grid-template-columns:1fr auto auto; gap:.45rem; align-items:center; }
+.appr small{ display:block; color:var(--ink-2); font-size:.85rem; font-weight:500; }
+.appr button{ min-height:40px; padding:.3rem .8rem; border-radius:12px; font-weight:700; }
+.appr .ok{ background:var(--ink); color:var(--card); }
+.appr .no{ background:color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink-2); }
+.star-sub{ color:var(--ink-2); font-size:.88rem; }
+/* Schedule import review */
+.imp{ background:var(--card); border-radius:14px; padding:.6rem .7rem; display:flex; flex-direction:column; gap:.45rem; margin-bottom:.5rem; }
+.imp.off{ opacity:.45; }
+.imp .top{ display:flex; gap:.55rem; align-items:center; }
+.imp .top input[type=checkbox]{ width:1.4rem; height:1.4rem; flex:none; }
+.imp .top input[type=text]{ flex:1; min-width:0; }
+.imp .when{ display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
+.imp .when input[type=date]{ grid-column:1 / -1; }
+.imp input{ min-width:0; }
+.imp small{ color:var(--ink-2); }
 
 .every-other{ display:flex; align-items:center; gap:.6rem; margin-top:.6rem; font-weight:700; color:var(--ink-2); }
 .every-other input{ width:4.2rem; text-align:center; }
@@ -358,6 +385,8 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 <!-- Today -->
 <section class="page" id="p-today">
   <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hello"></h1><div class="sub" id="todayDate"></div></header>
+  <div id="notesBox"></div>
+  <div id="starsBox"></div>
   <div class="seg cal-seg" id="calSeg" role="group" aria-label="Calendar view">
     <button type="button" data-mode="day" aria-pressed="true">Day</button>
     <button type="button" data-mode="week" aria-pressed="false">Week</button>
@@ -401,6 +430,31 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
     <button type="button" data-kind="timer" aria-pressed="false">Timer</button>
     <button type="button" data-kind="recipe" aria-pressed="false">Recipe</button>
     <button type="button" data-kind="chore" aria-pressed="false">Chore</button>
+    <button type="button" data-kind="note" aria-pressed="false">Note</button>
+    <button type="button" data-kind="sched" aria-pressed="false">Schedule</button>
+  </div>
+  <div id="noteArea" hidden>
+    <div class="field"><label class="lbl" for="ntText">What’s the note?</label><textarea id="ntText" rows="3" placeholder="Took the dog out. Pick up milk on the way home."></textarea>
+      <p class="hint">It shows on the kitchen board and pings everyone’s phone.</p></div>
+    <div class="field"><span class="lbl">Keep it up</span><div class="chips" id="ntPin"><button type="button" data-p="" aria-pressed="true">For a day</button><button type="button" data-p="1" aria-pressed="false">Until removed</button></div></div>
+    <p class="err" id="ntErr" aria-live="polite"></p>
+    <button class="big dark" id="ntSave">Post note</button>
+  </div>
+  <div id="schedArea" hidden>
+    <div class="field">
+      <label class="big file-btn" style="background:var(--card);color:var(--ink)">📷 From a screenshot<input type="file" id="scShot" accept="image/*"></label>
+      <p class="hint">A team, school or church schedule. Or paste it below.</p>
+    </div>
+    <div class="field"><label class="lbl" for="scPaste">Or paste the schedule</label><textarea id="scPaste" rows="6" placeholder="Sat 12/12 Practice 9-11am&#10;Tue 12/15 Practice 6:30-8:30 pm at Hanover High"></textarea></div>
+    <button class="big" id="scFind">Find dates</button>
+    <p class="err" id="scErr" aria-live="polite"></p>
+    <div id="scReview" hidden>
+      <div class="group" id="scCount"></div>
+      <div id="scFound"></div>
+      <div class="field"><label class="lbl" for="scPrefix">Put before each name (optional)</label><input type="text" id="scPrefix" placeholder="Cheer" autocomplete="off"></div>
+      <div class="field"><span class="lbl">Whose calendar?</span><div class="chips" id="scCals"></div></div>
+      <button class="big dark" id="scSave">Add events</button>
+    </div>
   </div>
   <div id="choreArea" hidden>
     <div class="field"><label class="lbl" for="chText">What’s the chore or to-do?</label><input type="text" id="chText" autocomplete="off" placeholder="Clean the bunny cage"></div>
@@ -753,6 +807,11 @@ let pay = DEMO ? samplePay() : { paydays: [], overrides: {} };
 let countdowns = DEMO ? [{ title: "Thanksgiving", date: ymd(addDays(today(), 5)) }, { title: "Christmas", date: ymd(new Date(today().getFullYear(), 11, 25)) }] : [];
 let photos = DEMO ? { count: 128, recent: [] } : { count: 0, recent: [] };
 let homework = DEMO ? sampleHomework() : { classes: [], items: [] };
+let notes = DEMO ? [
+  { id: "n1", text: "Took the dog out at 7", by: "Dad", created: new Date(Date.now() - 50 * 60000).toISOString(), pinned: false },
+  { id: "n2", text: "Piano lesson moved to Thursday", by: "Mom", created: new Date(Date.now() - 3 * 3600000).toISOString(), pinned: true }] : [];
+let stars = DEMO ? { on: true, goal: 20, kids: [{ name: "Billy", total: 7, pending: 1, today: 1 }],
+  pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(today()) }, { id: "s2", who: "Billy", chore: "Make bed", day: ymd(today()) }] } : { on: false, kids: [], pending: [] };
 function sampleHomework(){
   const d = n => ymd(addDays(today(), n));
   const ago = mins => new Date(Date.now() - mins * 60000).toISOString();
@@ -782,6 +841,8 @@ function applyPhoneData(d){
   meals = d.meals || meals;
   homework = d.homework || homework;
   photos = d.photos || photos;
+  notes = d.notes || [];
+  stars = d.stars || { on: false, kids: [], pending: [] };
   events = (d.events || []).map(e => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
   if (d.calendars) CALS.splice(0, CALS.length, ...d.calendars);
 }
@@ -988,6 +1049,7 @@ function renderToday(){
   const now = new Date(), h = now.getHours();
   $("hello").textContent = `${h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"}, ${me.name}`;
   $("todayDate").textContent = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+  renderNotes(); renderStars();
   renderCalendar();
 
   const minis = [];
@@ -1051,7 +1113,9 @@ $("items").addEventListener("click", async e => {
   const l = activeList(), it = l.items.find(i => String(i.id) === b.dataset.id); if (!it) return;
   it.done = !it.done; renderLists(); renderToday();
   if (DEMO) return;
-  try{ await api({ action: "toggle", listId: l.id, taskId: it.id, done: it.done }); }
+  try{ await api({ action: "toggle", listId: l.id, taskId: it.id, done: it.done });
+    if (it.done && stars.on && /chore/i.test(l.title) && stars.kids.some(k => new RegExp("^" + k.name + "\\b", "i").test(it.title)))
+      toast(me.role === "parent" ? "Checked off. It’s waiting in Chore stars for your OK." : "⭐ Nice job! A parent will OK it, then the star counts."); }
   catch(err){ it.done = !it.done; renderLists(); toast("That didn’t save. Try again."); }
 });
 $("adder").addEventListener("submit", async e => {
@@ -1178,10 +1242,14 @@ function timerFromInputs(){
   return { label: label[0].toUpperCase() + label.slice(1), secs };
 }
 function renderAdd(){
-  $("eventArea").hidden = addKind === "recipe" || addKind === "chore";
+  $("eventArea").hidden = ["recipe", "chore", "note", "sched"].includes(addKind);
   $("recipeArea").hidden = addKind !== "recipe";
   $("choreArea").hidden = addKind !== "chore";
+  $("noteArea").hidden = addKind !== "note";
+  $("schedArea").hidden = addKind !== "sched";
   renderManage();
+  if (addKind === "note"){ $("addTitle").textContent = "Post a note"; return; }
+  if (addKind === "sched"){ $("addTitle").textContent = "Add a schedule"; renderScCals(); return; }
   if (addKind === "recipe"){ $("addTitle").textContent = "Add a recipe"; return; }
   if (addKind === "chore"){
     $("addTitle").textContent = "Add a chore";
@@ -1407,6 +1475,220 @@ $("photoGrid").addEventListener("click", e => {
     onDelete: isParent() ? async () => { photos.recent = photos.recent.filter(x => x !== p); photos.count--; renderPhotos();
       if (!DEMO) await api({ action: "photoDelete", id: p.id }); toast("Photo removed from the board."); } : null,
     deleteLabel: "Remove from the board", confirm: "Remove this photo from the board’s screensaver?" });
+});
+
+/* ---------- Family notes ---------- */
+function ago(iso){
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`;
+}
+function renderNotes(){
+  const box = $("notesBox");
+  if (!notes.length){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="group">📌 Notes</div><div class="card">${notes.map(n => `<button class="note-row" data-note="${esc(n.id)}"><span><b>${esc(n.text)}</b>
+    <small>${n.by ? esc(n.by) + ", " : ""}${ago(n.created)}${n.pinned ? " · kept up" : ""}</small></span></button>`).join("")}</div>`;
+}
+$("notesBox").addEventListener("click", e => {
+  const el = e.target.closest("[data-note]"); if (!el) return;
+  const n = notes.find(x => x.id === el.dataset.note); if (!n) return;
+  openMini({ title: "Note", fields: [
+      { type: "note", html: `<b style="font-size:1.15rem;color:var(--ink)">${esc(n.text)}</b><br>${n.by ? "From " + esc(n.by) + ", " : ""}${ago(n.created)}` },
+      { id: "p", label: "Keep it up", type: "chips", value: n.pinned ? "1" : "", options: [{ v: "", l: "For a day" }, { v: "1", l: "Until removed" }] }],
+    onSave: async v => { const want = v.p === "1"; if (want === n.pinned) return; n.pinned = want; renderNotes();
+      if (!DEMO){ const r = await api({ action: "notePin", id: n.id, pinned: want }); notes = r.notes || notes; renderNotes(); } },
+    onDelete: async () => { notes = notes.filter(x => x !== n); renderNotes();
+      if (!DEMO){ const r = await api({ action: "noteRemove", id: n.id }); notes = r.notes || notes; renderNotes(); } toast("Note taken down."); },
+    deleteLabel: "Take it down", confirm: "Take this note down for everyone?" });
+});
+let ntPinned = "";
+$("ntPin").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; ntPinned = b.dataset.p;
+  document.querySelectorAll("#ntPin button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("ntSave").addEventListener("click", async () => {
+  const text = $("ntText").value.trim(); if (!text) return $("ntErr").textContent = "What’s the note?";
+  $("ntErr").textContent = "";
+  if (DEMO){ notes.unshift({ id: "n" + Date.now(), text, by: me.name, created: new Date().toISOString(), pinned: !!ntPinned }); $("ntText").value = ""; renderNotes(); toast("Note posted."); return; }
+  $("ntSave").disabled = true;
+  try{ const r = await api({ action: "noteAdd", text, pinned: !!ntPinned }); notes = r.notes || notes; $("ntText").value = ""; renderNotes();
+    toast("Note posted. It’s on the board and everyone’s phone got it."); }
+  catch(err){ $("ntErr").textContent = err.message || "That didn’t post. Try again."; }
+  $("ntSave").disabled = false;
+});
+
+/* ---------- Chore stars: kids see their count; parents OK the chores ---------- */
+function starBar(k, goal){ const pct = Math.min(100, Math.round(k.total / goal * 100)); return `<span class="bar"><i style="width:${pct}%"></i></span>`; }
+function renderStars(){
+  const box = $("starsBox");
+  if (!stars || !stars.on || !stars.kids || !stars.kids.length){ box.innerHTML = ""; return; }
+  const goal = stars.goal || 20, parent = (me.role || (me.homework === "parent" ? "parent" : "student")) === "parent";
+  if (!parent){
+    const k = stars.kids[0], waiting = (stars.pending || []).length;
+    box.innerHTML = `<div class="group">⭐ Your chore stars</div><div class="star-card">
+      <div class="star-line"><span class="star-big">${k.total >= goal ? "🎉 " : ""}${k.total}</span>${starBar(k, goal)}<span>of ${goal}</span></div>
+      <div class="star-sub">${k.total >= goal ? "You reached your goal! Ask Mom or Dad about your reward." : `${goal - k.total} more to your goal.`}${waiting ? ` ${waiting} chore${waiting === 1 ? " is" : "s are"} waiting for a parent’s OK.` : ""}</div></div>`;
+    return;
+  }
+  const pend = stars.pending || [];
+  box.innerHTML = `<div class="group">⭐ Chore stars</div><div class="star-card">
+    ${stars.kids.map(k => `<button class="star-line" data-kid="${esc(k.name)}"><span>${esc(k.name)}</span>${starBar(k, goal)}<span>${k.total >= goal ? "🎉 " : ""}${k.total}/${goal}</span></button>`).join("")}
+    ${pend.length ? `<div class="star-sub">Waiting for your OK</div>` + pend.map(p => `<div class="appr" data-st="${esc(p.id)}"><span><b>${esc(p.chore)}</b><small>${esc(p.who)}, ${shortDay(p.day)}</small></span>
+      <button class="ok" data-ok="1">✓ OK</button><button class="no" data-ok="0">Not done</button></div>`).join("") : ""}</div>`;
+}
+function shortDay(ymdStr){ const [y, m, d] = ymdStr.split("-").map(Number); const dt = new Date(y, m - 1, d); return ymd(dt) === ymd(today()) ? "today" : `${DAYS[dt.getDay()].slice(0, 3)} ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getDate()}`; }
+$("starsBox").addEventListener("click", async e => {
+  const a = e.target.closest(".appr [data-ok]");
+  if (a){
+    const row = a.closest("[data-st]"), id = row.dataset.st, ok = a.dataset.ok === "1";
+    const p = stars.pending.find(x => x.id === id); if (!p) return;
+    stars.pending = stars.pending.filter(x => x !== p);
+    const k = stars.kids.find(x => x.name === p.who); if (k){ if (ok) k.total++; k.pending = Math.max(0, k.pending - 1); }
+    renderStars(); toast(ok ? `⭐ Star for ${p.who}.` : `Marked not done. No star for that one.`);
+    if (!DEMO) try{ const r = await api({ action: "starDecide", id, approve: ok }); if (r.stars) stars = r.stars; renderStars(); }
+      catch(err){ toast("That didn’t save. Try again."); }
+    return;
+  }
+  const kb = e.target.closest("[data-kid]"); if (!kb) return;
+  const k = stars.kids.find(x => x.name === kb.dataset.kid); if (!k) return;
+  const goal = stars.goal || 20;
+  openMini({ title: `${k.name}’s stars`, fields: [
+      { type: "note", html: `<b style="font-size:1.5rem;color:var(--ink)">⭐ ${k.total} of ${goal}</b><br>${k.total >= goal ? "Goal reached! After the reward, start the count over." : (goal - k.total) + " more to the goal."}` },
+      { id: "a", label: "Change the count", type: "chips", value: "", options: [{ v: "bonus", l: "+1 bonus star" }, { v: "minus", l: "−1 star" }, { v: "reset", l: "Start over at 0" }] }],
+    saveLabel: "Save",
+    onSave: async v => {
+      if (!v.a) return;
+      if (v.a === "reset" && !confirm(`Start ${k.name}’s stars over at 0?`)) return false;
+      const body = v.a === "reset" ? { reset: true } : { n: v.a === "bonus" ? 1 : -1 };
+      if (DEMO){ k.total = v.a === "reset" ? 0 : Math.max(0, k.total + body.n); renderStars(); return; }
+      const r = await api({ action: "starAdjust", who: k.name, ...body }); if (r.stars) stars = r.stars; renderStars();
+      toast(v.a === "reset" ? `${k.name}’s stars start over at 0.` : "Stars updated.");
+    } });
+});
+
+/* ---------- Schedule import: paste it or share a screenshot, review, then add ---------- */
+/* ===================== Schedule import: pasted text or a screenshot's words → events to review ===================== */
+/* Handles the usual shapes of a team, school or church schedule:
+     "Sat 12/12 Practice 9-11am"            one line per event
+     "December 12 – Game vs Hanover, 6 pm"   month names, ranges, "noon"
+     "Saturday, Dec 12"  then  "9:00 Practice" / "1:00 Game"   a date line, then the events under it
+     "at Hanover High" / "Location: ..."     the line after an event becomes its place
+   A date without a year that has already passed this year goes to next year. Nothing is added until the person reviews it. */
+function scheduleFromText(text){
+  const MO = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hm = (h, m) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  const mkDate = (y, mo, d, hadYear) => {
+    if (mo < 0 || mo > 11 || d < 1 || d > 31) return null;
+    let dt = new Date(y, mo, d);
+    if (dt.getMonth() !== mo) return null;
+    if (!hadYear && dt < t0) dt = new Date(y + 1, mo, d);
+    return dt;
+  };
+  const ampm = (h, p) => { p = (p || "").toLowerCase(); if (p.startsWith("p") && h < 12) return h + 12; if (p.startsWith("a") && h === 12) return 0; return h; };
+  const out = [];
+  let cur = null, last = null;
+  const lines = String(text || "").replace(/\r/g, "").split(/\n+/).map(l => l.replace(/[•·▪●◦]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  for (const raw of lines){
+    let rest = " " + raw + " ", date = null, x;
+    const take = re => { const m = rest.match(re); if (m) rest = rest.replace(m[0], " "); return m; };
+    // Dates: 2026-12-12, 12/12(/26), Dec 12(, 2026), 12 Dec, today/tomorrow
+    if ((x = take(/\s(\d{4})-(\d{1,2})-(\d{1,2})\b/))) date = mkDate(+x[1], +x[2] - 1, +x[3], true);
+    else if ((x = take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=[\s,.\-–—:|)]|$)/))){ let y = x[3] ? +x[3] : t0.getFullYear(); if (y < 100) y += 2000; date = mkDate(y, +x[1] - 1, +x[2], !!x[3]); }
+    else if ((x = take(/\s(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=[\s,.\-–—:|)]|$)/i))) date = mkDate(x[3] ? +x[3] : t0.getFullYear(), MO.indexOf(x[1].toLowerCase().slice(0, 3)), +x[2], !!x[3]);
+    else if ((x = take(/\s(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?(?=[\s,.\-–—:|)]|$)/i))) date = mkDate(x[3] ? +x[3] : t0.getFullYear(), MO.indexOf(x[2].toLowerCase().slice(0, 3)), +x[1], !!x[3]);
+    else if ((x = take(/\stoday\s/i))) date = new Date(t0);
+    else if ((x = take(/\stomorrow\s/i))){ date = new Date(t0); date.setDate(date.getDate() + 1); }
+    // Weekday names next to a date are just labels
+    rest = rest.replace(/\s(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?\.?,?(?=\s)/ig, " ");
+    // Times: "9-11am", "6:30 to 8 pm", "noon", "6 pm", "18:00", "TBA"
+    let h = null, m = 0, eh = null, em = 0;
+    if ((x = take(/\s(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|a|p)?\s*(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|a|p)?(?=[\s,.|)]|$)/i))){
+      const p2 = x[6] || "", p1 = x[3] || p2;
+      h = ampm(+x[1], p1); m = +(x[2] || 0); eh = ampm(+x[4], p2); em = +(x[5] || 0);
+      if (!p1 && !p2 && h >= 1 && h <= 6){ h += 12; if (eh <= 11) eh += 12; }
+      if (!x[3] && /^p/i.test(p2) && h < 12 && h + 12 <= eh) h += 12;
+    } else if ((x = take(/\s(?:at\s+)?noon(?=[\s,.|)]|$)/i))){ h = 12; }
+    else if ((x = take(/\s(?:at\s+|@\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=[\s,.|)]|$)/i)) || (x = take(/\s(?:at\s+|@\s*)?(\d{1,2}):(\d{2})(?=[\s,.|)]|$)/))){
+      h = +x[1]; m = +(x[2] || 0);
+      if (x[3]) h = ampm(h, x[3]); else if (h >= 1 && h <= 6) h += 12;
+    }
+    take(/\s(?:tba|tbd)(?=\s)/i);
+    let title = rest.replace(/^[\s,.\-–—:|]+|[\s,.\-–—:|]+$/g, "").replace(/\s{2,}/g, " ").trim();
+    // A place line under an event
+    const place = title.match(/^(?:at|@|location:|where:|place:)\s*(.+)$/i);
+    if (!date && h === null && place && last){ last.location = place[1].trim(); continue; }
+    if (date && !title && h === null){ cur = date; continue; }        // a heading like "Saturday, December 12"
+    const day = date || cur;
+    if (!day || (!title && h === null)) continue;                     // not an event line
+    if (date) cur = date;
+    // "Game vs Hanover at Hanover High" → place after " at " when there's no time left in it
+    let location = "";
+    const atPlace = title.match(/^(.*\S)\s+(?:at|@)\s+([A-Z].+)$/);
+    if (atPlace){ title = atPlace[1]; location = atPlace[2]; }
+    if (h !== null && eh === null){ eh = (h + 1) % 24; em = m; }
+    title = title ? title[0].toUpperCase() + title.slice(1) : "Event";
+    last = { title, date: iso(day), allDay: h === null, start: h === null ? "" : hm(h, m), end: h === null ? "" : hm(eh, em), location, line: raw, on: true };
+    out.push(last);
+  }
+  return out;
+}
+
+let scRows = [], scCal = null;
+function renderScCals(){
+  const addable = CALS.filter(c => !/^(bills|holidays|countdowns)/i.test(c.name));
+  if (!addable.some(c => c.id === scCal)) scCal = (addable.find(c => c.name === me.name) || addable[0])?.id;
+  $("scCals").innerHTML = addable.map(c => `<button type="button" data-cal="${esc(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === scCal}"><i></i>${esc(c.name)}</button>`).join("");
+}
+function renderScRows(){
+  $("scReview").hidden = !scRows.length;
+  if (!scRows.length) return;
+  const n = scRows.filter(r => r.on).length;
+  $("scCount").textContent = `Found ${scRows.length}. Uncheck any you don’t want; fix anything that’s off. No time means all day.`;
+  $("scFound").innerHTML = scRows.map((r, i) => `<div class="imp${r.on ? "" : " off"}" data-i="${i}">
+    <div class="top"><input type="checkbox" data-k="on"${r.on ? " checked" : ""} aria-label="Add this one"><input type="text" data-k="title" value="${esc(r.title)}"></div>
+    <div class="when"><input type="date" data-k="date" value="${r.date}"><input type="time" data-k="start" value="${r.start}" aria-label="Starts"><input type="time" data-k="end" value="${r.end}" aria-label="Ends"></div>
+    ${r.location ? `<small>📍 ${esc(r.location)}</small>` : ""}</div>`).join("");
+  $("scSave").textContent = n ? `Add ${n} event${n === 1 ? "" : "s"}` : "Add events";
+  renderScCals();
+}
+function scFound(text){
+  scRows = scheduleFromText(text);
+  $("scErr").textContent = scRows.length ? "" : "No dates found. Each event needs a date, like “Sat 12/12” or “Dec 12”.";
+  renderScRows();
+  if (scRows.length) $("scReview").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("scFind").addEventListener("click", () => scFound($("scPaste").value));
+$("scShot").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (DEMO){ $("scErr").textContent = "Reading screenshots works once this phone is connected. Try pasting for now."; return; }
+  const data = await shrink(f); if (!data) return $("scErr").textContent = "Couldn’t open that picture.";
+  $("scErr").textContent = "Reading the screenshot… this takes a few seconds.";
+  try{ const r = await api({ action: "importRead", image: data.split(",")[1] }); $("scPaste").value = (r.text || "").trim(); scFound(r.text || ""); }
+  catch(err){ $("scErr").textContent = err.message || "Couldn’t read that picture. Try again, or paste the schedule."; }
+});
+$("scFound").addEventListener("input", e => {
+  const row = e.target.closest("[data-i]"), k = e.target.dataset.k; if (!row || !k) return;
+  const r = scRows[Number(row.dataset.i)]; if (!r) return;
+  if (k === "on"){ r.on = e.target.checked; row.classList.toggle("off", !r.on); const n = scRows.filter(x => x.on).length; $("scSave").textContent = n ? `Add ${n} event${n === 1 ? "" : "s"}` : "Add events"; }
+  else r[k] = e.target.value;
+});
+$("scCals").addEventListener("click", e => { const b = e.target.closest("[data-cal]"); if (b){ scCal = b.dataset.cal; renderScCals(); } });
+$("scSave").addEventListener("click", async () => {
+  const rows = scRows.filter(r => r.on && r.title && r.date);
+  if (!rows.length) return $("scErr").textContent = "Check at least one to add.";
+  const pre = $("scPrefix").value.trim().replace(/[:\s]+$/, ""), c = CALS.find(x => x.id === scCal);
+  const list = rows.map(x => ({ title: pre && !x.title.toLowerCase().startsWith(pre.toLowerCase()) ? `${pre}: ${x.title}` : x.title,
+    date: x.date, allDay: !x.start, start: x.start, end: x.end, location: x.location }));
+  if (DEMO){ toast(`Would add ${list.length} events to ${c ? c.name : "the"} calendar.`); return; }
+  $("scSave").disabled = true; $("scErr").textContent = "";
+  try{
+    const r = await api({ action: "addEvents", calendarId: scCal, events: list });
+    const n = (r.added || []).length;
+    toast(`Added ${n} event${n === 1 ? "" : "s"} to ${c ? c.name + "’s" : "the"} calendar${(r.skipped || []).length ? `; skipped ${r.skipped.length}` : ""}.`);
+    scRows = []; $("scPaste").value = ""; $("scPrefix").value = ""; renderScRows();
+    for (const k in rangeCache) delete rangeCache[k];
+    load();
+  }catch(err){ $("scErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("scSave").disabled = false;
 });
 
 /* ---------- Chores from the phone ---------- */
