@@ -259,10 +259,11 @@ function doPost(e) {
       case 'mealSet': {
         const day = ymdOk_(b.date);
         if (!day) return json_({ ok: false, error: 'Pick a day.' });
-        const rows = rows_('Meals').filter(function (m) { return ymdCell_(m.date) === day; });
+        const meal = b.meal === 'lunch' ? 'lunch' : 'dinner';          // one lunch and one dinner per day
+        const rows = rows_('Meals').filter(function (m) { return ymdCell_(m.date) === day && (m.meal === 'lunch' ? 'lunch' : 'dinner') === meal; });
         rows.slice().reverse().forEach(function (m) { sheet_('Meals').deleteRow(m._row); });
         const title = clean_(b.title, 120);
-        if (title) append_('Meals', { date: day, title: title, recipeId: clean_(b.recipeId, 40), by: who.name });
+        if (title) append_('Meals', { date: day, title: title, recipeId: clean_(b.recipeId, 40), by: who.name, meal: meal });
         return json_({ ok: true });
       }
       case 'recipeDelete': {
@@ -786,7 +787,7 @@ function editEvent_(b, who) {
    ====================================================================== */
 function mealsBetween_(from, to) {
   try {
-    return rows_('Meals').map(function (m) { return { date: ymdCell_(m.date), title: m.title, recipeId: m.recipeId || '' }; })
+    return rows_('Meals').map(function (m) { return { date: ymdCell_(m.date), title: m.title, recipeId: m.recipeId || '', meal: m.meal === 'lunch' ? 'lunch' : 'dinner' }; })
       .filter(function (m) { return m.date >= from && m.date < to && m.title; });
   } catch (e) { return []; }
 }
@@ -2187,7 +2188,7 @@ const SHEETS = {
   Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders', 'kid'],
   Classes: ['id', 'name', 'color', 'kid'],
   Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],
-  Meals: ['date', 'title', 'recipeId', 'by'],
+  Meals: ['date', 'title', 'recipeId', 'by', 'meal'],
   Stars: ['id', 'who', 'chore', 'day', 'status', 'stars', 'taskId', 'created', 'decided', 'by'],
   Notes: ['id', 'text', 'by', 'created', 'pinned', 'gone']
 };
