@@ -460,8 +460,18 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
     <button type="button" data-kind="timer" aria-pressed="false">Timer</button>
     <button type="button" data-kind="recipe" aria-pressed="false">Recipe</button>
     <button type="button" data-kind="chore" aria-pressed="false">Chore</button>
+    <button type="button" data-kind="meal" aria-pressed="false">Meal</button>
     <button type="button" data-kind="note" aria-pressed="false">Note</button>
     <button type="button" data-kind="sched" aria-pressed="false">Schedule</button>
+  </div>
+  <div id="mealArea" hidden>
+    <div class="field"><span class="lbl">Which meal?</span><div class="chips" id="mlWhich"><button type="button" data-w="lunch" aria-pressed="false">🥪 Lunch</button><button type="button" data-w="dinner" aria-pressed="true">🍽 Dinner</button></div></div>
+    <div class="field"><label class="lbl" for="mlDate">Day</label><input type="date" id="mlDate"></div>
+    <div class="field"><label class="lbl" for="mlText">What’s on the menu?</label><input type="text" id="mlText" autocomplete="off" placeholder="Tacos, leftovers, pizza night…"></div>
+    <div class="field" id="mlRecWrap" hidden><span class="lbl">Or pick a saved recipe</span><div class="chips" id="mlRec"></div></div>
+    <p class="err" id="mlErr" aria-live="polite"></p>
+    <button class="big dark" id="mlSave">Plan it</button>
+    <p class="hint">It shows on that day on the board and in your calendar. Days with nothing planned show nothing.</p>
   </div>
   <div id="noteArea" hidden>
     <div class="field"><label class="lbl" for="ntText">What’s the note?</label><textarea id="ntText" rows="3" placeholder="Took the dog out. Pick up milk on the way home."></textarea>
@@ -961,10 +971,17 @@ const isCelebration = title => /\b(birthday|bday|b-day|anniversary)\b/i.test(tit
 /* ===================== Today ===================== */
 /* ---------- Calendar: Day, Week and Month, with arrows or a swipe to move ---------- */
 let calMode = "day", calDate = today(), meals = [];
-function mealOn(d){ return meals.find(m => m.date === ymd(d)); }
+/* Meals: one lunch and one dinner a day; a day shows only the ones that are planned (+ › Meal to plan one). */
+const mealKind = m => m.meal === "lunch" ? "lunch" : "dinner";
+function mealOn(d, which = "dinner"){ return meals.find(m => m.date === ymd(d) && mealKind(m) === which); }
 function mealRow(d){
-  const m = mealOn(d);
-  return `<button class="meal-row" data-meal="${ymd(d)}"><span class="mi">🍽</span><span>${m ? `<b>Dinner:</b> ${esc(m.title)}` : `<span class="add">Plan dinner</span>`}</span></button>`;
+  return ["lunch", "dinner"].map(w => { const m = mealOn(d, w); return m ? `<button class="meal-row" data-meal="${ymd(d)}" data-which="${w}"><span class="mi">${w === "lunch" ? "🥪" : "🍽"}</span><span><b>${w === "lunch" ? "Lunch" : "Dinner"}:</b> ${esc(m.title)}</span></button>` : ""; }).join("");
+}
+async function setMealP(day, which, title, recipeId){
+  meals = meals.filter(x => !(x.date === day && mealKind(x) === which));
+  if (title) meals.push({ date: day, title, recipeId: recipeId || "", meal: which });
+  renderCalendar();
+  if (!DEMO) await api({ action: "mealSet", date: day, title: title || "", recipeId: recipeId || "", meal: which });
 }
 const rangeCache = {};
 const sameDay = (a, b) => ymd(a) === ymd(b);
@@ -996,7 +1013,7 @@ async function rangeEvents(r){
   const d = await res.json();
   if (!d.ok) throw new Error(d.error || "error");
   const list = (d.events || []).map(toPhoneEvent);
-  for (const m of (d.meals || [])) if (!meals.some(x => x.date === m.date)) meals.push(m);
+  for (const m of (d.meals || [])) if (!meals.some(x => x.date === m.date && mealKind(x) === mealKind(m))) meals.push(m);
   rangeCache[key] = { at: Date.now(), list };
   return list;
 }
@@ -1277,13 +1294,15 @@ function timerFromInputs(){
   return { label: label[0].toUpperCase() + label.slice(1), secs };
 }
 function renderAdd(){
-  $("eventArea").hidden = ["recipe", "chore", "note", "sched"].includes(addKind);
+  $("eventArea").hidden = ["recipe", "chore", "note", "sched", "meal"].includes(addKind);
+  $("mealArea").hidden = addKind !== "meal";
   $("recipeArea").hidden = addKind !== "recipe";
   $("choreArea").hidden = addKind !== "chore";
   $("noteArea").hidden = addKind !== "note";
   $("schedArea").hidden = addKind !== "sched";
   renderManage();
   if (addKind === "note"){ $("addTitle").textContent = "Post a note"; return; }
+  if (addKind === "meal"){ $("addTitle").textContent = "Plan a meal"; renderMealForm(); return; }
   if (addKind === "sched"){ $("addTitle").textContent = "Add a schedule"; renderScCals(); return; }
   if (addKind === "recipe"){ $("addTitle").textContent = "Add a recipe"; return; }
   if (addKind === "chore"){
@@ -1534,6 +1553,36 @@ $("photoGrid").addEventListener("click", e => {
     onDelete: isParent() ? async () => { photos.recent = photos.recent.filter(x => x !== p); photos.count--; renderPhotos();
       if (!DEMO) await api({ action: "photoDelete", id: p.id }); toast("Photo removed from the board."); } : null,
     deleteLabel: "Remove from the board", confirm: "Remove this photo from the board’s screensaver?" });
+});
+
+/* ---------- Plan a meal ---------- */
+let mlWhich = "dinner", mlRecId = "";
+async function renderMealForm(){
+  if (!$("mlDate").value) $("mlDate").value = ymd(today());
+  document.querySelectorAll("#mlWhich button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.w === mlWhich)));
+  if (!savedRecipes && !DEMO) try{ savedRecipes = (await fetchJsonP("recipes")).recipes || []; }catch(err){ savedRecipes = []; }
+  const rs = (savedRecipes || []).slice(0, 30);
+  $("mlRecWrap").hidden = !rs.length;
+  $("mlRec").innerHTML = rs.map(r => `<button type="button" data-rid="${esc(r.id)}" aria-pressed="${r.id === mlRecId}">${esc(r.title)}</button>`).join("");
+}
+$("mlWhich").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (!b) return; mlWhich = b.dataset.w; renderMealForm(); });
+$("mlRec").addEventListener("click", e => {
+  const b = e.target.closest("[data-rid]"); if (!b) return;
+  mlRecId = mlRecId === b.dataset.rid ? "" : b.dataset.rid;
+  const r = (savedRecipes || []).find(x => x.id === mlRecId); if (r) $("mlText").value = r.title;
+  renderMealForm();
+});
+$("mlSave").addEventListener("click", async () => {
+  const title = $("mlText").value.trim(), day = $("mlDate").value || ymd(today());
+  if (!title) return $("mlErr").textContent = "Type what’s on the menu, or pick a recipe.";
+  const r = (savedRecipes || []).find(x => x.id === mlRecId && x.title === title);
+  $("mlErr").textContent = ""; $("mlSave").disabled = true;
+  try{
+    await setMealP(day, mlWhich, title, r ? r.id : "");
+    toast(`${title} is ${mlWhich} ${day === ymd(today()) ? "today" : "on " + shortDay(day)}.`);
+    $("mlText").value = ""; mlRecId = ""; renderMealForm();
+  }catch(err){ $("mlErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("mlSave").disabled = false;
 });
 
 /* ---------- Family notes ---------- */
@@ -1908,20 +1957,20 @@ function renderEvKind(){
 $("calBody").addEventListener("click", async e => {
   const mr = e.target.closest("[data-meal]");
   if (mr){
-    const day = mr.dataset.meal, m = meals.find(x => x.date === day);
+    const day = mr.dataset.meal, which = mr.dataset.which === "lunch" ? "lunch" : "dinner", Which = which === "lunch" ? "Lunch" : "Dinner";
+    const m = meals.find(x => x.date === day && mealKind(x) === which);
     if (!savedRecipes && !DEMO) try{ savedRecipes = (await fetchJsonP("recipes")).recipes || []; }catch(err){ savedRecipes = []; }
     const opts = [{ v: "", l: "Something else" }].concat((savedRecipes || []).slice(0, 30).map(r => ({ v: r.id, l: r.title })));
     const dt = ymdToDate(day);
-    return openMini({ title: `Dinner, ${DSHORT[dt.getDay()]} ${MONS[dt.getMonth()]} ${dt.getDate()}`,
-      fields: [{ id: "t", label: "What’s for dinner?", value: m ? m.title : "", placeholder: "Tacos, leftovers, pizza night…" },
+    return openMini({ title: `${Which}, ${DSHORT[dt.getDay()]} ${MONS[dt.getMonth()]} ${dt.getDate()}`,
+      fields: [{ id: "t", label: `What’s for ${which}?`, value: m ? m.title : "", placeholder: "Tacos, leftovers, pizza night…" },
                { id: "r", label: "Or pick a saved recipe", type: "chips", value: m ? m.recipeId : "", options: opts }],
-      saveLabel: "Save dinner",
+      saveLabel: `Save ${which}`,
       onSave: async v => {
         const rec = (savedRecipes || []).find(r => r.id === v.r);
         const title = v.t || (rec ? rec.title : "");
-        if (!title) throw new Error("Type what’s for dinner, or pick a recipe.");
-        meals = meals.filter(x => x.date !== day).concat({ date: day, title, recipeId: rec ? rec.id : "" }); renderCalendar();
-        if (!DEMO) await api({ action: "mealSet", date: day, title, recipeId: rec ? rec.id : "" });
+        if (!title) throw new Error(`Type what’s for ${which}, or pick a recipe.`);
+        await setMealP(day, which, title, rec ? rec.id : "");
         if (rec && rec.ingredients && rec.ingredients.length && confirm(`Add the ${rec.title} ingredients to the Shopping list?`)){
           const l = lists.find(x => /shop|grocer/i.test(x.title));
           if (l){ const items = rec.ingredients.map(g => g.item); const added = items.map(t => ({ id: "n" + Math.random().toString(36).slice(2, 8), title: t, by: me.name, done: false }));
@@ -1929,8 +1978,8 @@ $("calBody").addEventListener("click", async e => {
             toast(`${items.length} ingredients added to ${l.title}.`); }
         }
       },
-      onDelete: m ? async () => { meals = meals.filter(x => x.date !== day); renderCalendar(); if (!DEMO) await api({ action: "mealSet", date: day, title: "" }); } : null,
-      deleteLabel: "Clear this dinner", confirm: "Clear this dinner?" });
+      onDelete: m ? async () => { await setMealP(day, which, ""); } : null,
+      deleteLabel: `Clear this ${which}`, confirm: `Clear this ${which}?` });
   }
   const row = e.target.closest("[data-eid]"); if (!row) return;
   const ev = calShown.get(row.dataset.eid); if (ev) openEvent(ev);
