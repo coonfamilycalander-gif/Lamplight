@@ -146,6 +146,31 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .secret{ -webkit-text-security:disc; }
 #mbExtra:empty{ display:none; }
 
+/* Family notes and chore stars: a slim strip above the week, only when there's something to show */
+.strip{ display:flex; gap:.5rem; margin-bottom:.5rem; min-width:0; flex:none; overflow:hidden; }
+.notes{ display:flex; gap:.5rem; min-width:35%; flex:1 1 auto; overflow:hidden; }
+.stars{ display:flex; gap:.5rem; flex:0 1 auto; min-width:0; overflow:hidden; margin-left:auto; }
+.stars.many .bar{ display:none; }
+.foot button{ white-space:nowrap; }
+.note, .star-chip, .note-more{ display:flex; align-items:center; gap:.45rem; padding:.45rem .8rem; border-radius:14px; background:var(--panel); white-space:nowrap; min-width:0; font-weight:700; color:var(--ink); }
+.note{ flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; background:color-mix(in srgb, var(--gold) 26%, var(--panel)); }
+.note.pinned{ background:color-mix(in srgb, var(--gold) 40%, var(--panel)); }
+.note span{ overflow:hidden; text-overflow:ellipsis; }
+.note small{ font-weight:500; font-size:.82rem; color:var(--ink-2); flex:none; }
+.note-more{ flex:none; color:var(--ink-2); }
+.star-chip .bar{ width:4.2rem; height:.55rem; border-radius:99px; background:color-mix(in srgb, var(--ink) 12%, transparent); overflow:hidden; }
+.star-chip .bar i{ display:block; height:100%; border-radius:99px; background:var(--gold); }
+.star-chip .n{ font-variant-numeric:tabular-nums; }
+.star-chip.wait{ font-weight:600; color:var(--ink-2); font-size:.9rem; }
+/* Schedule import in the Add sheet */
+#abPaste{ width:100%; min-height:8rem; font:inherit; padding:.6rem .75rem; border-radius:12px; border:1.5px solid color-mix(in srgb, var(--ink) 18%, transparent); background:var(--card, #fff); color:var(--ink); }
+.imp-list{ display:flex; flex-direction:column; gap:.45rem; margin-top:.6rem; max-height:40vh; overflow:auto; }
+.imp-row{ display:grid; grid-template-columns:auto 1fr 9.5rem 6.5rem 6.5rem; gap:.4rem; align-items:center; }
+.imp-row input{ font:inherit; padding:.35rem .45rem; border-radius:9px; border:1.5px solid color-mix(in srgb, var(--ink) 15%, transparent); min-width:0; background:var(--card, #fff); color:var(--ink); }
+.imp-row input[type=checkbox]{ width:1.4rem; height:1.4rem; }
+.imp-row.off{ opacity:.45; }
+.imp-head{ font-size:.8rem; color:var(--ink-2); font-weight:700; }
+
 /* Countdowns */
 .cds{ display:flex; flex-direction:column; gap:.55rem; }
 .cd{ display:flex; align-items:center; gap:.85rem; }
@@ -343,7 +368,7 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .setup-foot{ display:flex; justify-content:flex-end; gap:.6rem; padding:1rem 1.5rem; border-top:1px solid var(--line); }
 
 /* ============ Main area: Week, Lists, Recipes ============ */
-.main{ min-height:0; display:flex; flex-direction:column; }
+.main{ min-height:0; min-width:0; display:flex; flex-direction:column; }
 .main > .week{ flex:1; }
 .view{ flex:1; min-height:0; display:flex; flex-direction:column; background:var(--today); border-radius:20px; padding:1.2rem 1.5rem 1rem; }
 
@@ -603,6 +628,7 @@ body.photo-mode .amb-corner{ display:block; }
   </aside>
 
   <div class="main">
+    <div class="strip" id="strip" hidden><div class="notes" id="notes" aria-label="Family notes" hidden></div><div class="stars" id="stars" aria-label="Chore stars" hidden></div></div>
     <section class="week" id="week" aria-label="This week"></section>
 
     <section class="view" id="monthView" aria-label="Month" hidden>
@@ -743,13 +769,20 @@ body.photo-mode .amb-corner{ display:block; }
   <div class="setup-card">
     <header class="setup-head"><h2 id="abTitle">Add</h2><button class="btn ghost" data-close>Close</button></header>
     <div class="setup-body">
-      <div class="pick big" id="abKind"><button type="button" data-k="event">Event</button><button type="button" data-k="chore">Chore or to-do</button><button type="button" data-k="shop">Shopping</button><button type="button" data-k="hw">Homework</button><button type="button" data-k="cd">Countdown</button></div>
-      <div class="ab-say">
+      <div class="pick big" id="abKind"><button type="button" data-k="event">Event</button><button type="button" data-k="chore">Chore or to-do</button><button type="button" data-k="shop">Shopping</button><button type="button" data-k="hw">Homework</button><button type="button" data-k="cd">Countdown</button><button type="button" data-k="note">Note</button><button type="button" data-k="sched">Schedule</button></div>
+      <div class="ab-say" id="abSay">
         <button class="mic" id="abMic" aria-label="Say it"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <input type="text" id="abText" autocomplete="off">
       </div>
       <p class="ab-hint" id="abHint"></p>
       <p class="ab-preview" id="abPreview" hidden></p>
+      <div id="abImport" hidden>
+        <textarea id="abPaste" placeholder="Paste a schedule: a team, school or church list with dates and times."></textarea>
+        <div class="f-row"><label class="f">Put before each name (optional)<input type="text" id="abPrefix" placeholder="Cheer" autocomplete="off"></label>
+          <div class="f"><span>&nbsp;</span><button type="button" class="btn ghost" id="abFind">Find dates</button></div></div>
+        <div id="abFound"></div>
+      </div>
+      <div class="f" id="abPinWrap" hidden>Keep it up<div class="pick" id="abPin"><button type="button" data-p="">For a day</button><button type="button" data-p="1">Until removed</button></div></div>
       <div class="f" id="abWhoWrap"><span id="abWhoLbl">Whose calendar</span><div class="pick" id="abWho"></div></div>
       <div class="f-row" id="abChoreRow">
         <label class="f">Day<input type="date" id="abDate"></label>
@@ -1327,6 +1360,12 @@ function sampleBoard(){
       { key: "c4", id: "sample-church",   name: "Church",   color: "#A8670F" }
     ],
     events,
+    notes: [
+      { id: "n1", text: "Took the dog out at 7", by: "Dad", created: new Date(Date.now() - 50 * 60000).toISOString(), pinned: false },
+      { id: "n2", text: "Piano lesson moved to Thursday", by: "Mom", created: new Date(Date.now() - 3 * 3600000).toISOString(), pinned: true }
+    ],
+    stars: { on: true, goal: 20, kids: [{ name: "Billy", total: 7, pending: 1, today: 1 }],
+             pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(t) }] },
     countdowns: [
       { title: "Christmas", date: ymd(xmas) },
       { title: "Grandparents arrive", date: ymd(addDays(t, 4)) },
@@ -1809,11 +1848,11 @@ document.addEventListener("click", ev => {
 });
 
 /* ===================== Add from the board: an event, a chore, or shopping — typed or said ===================== */
-let abKind = "event", abWho = null, abRepeat = "";
+let abKind = "event", abWho = null, abRepeat = "", abPinned = "", impRows = [];
 function people(){ return Object.values(calMap()).filter(c => !c.missing && !/^(bills|holidays|church|countdowns)/i.test(c.name)).map(c => c.name); }
 function renderAdd(){
   document.querySelectorAll("#abKind button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === abKind)));
-  const ev = abKind === "event", ch = abKind === "chore";
+  const ev = abKind === "event" || abKind === "sched", ch = abKind === "chore";
   $("abText").placeholder = ev ? "Dentist Tuesday at 3" : ch ? "Clean the bunny cage" : "Milk, eggs, paper towels";
   $("abHint").textContent = ev ? "Say it or type it the way you’d say it: what, which day, what time."
     : ch ? "Pick who it’s for and the day. It goes on the Chores list and the calendar."
@@ -1829,9 +1868,124 @@ function renderAdd(){
   if (!opts.some(o => o.v === abWho)) abWho = ev ? (opts.find(o => /^family$/i.test(o.l)) || opts[0] || {}).v : hwk ? (opts[0] || {}).v : "";
   $("abWho").innerHTML = opts.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === abWho}">${esc(o.l)}</button>`).join("");
   document.querySelectorAll("#abRepeat button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === abRepeat)));
+  const nt = abKind === "note", sc = abKind === "sched";
+  $("abSay").hidden = sc; $("abImport").hidden = !sc; $("abPinWrap").hidden = !nt;
+  if (nt){ $("abText").placeholder = "Took the dog out"; $("abHint").textContent = "It shows on the board and pings everyone’s phone. It clears after a day unless you keep it up."; $("abWhoWrap").hidden = true; }
+  if (sc){ $("abHint").textContent = "Paste a schedule, tap Find dates, check what it found, then add them all at once."; }
+  document.querySelectorAll("#abPin button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.p === abPinned)));
+  const n = impRows.filter(r => r.on).length;
+  $("abSave").textContent = sc ? (n ? `Add ${n} event${n === 1 ? "" : "s"}` : "Add") : "Add";
   renderAbPreview();
 }
-$("openAdd").addEventListener("click", () => { $("abText").value = ""; $("abErr").textContent = ""; $("abDate").value = ymd(new Date()); abRepeat = ""; renderAdd(); openSheet("addBoard"); });
+$("abPin").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; abPinned = b.dataset.p; renderAdd(); });
+
+/* ===================== Schedule import: pasted text or a screenshot's words → events to review ===================== */
+/* Handles the usual shapes of a team, school or church schedule:
+     "Sat 12/12 Practice 9-11am"            one line per event
+     "December 12 – Game vs Hanover, 6 pm"   month names, ranges, "noon"
+     "Saturday, Dec 12"  then  "9:00 Practice" / "1:00 Game"   a date line, then the events under it
+     "at Hanover High" / "Location: ..."     the line after an event becomes its place
+   A date without a year that has already passed this year goes to next year. Nothing is added until the person reviews it. */
+function scheduleFromText(text){
+  const MO = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hm = (h, m) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  const mkDate = (y, mo, d, hadYear) => {
+    if (mo < 0 || mo > 11 || d < 1 || d > 31) return null;
+    let dt = new Date(y, mo, d);
+    if (dt.getMonth() !== mo) return null;
+    if (!hadYear && dt < t0) dt = new Date(y + 1, mo, d);
+    return dt;
+  };
+  const ampm = (h, p) => { p = (p || "").toLowerCase(); if (p.startsWith("p") && h < 12) return h + 12; if (p.startsWith("a") && h === 12) return 0; return h; };
+  const out = [];
+  let cur = null, last = null;
+  const lines = String(text || "").replace(/\r/g, "").split(/\n+/).map(l => l.replace(/[•·▪●◦]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  for (const raw of lines){
+    let rest = " " + raw + " ", date = null, x;
+    const take = re => { const m = rest.match(re); if (m) rest = rest.replace(m[0], " "); return m; };
+    // Dates: 2026-12-12, 12/12(/26), Dec 12(, 2026), 12 Dec, today/tomorrow
+    if ((x = take(/\s(\d{4})-(\d{1,2})-(\d{1,2})\b/))) date = mkDate(+x[1], +x[2] - 1, +x[3], true);
+    else if ((x = take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=[\s,.\-–—:|)]|$)/))){ let y = x[3] ? +x[3] : t0.getFullYear(); if (y < 100) y += 2000; date = mkDate(y, +x[1] - 1, +x[2], !!x[3]); }
+    else if ((x = take(/\s(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=[\s,.\-–—:|)]|$)/i))) date = mkDate(x[3] ? +x[3] : t0.getFullYear(), MO.indexOf(x[1].toLowerCase().slice(0, 3)), +x[2], !!x[3]);
+    else if ((x = take(/\s(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?(?=[\s,.\-–—:|)]|$)/i))) date = mkDate(x[3] ? +x[3] : t0.getFullYear(), MO.indexOf(x[2].toLowerCase().slice(0, 3)), +x[1], !!x[3]);
+    else if ((x = take(/\stoday\s/i))) date = new Date(t0);
+    else if ((x = take(/\stomorrow\s/i))){ date = new Date(t0); date.setDate(date.getDate() + 1); }
+    // Weekday names next to a date are just labels
+    rest = rest.replace(/\s(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?\.?,?(?=\s)/ig, " ");
+    // Times: "9-11am", "6:30 to 8 pm", "noon", "6 pm", "18:00", "TBA"
+    let h = null, m = 0, eh = null, em = 0;
+    if ((x = take(/\s(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|a|p)?\s*(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|a|p)?(?=[\s,.|)]|$)/i))){
+      const p2 = x[6] || "", p1 = x[3] || p2;
+      h = ampm(+x[1], p1); m = +(x[2] || 0); eh = ampm(+x[4], p2); em = +(x[5] || 0);
+      if (!p1 && !p2 && h >= 1 && h <= 6){ h += 12; if (eh <= 11) eh += 12; }
+      if (!x[3] && /^p/i.test(p2) && h < 12 && h + 12 <= eh) h += 12;
+    } else if ((x = take(/\s(?:at\s+)?noon(?=[\s,.|)]|$)/i))){ h = 12; }
+    else if ((x = take(/\s(?:at\s+|@\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=[\s,.|)]|$)/i)) || (x = take(/\s(?:at\s+|@\s*)?(\d{1,2}):(\d{2})(?=[\s,.|)]|$)/))){
+      h = +x[1]; m = +(x[2] || 0);
+      if (x[3]) h = ampm(h, x[3]); else if (h >= 1 && h <= 6) h += 12;
+    }
+    take(/\s(?:tba|tbd)(?=\s)/i);
+    let title = rest.replace(/^[\s,.\-–—:|]+|[\s,.\-–—:|]+$/g, "").replace(/\s{2,}/g, " ").trim();
+    // A place line under an event
+    const place = title.match(/^(?:at|@|location:|where:|place:)\s*(.+)$/i);
+    if (!date && h === null && place && last){ last.location = place[1].trim(); continue; }
+    if (date && !title && h === null){ cur = date; continue; }        // a heading like "Saturday, December 12"
+    const day = date || cur;
+    if (!day || (!title && h === null)) continue;                     // not an event line
+    if (date) cur = date;
+    // "Game vs Hanover at Hanover High" → place after " at " when there's no time left in it
+    let location = "";
+    const atPlace = title.match(/^(.*\S)\s+(?:at|@)\s+([A-Z].+)$/);
+    if (atPlace){ title = atPlace[1]; location = atPlace[2]; }
+    if (h !== null && eh === null){ eh = (h + 1) % 24; em = m; }
+    title = title ? title[0].toUpperCase() + title.slice(1) : "Event";
+    last = { title, date: iso(day), allDay: h === null, start: h === null ? "" : hm(h, m), end: h === null ? "" : hm(eh, em), location, line: raw, on: true };
+    out.push(last);
+  }
+  return out;
+}
+
+function renderImport(){
+  const box = $("abFound");
+  if (!impRows.length){ box.innerHTML = $("abPaste").value.trim() ? `<p class="ab-hint">No dates found. Each event needs a date, like “Sat 12/12” or “Dec 12”, and ideally a time.</p>` : ""; renderAdd(); return; }
+  box.innerHTML = `<p class="ab-hint">Found ${impRows.length}. Uncheck any you don’t want and fix anything that’s off. Leave the times empty for all day.</p>
+    <div class="imp-row imp-head"><span></span><span>What</span><span>Day</span><span>Starts</span><span>Ends</span></div>
+    <div class="imp-list">${impRows.map((r, i) => `<div class="imp-row${r.on ? "" : " off"}" data-i="${i}">
+      <input type="checkbox" data-k="on"${r.on ? " checked" : ""} aria-label="Add this one">
+      <input type="text" data-k="title" value="${esc(r.title)}"${r.location ? ` title="${esc(r.location)}"` : ""}>
+      <input type="date" data-k="date" value="${r.date}">
+      <input type="time" data-k="start" value="${r.start}">
+      <input type="time" data-k="end" value="${r.end}"></div>`).join("")}</div>`;
+  renderAdd();
+}
+$("abFind").addEventListener("click", () => { impRows = scheduleFromText($("abPaste").value); renderImport(); });
+$("abFound").addEventListener("input", e => {
+  const row = e.target.closest("[data-i]"), k = e.target.dataset.k; if (!row || !k) return;
+  const r = impRows[Number(row.dataset.i)]; if (!r) return;
+  if (k === "on"){ r.on = e.target.checked; row.classList.toggle("off", !r.on); renderAdd(); }
+  else r[k] = e.target.value;
+});
+async function saveImport(){
+  const rows = impRows.filter(r => r.on && r.title && r.date);
+  if (!rows.length) return $("abErr").textContent = impRows.length ? "Check at least one to add." : "Paste a schedule and tap Find dates first.";
+  if (DEMO){ closeSheet("addBoard"); return boardToast("Adding works once the board is connected."); }
+  const pre = $("abPrefix").value.trim().replace(/[:\s]+$/, "");
+  $("abSave").disabled = true; $("abErr").textContent = "";
+  try{
+    const r = await post({ action: "addEvents", calendarId: abWho, events: rows.map(x => ({
+      title: pre && !x.title.toLowerCase().startsWith(pre.toLowerCase()) ? `${pre}: ${x.title}` : x.title,
+      date: x.date, allDay: !x.start, start: x.start, end: x.end, location: x.location })) });
+    if (r && r.ok === false) throw new Error(r.error);
+    const n = (r.added || []).length, calName = calMap()[abWho]?.name || "the";
+    boardToast(`Added ${n} event${n === 1 ? "" : "s"} to ${calName} calendar${(r.skipped || []).length ? `; skipped ${r.skipped.length}` : ""}.`);
+    impRows = []; $("abPaste").value = ""; $("abFound").innerHTML = "";
+    closeSheet("addBoard"); setTimeout(() => loadBoard(true), 1500);
+  }catch(err){ $("abErr").textContent = err.message || "That didn’t save. Try again."; }
+  $("abSave").disabled = false;
+}
+$("openAdd").addEventListener("click", () => { $("abText").value = ""; $("abErr").textContent = ""; $("abDate").value = ymd(new Date()); abRepeat = ""; abPinned = ""; renderAdd(); openSheet("addBoard"); });
 $("abKind").addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; abKind = b.dataset.k; abWho = null; renderAdd(); });
 $("abWho").addEventListener("click", ev => { const b = ev.target.closest("[data-w]"); if (!b) return; abWho = b.dataset.w; renderAdd(); });
 $("abRepeat").addEventListener("click", ev => { const b = ev.target.closest("[data-r]"); if (!b) return; abRepeat = b.dataset.r; renderAdd(); });
@@ -1897,6 +2051,8 @@ function understand(said){
   let t = said.trim();
   const shop = t.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the\s+)?(?:shopping|grocery)(?:\s+list)?\.?$/i);
   if (shop){ abKind = "shop"; return shop[1]; }
+  const note = t.match(/^(?:(?:leave|add|post|put up)\s+(?:a\s+)?)?note\b[:,]?\s*(?:that\s+|saying\s+)?(.+)$/i);
+  if (note){ abKind = "note"; const x = note[1].trim(); return x[0].toUpperCase() + x.slice(1).replace(/[.\s]+$/, ""); }
   if (/^(?:add\s+(?:a\s+)?)?chore\b/i.test(t) || /\bchore\b/i.test(t)){ abKind = "chore"; t = t.replace(/^(?:add\s+(?:a\s+)?)?chore\s*(?:for\s+)?/i, ""); }
   for (const n of people()){
     const m = t.match(new RegExp("^(?:for\\s+)?" + n + "(?:'s)?[\\s,:]+(.+)$", "i")) || t.match(new RegExp("^(.+?)\\s+for\\s+" + n + "$", "i"));
@@ -1930,6 +2086,7 @@ $("abMic").addEventListener("click", () => {
   try{ rec.start(); }catch(err){ btn.classList.remove("listening"); }
 });
 $("abSave").addEventListener("click", async () => {
+  if (abKind === "sched") return saveImport();
   const text = $("abText").value.trim();
   if (!text) return $("abErr").textContent = "Type or say what to add.";
   if (DEMO){ closeSheet("addBoard"); return boardToast("Adding works once the board is connected."); }
@@ -1958,6 +2115,11 @@ $("abSave").addEventListener("click", async () => {
       const r = await post({ action: "hwAdd", item });
       getHomework().items.push({ ...item, id: (r.item && r.item.id) || "n" + Date.now(), done: false, missing: false });
       renderWeek(); boardToast(`Homework added, due ${shortDay(item.due)}.`);
+    } else if (abKind === "note"){
+      const r = await post({ action: "noteAdd", text, pinned: !!abPinned });
+      if (r && r.ok === false) throw new Error(r.error);
+      if (r.notes) board.notes = r.notes;
+      renderNotes(); boardToast("Note posted. Everyone’s phone got it.");
     } else if (abKind === "cd"){
       await post({ action: "addCountdown", title: text, date: $("abDate").value });
       boardToast("Countdown added."); setTimeout(() => loadBoard(true), 1500);
@@ -1981,7 +2143,8 @@ $("week").addEventListener("click", async ev => {
   const done = !e.done;
   e.done = done; e.title = (done ? "✓ " : "☐ ") + e.title.replace(/^\S+\s/, "");
   renderWeek();
-  try{ await post({ action: "toggle", listId: e.listId, taskId: e.taskId, done }); setTimeout(() => loadBoard(true), 1500); }
+  try{ await post({ action: "toggle", listId: e.listId, taskId: e.taskId, done }); setTimeout(() => loadBoard(true), 1500);
+    if (done) starCheer(calMap()[e.calKey]?.name); }
   catch(err){ e.done = !done; e.title = (!done ? "✓ " : "☐ ") + e.title.replace(/^\S+\s/, ""); renderWeek(); boardToast("That didn’t save. Try again."); }
 });
 
@@ -2246,8 +2409,66 @@ $("clockBtn").addEventListener("click", goIdle);
 $("status").addEventListener("click", () => { loadBoard(true); loadWeather(); });
 
 /* ===================== Render loop ===================== */
+/* ===================== Family notes ===================== */
+function ago(iso){
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`;
+}
+function renderNotes(){
+  const el = $("notes"), list = board?.notes || [];
+  el.hidden = !list.length;
+  el.innerHTML = list.slice(0, 3).map(n => `<button class="note${n.pinned ? " pinned" : ""}" data-note="${esc(n.id)}">📌 <span>${esc(n.text)}</span>
+      ${n.by ? `<small>${esc(n.by)}</small>` : ""}</button>`).join("")
+    + (list.length > 3 ? `<button class="note-more" data-note-more>+${list.length - 3} more</button>` : "");
+  renderStrip();
+}
+function renderStrip(){ $("strip").hidden = ($("notes").hidden && $("stars").hidden) || $("week").hidden; }
+$("notes").addEventListener("click", e => {
+  if (e.target.closest("[data-note-more]")){
+    return openMiniB({ title: "Notes", fields: (board?.notes || []).map(n => ({ type: "note", html: `<b>${esc(n.text)}</b><br>${n.by ? esc(n.by) + " · " : ""}${n.pinned ? "kept up" : ago(n.created)}` })) });
+  }
+  const el = e.target.closest("[data-note]"); if (!el) return;
+  const n = (board?.notes || []).find(x => x.id === el.dataset.note); if (!n) return;
+  openMiniB({ title: "Note", fields: [{ type: "note", html: `<span style="font-size:1.25rem;font-weight:700;color:var(--ink)">${esc(n.text)}</span><br>${n.by ? "From " + esc(n.by) + ", " : ""}${ago(n.created)}${n.pinned ? ". Kept up until someone removes it." : ". Clears after a day."}` }],
+    extra: { label: n.pinned ? "Let it clear after a day" : "Keep it up", run: async () => {
+      if (DEMO){ n.pinned = !n.pinned; renderNotes(); closeSheet("miniB"); return; }
+      const r = await post({ action: "notePin", id: n.id, pinned: !n.pinned }); board.notes = r.notes || board.notes; renderNotes(); closeSheet("miniB"); } },
+    onDelete: async () => {
+      board.notes = board.notes.filter(x => x !== n); renderNotes();
+      if (!DEMO){ const r = await post({ action: "noteRemove", id: n.id }); if (r.notes) board.notes = r.notes; renderNotes(); } },
+    deleteLabel: "Remove", confirm: "Take this note down?" });
+});
+
+/* ===================== Chore stars ===================== */
+function starKids(){ return (board?.stars?.kids || []).map(k => k.name); }
+function starCheer(name){
+  if (!board?.stars?.on || !name || !starKids().includes(name)) return;
+  boardToast(`⭐ Nice job, ${name}! A parent will OK it, then the star counts.`);
+}
+function renderStars(){
+  const el = $("stars"), st = board?.stars;
+  if (!st || !st.on || !st.kids || !st.kids.length){ el.hidden = true; renderStrip(); return; }
+  el.hidden = false; el.classList.toggle("many", st.kids.length > 2);
+  const goal = st.goal || 20, waiting = (st.pending || []).length;
+  el.innerHTML = (waiting ? `<span class="star-chip wait">${waiting} waiting for OK</span>` : "") + st.kids.map(k => {
+    const pct = Math.min(100, Math.round(k.total / goal * 100));
+    return `<button class="star-chip" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= goal ? "🎉 " : ""}${k.total}/${goal}</span></button>`;
+  }).join("");
+  renderStrip();
+}
+$("stars").addEventListener("click", e => {
+  const el = e.target.closest("[data-kid]"); if (!el) return;
+  const k = (board?.stars?.kids || []).find(x => x.name === el.dataset.kid); if (!k) return;
+  const goal = board.stars.goal || 20, mine = (board.stars.pending || []).filter(p => p.who === k.name);
+  openMiniB({ title: `${k.name}’s stars`, fields: [{ type: "note", html:
+    `<span style="font-size:1.6rem;font-weight:700;color:var(--ink)">⭐ ${k.total} of ${goal}</span><br>`
+    + (k.total >= goal ? "Goal reached! A parent can start the count over from their phone after the reward.<br>" : `${goal - k.total} more to the goal.<br>`)
+    + (k.today ? `${k.today} earned today.<br>` : "")
+    + (mine.length ? `Waiting for a parent’s OK: ${mine.map(p => esc(p.chore)).join(", ")}.` : "Nothing waiting for an OK.") }] });
+});
+
 function renderAll(){
-  renderWeek(); renderCountdowns(); renderLegend(); renderStatus(); renderNext(); renderCelebrate();
+  renderWeek(); renderCountdowns(); renderNotes(); renderStars(); renderLegend(); renderStatus(); renderNext(); renderCelebrate();
   requestAnimationFrame(fitVerse);
 }
 
@@ -2312,7 +2533,7 @@ function renderCelebrate(){
 let view = "week", recipeOpen = false;
 function setView(v){
   view = v;
-  $("week").hidden = v !== "week";
+  $("week").hidden = v !== "week"; renderStrip();
   $("monthView").hidden = v !== "month";
   $("listsView").hidden = v !== "lists";
   $("recipesView").hidden = v !== "recipes";
@@ -2439,7 +2660,8 @@ $("listScroll").addEventListener("click", async e => {
   const l = activeList(), t = l.items.find(x => String(x.id) === b.dataset.id); if (!t) return;
   t.done = !t.done; renderLists();
   if (DEMO) return;
-  try{ await post({ action: "toggle", listId: l.id, taskId: t.id, done: t.done }); store("lists", lists); }
+  try{ await post({ action: "toggle", listId: l.id, taskId: t.id, done: t.done }); store("lists", lists);
+    if (t.done && /chore/i.test(l.title)){ const kid = starKids().find(k => new RegExp("^" + k + "\\b", "i").test(t.title)); if (kid){ starCheer(kid); setTimeout(() => loadBoard(true), 1500); } } }
   catch(err){ t.done = !t.done; renderLists(); listMsg("That didn’t save. Check the connection and try again."); }
 });
 
