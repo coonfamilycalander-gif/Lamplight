@@ -201,6 +201,21 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 }
 .day.today{ background:var(--today); padding:.85rem .8rem .7rem; }
 .day-head{ display:flex; align-items:center; gap:.55rem; padding:0 .2rem .7rem; }
+button.day-head{ width:100%; text-align:left; color:inherit; cursor:pointer; border-radius:12px; }
+.day-plan{ margin-top:1rem; }
+/* Today at a glance */
+.setup-card.glance-card{ width:min(1100px, 100%); }
+.glance-top{ display:flex; align-items:baseline; gap:1.2rem; flex-wrap:wrap; margin-bottom:.6rem; }
+.glance-top .gd{ font-family:var(--font-display); font-size:2.2rem; font-weight:600; }
+.glance-top .gw{ font-size:1.25rem; color:var(--ink-2); font-weight:600; }
+.glance{ padding-bottom:1.2rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(17rem, 1fr)); gap:1rem; }
+.setup-body .glance section{ background:var(--panel); border-radius:16px; padding:.9rem 1rem; border:0; }
+.glance h3{ margin:0 0 .5rem; font-size:.85rem; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+.glance .gi{ display:flex; gap:.6rem; align-items:baseline; padding:.3rem 0; font-size:1.2rem; line-height:1.3; }
+.glance .gi i{ flex:none; width:.7rem; height:.7rem; border-radius:50%; background:var(--c, var(--gold)); transform:translateY(-.05rem); }
+.glance .gi b{ flex:none; min-width:5.2rem; font-size:1rem; color:var(--ink-2); font-weight:700; }
+.glance .gi.miss{ color:#C2402A; font-weight:700; }
+.glance .none{ color:var(--ink-3, var(--ink-2)); font-size:1.05rem; }
 .day-num{
   font-family:var(--font-display); font-weight:600; font-size:2.05rem; line-height:1;
   font-variant-numeric:lining-nums;
@@ -680,6 +695,7 @@ body.photo-mode .amb-corner{ display:block; }
       <button role="tab" data-view="bills" aria-selected="false">Bills</button>
     </nav>
     <div class="tools">
+      <button id="openGlance" aria-label="Today at a glance">Today</button>
       <button id="openAdd" aria-label="Add an event, chore or shopping item">+ Add</button>
       <button id="openTimers">Timers<span class="count" id="timerCount" hidden></span></button>
       <button id="openApps">Apps</button>
@@ -783,6 +799,7 @@ body.photo-mode .amb-corner{ display:block; }
         <div id="abFound"></div>
       </div>
       <div class="f" id="abPinWrap" hidden>Keep it up<div class="pick" id="abPin"><button type="button" data-p="">For a day</button><button type="button" data-p="1">Until removed</button></div></div>
+      <div class="f" id="abKidWrap" hidden>Whose homework<div class="pick" id="abKid"></div></div>
       <div class="f" id="abWhoWrap"><span id="abWhoLbl">Whose calendar</span><div class="pick" id="abWho"></div></div>
       <div class="f-row" id="abChoreRow">
         <label class="f">Day<input type="date" id="abDate"></label>
@@ -798,6 +815,13 @@ body.photo-mode .amb-corner{ display:block; }
   <div class="setup-card">
     <header class="setup-head"><h2 id="dayTitle">Day</h2><button class="btn ghost" data-close>Close</button></header>
     <div class="setup-body"><div class="day-list" id="dayList"></div></div>
+  </div>
+</div>
+
+<div class="setup" id="glanceSheet" hidden role="dialog" aria-modal="true" aria-labelledby="glanceTitle">
+  <div class="setup-card glance-card">
+    <header class="setup-head"><h2 id="glanceTitle">Today at a glance</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body"><div class="glance-top" id="glanceTop"></div><div class="glance" id="glanceBody"></div></div>
   </div>
 </div>
 
@@ -1280,7 +1304,7 @@ const DEFAULTS = {
   apiUrl: "", apiKey: "",
   place: "", lat: null, lon: null,
   units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
-  showVerse: true, showCountdowns: true,
+  showVerse: true, showCountdowns: true, showDinner: false,
   screensaver: "both", photoSeconds: 20, clockEvery: 5, hideAmounts: false,
   pseId: "",
   apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
@@ -1848,7 +1872,7 @@ document.addEventListener("click", ev => {
 });
 
 /* ===================== Add from the board: an event, a chore, or shopping — typed or said ===================== */
-let abKind = "event", abWho = null, abRepeat = "", abPinned = "", impRows = [];
+let abKind = "event", abWho = null, abRepeat = "", abPinned = "", impRows = [], abKid = "";
 function people(){ return Object.values(calMap()).filter(c => !c.missing && !/^(bills|holidays|church|countdowns)/i.test(c.name)).map(c => c.name); }
 function renderAdd(){
   document.querySelectorAll("#abKind button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === abKind)));
@@ -1858,12 +1882,16 @@ function renderAdd(){
     : ch ? "Pick who it’s for and the day. It goes on the Chores list and the calendar."
     : "Separate several items with commas.";
   const hwk = abKind === "hw", cdk = abKind === "cd";
-  if (hwk){ $("abText").placeholder = "Lab report"; $("abHint").textContent = `Homework for ${getHomework().student || "your student"}. Pick the class and the due date.`; }
+  const kids = hwKids();
+  if (!kids.includes(abKid)) abKid = kids[0] || "";
+  $("abKidWrap").hidden = !(hwk && kids.length > 1);
+  $("abKid").innerHTML = kids.map(k => `<button type="button" data-kid="${esc(k)}" aria-pressed="${k === abKid}">${esc(k)}</button>`).join("");
+  if (hwk){ $("abText").placeholder = "Lab report"; $("abHint").textContent = `Homework for ${abKid || "your student"}. Pick the class and the due date.`; }
   if (cdk){ $("abText").placeholder = "Beach trip"; $("abHint").textContent = "The board counts the days to it."; }
   $("abWhoWrap").hidden = abKind === "shop" || cdk; $("abChoreRow").hidden = !(ch || hwk || cdk);
   $("abRepeatWrap").hidden = !ch;
   $("abWhoLbl").textContent = ev ? "Whose calendar" : hwk ? "Class" : "Who’s it for";
-  const opts = ev ? editableCals().map(c => ({ v: c.key, l: c.name })) : hwk ? getHomework().classes.map(c => ({ v: c.id, l: c.name }))
+  const opts = ev ? editableCals().map(c => ({ v: c.key, l: c.name })) : hwk ? hwClassesFor(abKid).map(c => ({ v: c.id, l: c.name }))
     : [{ v: "", l: "Anyone" }].concat(people().filter(n => !/^family$/i.test(n)).map(n => ({ v: n, l: n })));
   if (!opts.some(o => o.v === abWho)) abWho = ev ? (opts.find(o => /^family$/i.test(o.l)) || opts[0] || {}).v : hwk ? (opts[0] || {}).v : "";
   $("abWho").innerHTML = opts.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === abWho}">${esc(o.l)}</button>`).join("");
@@ -1877,6 +1905,7 @@ function renderAdd(){
   $("abSave").textContent = sc ? (n ? `Add ${n} event${n === 1 ? "" : "s"}` : "Add") : "Add";
   renderAbPreview();
 }
+$("abKid").addEventListener("click", e => { const b = e.target.closest("[data-kid]"); if (!b) return; abKid = b.dataset.kid; abWho = null; renderAdd(); });
 $("abPin").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; abPinned = b.dataset.p; renderAdd(); });
 
 /* ===================== Schedule import: pasted text or a screenshot's words → events to review ===================== */
@@ -2111,10 +2140,10 @@ $("abSave").addEventListener("click", async () => {
       if (r && r.ok === false) throw new Error(r.error);
       boardToast(`Chore added${abWho ? " for " + abWho : ""}.`); setTimeout(() => loadBoard(true), 1500);
     } else if (abKind === "hw"){
-      const item = { cls: abWho || "", title: text, due: $("abDate").value || ymd(new Date()), source: "student" };
+      const item = { cls: abWho || "", title: text, due: $("abDate").value || ymd(new Date()), source: "student", kid: abKid };
       const r = await post({ action: "hwAdd", item });
       getHomework().items.push({ ...item, id: (r.item && r.item.id) || "n" + Date.now(), done: false, missing: false });
-      renderWeek(); boardToast(`Homework added, due ${shortDay(item.due)}.`);
+      renderWeek(); boardToast(`Homework added for ${abKid || "your student"}, due ${shortDay(item.due)}.`);
     } else if (abKind === "note"){
       const r = await post({ action: "noteAdd", text, pinned: !!abPinned });
       if (r && r.ok === false) throw new Error(r.error);
@@ -2152,10 +2181,12 @@ $("week").addEventListener("click", async ev => {
 function mealFor(day){ return (board?.meals || []).find(m => m.date === ymd(day)); }
 function mealHTML(day){
   const m = mealFor(day);
+  if (!m && !S.showDinner) return "";          // plan one from the day (tap its date) or from a recipe
   return `<button class="meal${m ? "" : " empty"}" data-meal="${ymd(day)}">🍽 ${m ? esc(m.title) : "Dinner?"}</button>`;
 }
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-meal]"); if (!el || !el.closest("#week")) return;
+  const el = e.target.closest("[data-meal]"); if (!el || !(el.closest("#week") || el.closest("#daySheet"))) return;
+  if (el.closest("#daySheet")) closeSheet("daySheet");
   const day = el.dataset.meal, m = (board?.meals || []).find(x => x.date === day);
   await loadRecipes();
   const opts = [{ v: "", l: "Something else" }].concat(recipes.slice(0, 40).map((r, i) => ({ v: String(i), l: r.title })));
@@ -2221,10 +2252,10 @@ function renderWeek(){
     if (!items && isToday) items = `<p class="free">Nothing planned today.</p>`;
 
     html += `<article class="day${isToday ? " today" : ""}">
-        <header class="day-head">
+        <button class="day-head" data-dayopen="${ymd(day)}" aria-label="${DAYNAMES[day.getDay()]}: details and dinner">
           <span class="day-num">${day.getDate()}</span>
           <span class="day-meta"><span class="day-name">${isToday ? "Today" : DAYSHORT[day.getDay()]}</span>${sub ? `<span class="day-sub">${sub}</span>` : ""}</span>
-        </header>
+        </button>
         <div class="evs">${items}</div>
         ${mealHTML(day)}
       </article>`;
@@ -2409,6 +2440,40 @@ $("clockBtn").addEventListener("click", goIdle);
 $("status").addEventListener("click", () => { loadBoard(true); loadWeather(); });
 
 /* ===================== Render loop ===================== */
+/* ===================== Today at a glance ===================== */
+function renderGlance(){
+  const now = new Date(), today = startOfDay(now), t = ymd(today), cals = calMap();
+  let wx = "";
+  if (weather && weather.current){
+    const c = weather.current, d = weather.daily, [desc] = wxInfo(c.weather_code);
+    const pp = d.precipitation_probability_max[0];
+    wx = `${Math.round(c.temperature_2m)}° and ${desc.toLowerCase()} · high ${Math.round(d.temperature_2m_max[0])}°, low ${Math.round(d.temperature_2m_min[0])}°${pp >= 30 ? ` · ${pp}% chance of ${isSnowy(d.weather_code[0]) ? "snow" : "rain"}` : ""}`;
+  }
+  $("glanceTop").innerHTML = `<span class="gd">${DAYNAMES[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}</span>${wx ? `<span class="gw">${esc(wx)}</span>` : ""}`;
+  const evs = eventsForDay(today), color = e => cals[e.calKey]?.color || "#888";
+  const cal = evs.filter(e => !e.task && !isDoneTitle(e.title));
+  const tasks = evs.filter(e => e.task && !e.done && !isDoneTitle(e.title));
+  const hw = getHomework().items.filter(h => !h.done && (h.missing || h.due < t || h.due === t || h.due === ymd(addDays(today, 1))));
+  const sec = (title, rows, none) => `<section><h3>${title}</h3>${rows.length ? rows.join("") : `<p class="none">${none}</p>`}</section>`;
+  const parts = [
+    sec("On the calendar", cal.map(e => `<div class="gi" style="--c:${color(e)}"><i></i><b>${e.allDay ? "All day" : fmtTime(new Date(e.start))}</b><span>${esc(decorate(maskTitle(e.title)))}</span></div>`), "Nothing on the calendar today."),
+    sec("Chores and to-dos", tasks.map(e => `<div class="gi" style="--c:${color(e)}"><i></i><span>${esc(e.title.replace(/^\S+\s/, "").replace(/\s*↻$/, ""))}${cals[e.calKey] && !/^family$/i.test(cals[e.calKey].name) ? ` <small style="color:var(--ink-2)">· ${esc(cals[e.calKey].name)}</small>` : ""}</span></div>`), "Nothing due today.")
+  ];
+  if (hwKids().length) parts.push(sec("Homework", hw.map(h => {
+    const cls = (getHomework().classes.find(c => c.id === h.cls) || { name: "" }).name, late = h.missing || h.due < t;
+    return `<div class="gi${late ? " miss" : ""}"><i style="--c:${late ? "#C2402A" : "var(--gold)"}"></i><span>${hwKids().length > 1 ? esc(hwKidOf(h)) + ": " : ""}${esc(h.title)}${cls ? ` <small style="color:var(--ink-2)">· ${esc(cls)}</small>` : ""} <small style="color:var(--ink-2)">${late ? "missing" : h.due === t ? "due today" : "due tomorrow"}</small></span></div>`;
+  }), "Nothing due today or tomorrow."));
+  const notes = board?.notes || [];
+  if (notes.length) parts.push(sec("Notes", notes.map(n => `<div class="gi"><i></i><span>${esc(n.text)}${n.by ? ` <small style="color:var(--ink-2)">· ${esc(n.by)}</small>` : ""}</span></div>`), ""));
+  const m = mealFor(today);
+  if (m) parts.push(sec("Dinner", [`<div class="gi"><i></i><span>🍽 ${esc(m.title)}</span></div>`], ""));
+  const st = board?.stars;
+  if (st && st.on && st.kids && st.kids.length) parts.push(sec("Chore stars", st.kids.map(k => `<div class="gi"><i></i><span>⭐ ${esc(k.name)}: ${k.total} of ${st.goal || 20}${k.today ? ` <small style="color:var(--ink-2)">· ${k.today} today</small>` : ""}</span></div>`)
+    .concat((st.pending || []).length ? [`<p class="none">${st.pending.length} waiting for a parent’s OK</p>`] : []), ""));
+  $("glanceBody").innerHTML = parts.join("");
+}
+$("openGlance").addEventListener("click", () => { renderGlance(); openSheet("glanceSheet"); });
+
 /* ===================== Family notes ===================== */
 function ago(iso){
   const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
@@ -2788,6 +2853,7 @@ function openRecipe(i){
       <div style="flex:1"><h2>${esc(r.title)}</h2><div class="meta">${esc([r.time, r.serves ? `serves ${r.serves}` : ""].filter(Boolean).join(", "))}</div></div>
       ${youTubeId(r.video) ? `<button class="btn" id="recVideo">Watch video</button>` : ""}
       ${r.saved ? `<button class="btn" id="recEdit">Edit</button>` : ""}
+      <button class="btn" id="recDinner">🍽 Plan for dinner</button>
     </div>
     <div class="rec-body">
       <section>
@@ -2805,6 +2871,15 @@ function openRecipe(i){
   $("recBrowse").hidden = true; $("recDetail").hidden = false;
   wake();
 }
+document.addEventListener("click", e => {
+  if (!e.target.closest("#recDinner")) return;
+  const r = recipes[openRecipeIndex]; if (!r) return;
+  openMiniB({ title: `${r.title} for dinner`, fields: [{ id: "d", label: "Which day?", type: "date", value: ymd(new Date()) }], saveLabel: "Plan it",
+    onSave: async v => { const day = v.d || ymd(new Date());
+      board.meals = (board.meals || []).filter(x => x.date !== day).concat({ date: day, title: r.title, recipeId: r.id || "" }); renderWeek();
+      if (!DEMO) await post({ action: "mealSet", date: day, title: r.title, recipeId: r.id || "" });
+      boardToast(`${r.title} is dinner on ${shortDay(day)}.`); } });
+});
 document.addEventListener("click", e => {
   if (!e.target.closest("#recEdit")) return;
   const r = recipes[openRecipeIndex]; if (!r || !r.saved) return;
@@ -2872,27 +2947,32 @@ function sampleHomework(){
     ] };
 }
 function getHomework(){
-  if (!board) return { student: "", classes: [], items: [] };
-  if (!board.homework) board.homework = DEMO ? sampleHomework() : { student: "", classes: [], items: [] };
+  if (!board) return { student: "", kids: [], classes: [], items: [] };
+  if (!board.homework) board.homework = DEMO ? sampleHomework() : { student: "", kids: [], classes: [], items: [] };
   return board.homework;
 }
+/* Homework for any number of kids. Older backends send one student and no kid names, so everything is theirs. */
+function hwKids(){ const hw = getHomework(); return hw.kids && hw.kids.length ? hw.kids : [hw.student].filter(Boolean); }
+const hwKidOf = h => h.kid || getHomework().student || "";
+const hwClassesFor = kid => getHomework().classes.filter(c => !c.kid || c.kid === kid);
 const homeworkFor = day => { const hw = getHomework(), d = ymd(day); return hw.items.filter(h => !h.done && !h.missing && h.due === d && h.due >= ymd(new Date())); };
 const homeworkMissing = () => { const hw = getHomework(), t = ymd(new Date()); return hw.items.filter(h => !h.done && (h.missing || h.due < t)); };
 function hwHTML(h, missing){
   const hw = getHomework(), cls = (hw.classes.find(c => c.id === h.cls) || { name: "Homework" }).name;
-  const who = Object.values(calMap()).find(c => c.name === hw.student);
-  const color = who ? who.color : "#7A4CD0";
+  const kid = hwKidOf(h), who = Object.values(calMap()).find(c => c.name === kid);
+  const color = who ? who.color : "#7A4CD0", tag = hwKids().length > 1 && kid ? esc(kid) + " · " : "";
   return `<div class="ev hw${missing ? " missing" : ""}" style="--c:${missing ? "#C2402A" : color}" data-hw="${esc(h.id)}" role="button" tabindex="0">
-    <span class="ev-time">${BOOK}${missing ? `Missing, ${esc(cls)}` : `${esc(cls)} due`}</span>
+    <span class="ev-time">${BOOK}${tag}${missing ? `Missing, ${esc(cls)}` : `${esc(cls)} due`}</span>
     <span class="ev-title">${esc(h.title)}</span></div>`;
 }
 
 function openHomeworkB(h){
   const hw = getHomework(), cls = (hw.classes.find(c => c.id === h.cls) || { name: "Homework" }).name;
-  openMiniB({ title: `${hw.student ? hw.student + "’s " : ""}homework`, fields: [
+  const kid = hwKidOf(h);
+  openMiniB({ title: `${kid ? kid + "’s " : ""}homework`, fields: [
       { type: "note", html: `<b>${esc(cls)}</b>, due ${esc(shortDay(h.due))}${h.missing ? ". <b style='color:#C2402A'>Missing.</b>" : ""}` },
       { id: "t", label: "Assignment", value: h.title }, { id: "d", label: "Due", type: "date", value: h.due },
-      { id: "c", label: "Class", type: "chips", value: h.cls, options: hw.classes.map(c => ({ v: c.id, l: c.name })) },
+      { id: "c", label: "Class", type: "chips", value: h.cls, options: hwClassesFor(kid).map(c => ({ v: c.id, l: c.name })) },
       { id: "m", label: "Missing?", type: "chips", value: h.missing ? "1" : "", options: [{ v: "", l: "No" }, { v: "1", l: "Yes, it’s missing" }] }],
     extra: { label: h.done ? "Not done" : "✓ Done", run: async () => {
       h.done = !h.done; if (h.done) h.missing = false; closeSheet("miniB"); renderWeek();
@@ -3222,14 +3302,24 @@ $("monthNext").addEventListener("click", () => { monthOffset++; renderMonth(); }
 $("monthToday").addEventListener("click", () => { monthOffset = 0; renderMonth(); });
 $("monthGrid").addEventListener("click", e => {
   const b = e.target.closest(".mday"); if (!b) return;
-  const day = new Date(b.dataset.day + "T12:00:00"), evs = eventsOn(monthList, day), cals = calMap();
+  const day = new Date(b.dataset.day + "T12:00:00");
+  openDayDetail(day, eventsOn(monthList, day));
+});
+/* One day's details: everything on it, and its dinner (plan one here). Opened from the month, or a date on the week. */
+function openDayDetail(day, evs){
+  const cals = calMap(), m = mealFor(day);
   $("dayTitle").textContent = `${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}`;
-  $("dayList").innerHTML = evs.length ? evs.map(ev => {
+  $("dayList").innerHTML = (evs.length ? evs.map(ev => {
     const c = cals[ev.calKey] || {}, s0 = new Date(ev.start), e0 = new Date(ev.end);
     return `<div class="row" style="--c:${c.color || "#888"}"${ev.id && !ev.task ? ` data-ev="${esc(ev.id)}" role="button" tabindex="0"` : ""}><span class="t">${ev.allDay ? "All day" : timeRange(s0, e0)}</span>
       <div><div class="w"><i></i><span>${esc(decorate(maskTitle(ev.title)))}</span></div><div class="l">${esc(c.name || "")}${ev.location ? ", " + esc(ev.location) : ""}</div></div></div>`;
-  }).join("") : `<p class="empty">Nothing on the calendar.</p>`;
+  }).join("") : `<p class="empty">Nothing on the calendar.</p>`)
+    + `<button class="btn day-plan" data-meal="${ymd(day)}">🍽 ${m ? "Dinner: " + esc(m.title) : "Plan dinner"}</button>`;
   openSheet("daySheet");
+}
+$("week").addEventListener("click", e => {
+  const h = e.target.closest("[data-dayopen]"); if (!h) return;
+  const day = ymdDate(h.dataset.dayopen); openDayDetail(day, eventsForDay(day));
 });
 
 /* ===================== Pop-up sheets and toast ===================== */
@@ -3499,6 +3589,7 @@ function renderDisplayOptions(){
     ["Colors", "theme", [["auto","Follow the sky"],["light","Always light"],["dark","Always dark"]]],
     ["Verse of the day", "showVerse", [["true","Show"],["false","Hide"]]],
     ["Countdowns", "showCountdowns", [["true","Show"],["false","Hide"]]],
+    ["Dinner on each day", "showDinner", [["false","Only when it’s planned"],["true","Always, with “Dinner?”"]]],
     ["Screensaver shows", "screensaver", [["both","Photos, with the clock now and then"],["photos","Photos only"],["clock","Clock and verse only"]]],
     ["Clock and verse between photos", "clockEvery", [["3","After every 3 photos"],["5","Every 5"],["10","Every 10"]]],
     ["Bill amounts on the board", "hideAmounts", [["false","Show"],["true","Hide"]]],

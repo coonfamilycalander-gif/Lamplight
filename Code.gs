@@ -10,7 +10,10 @@
  * Every request needs a key. Each person (and the board) has their own, so one can be
  * turned off without touching the others. A student's key can't see bills.
  *
- * One-time setup (step by step in README.md):
+ * The easy way (no code): make a copy of the Lamplight Sheet, open it, and use the Lamplight menu
+ * (Set up my family). It saves your family's settings for you, so you never edit this file.
+ *
+ * The by-hand way:
  *   1. Paste this file as Code.gs and the manifest as appsscript.json (it turns on Tasks and Drive).
  *   2. Fill in the CONFIG section below (only that section), then run setup().
  *   3. Deploy > New deployment > Web app, paste the /exec address into WEB_APP_URL, run printLinks().
@@ -19,8 +22,9 @@
 const CONFIG = {
   /* ════════════════ EDIT THIS SECTION FOR YOUR FAMILY ════════════════ */
 
-  // Your GitHub Pages address, ending with a slash.
-  SITE_URL: 'https://YOUR-GITHUB-NAME.github.io/Lamplight/',
+  // The Lamplight app (board and phone pages). Every family can share this one; nothing to change.
+  // Only change it if you run your own copy of the pages on GitHub Pages.
+  SITE_URL: 'https://coonfamilycalander-gif.github.io/Lamplight/',
 
   // After the first deploy: Deploy > Manage deployments > copy the Web app URL ending in /exec.
   WEB_APP_URL: '',
@@ -85,6 +89,16 @@ const CONFIG = {
   DONE_HOURS: 24
 };
 
+/* A family set up from the Lamplight menu in the Sheet keeps its settings in Script Properties (CONFIG_JSON).
+   Those win over the section above, so a family that used the menu never edits this file. */
+(function () {
+  try {
+    const saved = PropertiesService.getScriptProperties().getProperty('CONFIG_JSON');
+    if (saved) { const o = JSON.parse(saved); Object.keys(o).forEach(function (k) { CONFIG[k] = o[k]; }); }
+  } catch (e) { /* fall back to the section above */ }
+})();
+
+
 /* ======================================================================
    Entry points
    ====================================================================== */
@@ -100,6 +114,10 @@ function doGet(e) {
     if (action === 'ping') return json_({ ok: true, me: who.name });
     if (action === 'recipes') return json_({ ok: true, recipes: recipesForDisplay_() });
     if (action === 'timers') return json_({ ok: true, timers: getTimers_() });
+    if (action === 'photoPage') {                    // the phone's Photos tab: more than the 30 newest
+      const all = getPhotos_(), from = Math.max(0, Number(p.from) || 0), n = Math.min(120, Number(p.n) || 60);
+      return json_({ ok: true, count: all.length, photos: all.slice(from, from + n).map(function (x) { return { id: x.id, src: 'https://drive.google.com/thumbnail?id=' + x.id + '&sz=w600' }; }) });
+    }
     if (action === 'events') {                       // phone calendar views; the student's never include Bills
       let d = eventsRange_(p.from, p.to);
       if (who.role === 'student' && d.ok) {
@@ -201,6 +219,7 @@ function doPost(e) {
       }
       case 'hwEdit': {
         const r = find_('Homework', b.id);
+        if (r && who.role === 'student' && kidOf_(r) !== who.name) return json_({ ok: false, error: 'not allowed' });
         if (!r) return json_({ ok: false, error: 'not found' });
         const ch = {};
         if ('title' in b && clean_(b.title, 200)) ch.title = clean_(b.title, 200);
@@ -212,6 +231,7 @@ function doPost(e) {
       }
       case 'hwDelete': {
         const r = find_('Homework', b.id);
+        if (r && who.role === 'student' && kidOf_(r) !== who.name) return json_({ ok: false, error: 'not allowed' });
         if (r) sheet_('Homework').deleteRow(r._row);
         return json_({ ok: true });
       }
@@ -226,9 +246,14 @@ function doPost(e) {
         return json_({ ok: true });
       }
       case 'photoDelete': {
-        try { const f = DriveApp.getFileById(String(b.id)); if (f.getParents().hasNext() && f.getParents().next().getId() === photoFolder_().getId()) f.setTrashed(true); } catch (e) {}
+        // One photo (id) or several (ids). Only files in the Lamplight Photos folder; they go to Drive's trash for 30 days.
+        const folderId = photoFolder_().getId(), ids = (Array.isArray(b.ids) ? b.ids : [b.id]).slice(0, 200);
+        let removed = 0;
+        ids.forEach(function (id) {
+          try { const f = DriveApp.getFileById(String(id)), par = f.getParents(); if (par.hasNext() && par.next().getId() === folderId) { f.setTrashed(true); removed++; } } catch (e) {}
+        });
         CacheService.getScriptCache().remove('photos');
-        return json_({ ok: true });
+        return json_({ ok: true, removed: removed, count: getPhotos_().length });
       }
       case 'setReminder': return json_(setReminder_(b, who));
       case 'mealSet': {
@@ -304,16 +329,16 @@ function doPost(e) {
       /* Homework */
       case 'hwClass': {
         const c = b.cls || {};
-        const row = { id: clean_(c.id, 40) || id_(), name: clean_(c.name, 60), color: clean_(c.color, 9) || '#7C8A99' };
+        const row = { id: clean_(c.id, 40) || id_(), name: clean_(c.name, 60), color: clean_(c.color, 9) || '#7C8A99', kid: kidFor_(who, c.kid) };
         if (!row.name) return json_({ ok: false, error: 'empty' });
         append_('Classes', row);
         return json_({ ok: true, cls: row });
       }
-      case 'hwRead': return json_({ ok: true, items: homeworkFromImage_(String(b.image || '')) });
+      case 'hwRead': return json_({ ok: true, items: homeworkFromImage_(String(b.image || ''), kidFor_(who, b.kid)) });
       case 'hwAdd': {
         const it = b.item || {};
         const row = { id: id_(), cls: clean_(it.cls, 40), title: clean_(it.title, 300), due: ymdOk_(it.due),
-                      done: false, missing: false, source: 'student', created: nowIso_(), reminders: '[]' };
+                      done: false, missing: false, source: 'student', created: nowIso_(), reminders: '[]', kid: kidFor_(who, it.kid) };
         if (!row.title || !row.due) return json_({ ok: false, error: 'missing title or date' });
         append_('Homework', row);
         return json_({ ok: true, item: { id: row.id } });
@@ -321,6 +346,7 @@ function doPost(e) {
       case 'hwDone': {
         const r = find_('Homework', b.id);
         if (!r) return json_({ ok: false, error: 'not found' });
+        if (who.role === 'student' && kidOf_(r) !== who.name) return json_({ ok: false, error: 'not allowed' });
         update_('Homework', r._row, { done: !!b.done, missing: b.done ? false : r.missing });
         return json_({ ok: true });
       }
@@ -662,13 +688,13 @@ function decodeHtml_(s) {
 /* ======================================================================
    Homework from a screenshot (a Google Classroom assignment or to-do list, a planner, a teacher's email)
    ====================================================================== */
-function homeworkFromImage_(base64) {
+function homeworkFromImage_(base64, kid) {
   const text = ocrText_(Utilities.newBlob(Utilities.base64Decode(base64), 'image/jpeg', 'homework.jpg'));
-  return homeworkFromText_(text);
+  return homeworkFromText_(text, kid);
 }
-function homeworkFromText_(text) {
+function homeworkFromText_(text, kid) {
   const lines = String(text || '').split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
-  const classes = rows_('Classes');
+  const classes = rows_('Classes').filter(function (c) { return !kid || kidOf_(c) === kid; });
   const norm = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
   const classIn = function (line) {
     const l = ' ' + norm(line) + ' ';
@@ -1046,7 +1072,7 @@ function phoneData_(who) {
   const isParent = who.role === 'parent';
   const can = ['today', 'lists', 'add', 'homework', 'photos'];
   if (isParent) can.push('bills');
-  const student = (CONFIG.PEOPLE.filter(function (p) { return p.role === 'student'; })[0] || {}).name || '';
+  const student = who.role === 'student' ? who.name : (kids_()[0] || '');
 
   const cal = calendarData_(false);
   const today = startOfToday_(), dayAfter = new Date(today.getTime() + 2 * 86400000);
@@ -1083,7 +1109,7 @@ function phoneData_(who) {
     staples: listData.staples,
     bills: isParent ? cached_('bills', 120, billsForDisplay_) : [],
     pay: isParent ? getPay_() : null,
-    homework: cached_('hw', 120, homeworkForDisplay_),
+    homework: homeworkFor_(who),
     photos: photoSummary_(),
     stars: starsForPhone_(who),
     notes: cached_('notes', 120, notesData_)
@@ -1232,18 +1258,35 @@ function removeBillEvent_(eventId) {
    Homework (Google Sheet) and reminders (ntfy)
    ====================================================================== */
 
+/* Homework works for any number of kids (everyone with the child or student role). Rows saved before
+   there was more than one kid have no name on them, and belong to the first kid. */
+function kids_() { return CONFIG.PEOPLE.filter(function (p) { return p.role === 'student'; }).map(function (p) { return p.name; }); }
+function kidOf_(row) { const k = String(row.kid || ''); return k && kids_().indexOf(k) >= 0 ? k : (kids_()[0] || ''); }
+/** Which kid a homework change is for: a kid's own phone always means them; a parent or the board names one. */
+function kidFor_(who, asked) {
+  if (who && who.role === 'student') return who.name;
+  return kids_().indexOf(String(asked || '')) >= 0 ? String(asked) : (kids_()[0] || '');
+}
 function homeworkForDisplay_() {
   const weekAgo = ymd_(new Date(Date.now() - 7 * 86400000));
-  const student = (CONFIG.PEOPLE.filter(function (p) { return p.role === 'student'; })[0] || {}).name || '';
+  const kids = kids_();
   return {
-    student: student,
-    classes: rows_('Classes').map(function (c) { return { id: String(c.id), name: c.name, color: c.color || '#7C8A99' }; }),
+    student: kids[0] || '',
+    kids: kids,
+    classes: rows_('Classes').map(function (c) { return { id: String(c.id), name: c.name, color: c.color || '#7C8A99', kid: kidOf_(c) }; }),
     items: rows_('Homework').filter(function (h) { return !bool_(h.done) || ymdCell_(h.due) >= weekAgo; }).map(function (h) {
       let rem = [];
       try { rem = JSON.parse(h.reminders || '[]'); } catch (e) {}
-      return { id: String(h.id), cls: String(h.cls), title: h.title, due: ymdCell_(h.due), done: bool_(h.done), missing: bool_(h.missing), source: h.source || 'student', reminders: rem };
+      return { id: String(h.id), cls: String(h.cls), title: h.title, due: ymdCell_(h.due), done: bool_(h.done), missing: bool_(h.missing), source: h.source || 'student', reminders: rem, kid: kidOf_(h) };
     })
   };
+}
+/** A kid's phone shows only their own homework and classes. */
+function homeworkFor_(who) {
+  const d = cached_('hw', 120, homeworkForDisplay_);
+  if (who.role !== 'student') return d;
+  return { student: who.name, kids: [who.name], classes: d.classes.filter(function (c) { return c.kid === who.name; }),
+           items: d.items.filter(function (h) { return h.kid === who.name; }) };
 }
 
 function remind_(who, id, text) {
@@ -1258,9 +1301,9 @@ function remind_(who, id, text) {
 
   const title = 'From ' + who.name;
   const body = (text || 'Don’t forget: ' + r.title) + ' (' + r.title + ', due ' + niceDue_(ymdCell_(r.due)) + ')';
-  const later = nextSendTime_();
-  if (later) queueNotice_(title, body, later.getTime());
-  else notify_(title, body);
+  const later = nextSendTime_(), topic = topicFor_(kidOf_(r));
+  if (later) queueNotice_(title, body, later.getTime(), topic);
+  else notifyTopic_(topic, title, body, 'books');
   return { ok: true, sendsAt: later ? later.toISOString() : null };
 }
 
@@ -1275,11 +1318,10 @@ function notify_(title, body, which) {
   });
 }
 
-/** Each person's own ntfy topic for the morning summary. The student's is the one she already has for homework. */
+/** Each person's own ntfy topic. The first kid keeps the homework topic they already have; everyone else gets their own. */
 function topicFor_(name) {
   const props = PropertiesService.getScriptProperties();
-  const person = CONFIG.PEOPLE.filter(function (x) { return x.name === name; })[0];
-  if (person && person.role === 'student') return props.getProperty('NTFY_TOPIC');
+  if (name && name === kids_()[0] && props.getProperty('NTFY_TOPIC')) return props.getProperty('NTFY_TOPIC');
   const key = 'NTFY_' + name.toUpperCase().replace(/[^A-Z0-9]/g, '');
   let t = props.getProperty(key);
   if (!t) { t = 'lamplight-' + name.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); props.setProperty(key, t); }
@@ -1344,7 +1386,7 @@ function morningSummary(dryRun) {
     }).join(' · '));
 
     if (p.role === 'student') {
-      const hw = rows_('Homework').filter(function (h) { return !bool_(h.done) && (bool_(h.missing) || ymdCell_(h.due) === todayStr || ymdCell_(h.due) === tomorrowStr); });
+      const hw = rows_('Homework').filter(function (h) { return kidOf_(h) === p.name && !bool_(h.done) && (bool_(h.missing) || ymdCell_(h.due) === todayStr || ymdCell_(h.due) === tomorrowStr); });
       if (hw.length) lines.push('📚 ' + hw.map(function (h) {
         return h.title + (bool_(h.missing) ? ' (missing)' : ymdCell_(h.due) === todayStr ? ' (today)' : ' (tomorrow)');
       }).join(' · '));
@@ -1449,10 +1491,10 @@ function billAlerts() {
   if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(function (k) { delete sent[k]; });
   props.setProperty('BILL_ALERTED', JSON.stringify(sent));
 }
-function queueNotice_(title, body, at) {
+function queueNotice_(title, body, at, topic) {
   const props = PropertiesService.getScriptProperties();
   const q = JSON.parse(props.getProperty('PENDING') || '[]');
-  q.push({ title: title, body: body, at: at });
+  q.push({ title: title, body: body, at: at, topic: topic || '' });
   props.setProperty('PENDING', JSON.stringify(q));
 }
 function hm_(s) { const p = s.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
@@ -2094,7 +2136,7 @@ function sendPending() {
   const q = JSON.parse(props.getProperty('PENDING') || '[]');
   if (!q.length) return;
   const now = Date.now(), keep = [];
-  q.forEach(function (n) { if (n.at <= now) notify_(n.title, n.body); else keep.push(n); });
+  q.forEach(function (n) { if (n.at > now) return keep.push(n); if (n.topic) notifyTopic_(n.topic, n.title, n.body, 'books'); else notify_(n.title, n.body); });
   props.setProperty('PENDING', JSON.stringify(keep));
 }
 
@@ -2113,9 +2155,12 @@ function eveningHomework() {
   if (!CONFIG.EVENING_HOMEWORK_REMINDER) return;
   const tomorrow = ymd_(new Date(Date.now() + 86400000));
   const due = rows_('Homework').filter(function (h) { return !bool_(h.done) && ymdCell_(h.due) === tomorrow; });
-  if (!due.length) return;
-  notify_(due.length === 1 ? '1 thing due tomorrow' : due.length + ' things due tomorrow',
-    due.map(function (h) { return h.title; }).join(', '));
+  kids_().forEach(function (kid) {
+    const mine = due.filter(function (h) { return kidOf_(h) === kid; });
+    if (!mine.length) return;
+    notifyTopic_(topicFor_(kid), mine.length === 1 ? '1 thing due tomorrow' : mine.length + ' things due tomorrow',
+      mine.map(function (h) { return h.title; }).join(', '), 'books');
+  });
 }
 
 function installTriggers_() {
@@ -2139,8 +2184,8 @@ function installTriggers_() {
 
 const SHEETS = {
   Bills: ['id', 'name', 'amount', 'due', 'autopay', 'repeats', 'paid', 'source', 'paidOn', 'eventId', 'created', 'payOn', 'grace', 'every'],
-  Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders'],
-  Classes: ['id', 'name', 'color'],
+  Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders', 'kid'],
+  Classes: ['id', 'name', 'color', 'kid'],
   Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],
   Meals: ['date', 'title', 'recipeId', 'by'],
   Stars: ['id', 'who', 'chore', 'day', 'status', 'stars', 'taskId', 'created', 'decided', 'by'],
@@ -2227,7 +2272,11 @@ function setup() {
   // Data sheet
   let ssId = props.getProperty('SHEET_ID'), ss;
   try { ss = ssId ? SpreadsheetApp.openById(ssId) : null; } catch (e) { ss = null; }
-  if (!ss) { ss = SpreadsheetApp.create(CONFIG.DATA_SHEET_NAME); props.setProperty('SHEET_ID', ss.getId()); }
+  if (!ss) {
+    let bound = null; try { bound = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
+    ss = bound || SpreadsheetApp.create(CONFIG.DATA_SHEET_NAME);    // a family that copied the Lamplight Sheet keeps its data in that Sheet
+    props.setProperty('SHEET_ID', ss.getId());
+  }
   Object.keys(SHEETS).forEach(function (name) {
     let sh = ss.getSheetByName(name);
     if (!sh) sh = ss.insertSheet(name);
@@ -2238,7 +2287,7 @@ function setup() {
     }
   });
   const blank = ss.getSheetByName('Sheet1');
-  if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
+  if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);   // only an empty one
 
   try { ensureStaples_(); } catch (e) { Logger.log('Staples list not created (is the Tasks service on?): ' + e); }
 
@@ -2284,9 +2333,8 @@ function printLinks() {
     if (who.role === 'board') Logger.log('BOARD (tablet / Fully Kiosk start URL):\n' + CONFIG.SITE_URL + q(k));
     else Logger.log(who.name.toUpperCase() + ' (open once on their phone, then Add to Home screen):\n' + CONFIG.SITE_URL + 'phone.html' + q(k));
   });
-  Logger.log('NTFY topic for the student\'s phone (ntfy app > + > subscribe): ' + PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'));
-  CONFIG.PEOPLE.filter(function (p) { return p.role !== 'student'; }).forEach(function (p) {
-    Logger.log('NTFY topic for ' + p.name + '\'s 7 am morning note: ' + topicFor_(p.name));
+  CONFIG.PEOPLE.forEach(function (p) {
+    Logger.log('NTFY topic for ' + p.name + '\'s phone (ntfy app > + > subscribe): ' + topicFor_(p.name));
   });
   Logger.log('NTFY topic for bill alerts on the parents\' phones: ' + PropertiesService.getScriptProperties().getProperty('NTFY_BILLS'));
 }
@@ -2366,3 +2414,204 @@ function testBoard() {
 
 /** Forces the board to pull fresh calendar and photo data on its next refresh. */
 function clearCache() { CacheService.getScriptCache().removeAll(['board', 'photos']); }
+
+/* ======================================================================
+   Family setup from the Sheet (no code editing)
+   A new family makes a copy of the Lamplight Sheet, opens it, and uses the Lamplight menu:
+     1. Set up my family: names and parent/child, then Lamplight makes the calendars, lists and keys.
+     2. Deploy once (the dialog shows exactly where to click), paste the web app address.
+     3. Their links and QR codes: the kitchen board, and each person's phone.
+   Everything they choose is saved in Script Properties (CONFIG_JSON), so this file never needs editing.
+   ====================================================================== */
+
+const PERSON_COLORS = ['#2C66D4', '#C43C6E', '#7A4CD0', '#D0481F', '#1E8A9A', '#8A6D1E', '#5B8C2A', '#B0457A', '#3D7DB8', '#9A4FB0'];
+const RESERVED_NAMES = /^(family|bills|holidays|board|countdowns|church|birthdays|everyone|anyone)$/i;
+
+/** Adds the Lamplight menu when the Sheet opens. */
+function onOpen() {
+  try {
+    SpreadsheetApp.getUi().createMenu('Lamplight')
+      .addItem('Set up my family', 'lamplightSetup')
+      .addItem('Show our links', 'lamplightLinks')
+      .addSeparator()
+      .addItem('Add or change people', 'lamplightSetup')
+      .addToUi();
+  } catch (e) { /* not opened from a Sheet */ }
+}
+
+function lamplightSetup() {
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(setupHtml_('setup')).setWidth(620).setHeight(640), 'Set up Lamplight');
+}
+function lamplightLinks() {
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(setupHtml_('links')).setWidth(620).setHeight(640), 'Lamplight links');
+}
+
+/** What the dialog starts with: the family as saved so far. */
+function getSetupState() {
+  const saved = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONFIG_JSON') || 'null');
+  const exec = execUrl_();
+  return {
+    configured: !!saved,
+    people: saved ? saved.PEOPLE.map(function (p) { return { name: p.name, role: p.role === 'parent' ? 'parent' : 'child' }; }) : [],
+    church: saved ? saved.CALENDARS.some(function (c) { return /^church$/i.test(c.name); }) : false,
+    forward: saved ? (saved.FORWARD_FROM || []).join('\n') : '',
+    exec: exec,
+    account: Session.getEffectiveUser().getEmail()
+  };
+}
+
+/** Step 1: saves the family and builds everything (safe to run again to add or rename people). */
+function saveFamilySetup(form) {
+  const seen = {};
+  const people = (form.people || []).map(function (p) {
+    return { name: clean_(p.name, 30).replace(/[^\w .'’-]/g, '').trim(), role: p.role === 'parent' ? 'parent' : 'student' };
+  }).filter(function (p) { return p.name; });
+  if (!people.length) throw new Error('Add at least one person.');
+  if (!people.some(function (p) { return p.role === 'parent'; })) throw new Error('Mark at least one person as a parent.');
+  people.forEach(function (p) {
+    if (RESERVED_NAMES.test(p.name)) throw new Error('“' + p.name + '” is used by Lamplight itself. Try a name like Mom, Dad, or a first name.');
+    if (seen[p.name.toLowerCase()]) throw new Error('Two people are named ' + p.name + '. Give each person a different name.');
+    seen[p.name.toLowerCase()] = true;
+  });
+
+  const props = PropertiesService.getScriptProperties();
+  const old = JSON.parse(props.getProperty('CONFIG_JSON') || 'null');
+  const colorOf = function (name, i) {     // keep a person's color when the family is changed later
+    const had = old && old.CALENDARS.filter(function (c) { return c.name === name; })[0];
+    return had ? had.color : PERSON_COLORS[i % PERSON_COLORS.length];
+  };
+  const calendars = people.map(function (p, i) { return { id: '', name: p.name, color: colorOf(p.name, i) }; })
+    .concat([{ id: 'primary', name: 'Family', color: '#178A62' }])
+    .concat(form.church ? [{ id: '', name: 'Church', color: '#A8670F' }] : [])
+    .concat([{ id: '', name: 'Bills', color: '#0F8A9A' }, { id: 'en.usa#holiday@group.v.calendar.google.com', name: 'Holidays', color: '#5B6B7C' }]);
+  const forward = String(form.forward || '').split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); })
+    .filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).slice(0, 20);
+
+  const cfg = old || {};
+  cfg.PEOPLE = people; cfg.CALENDARS = calendars; cfg.FORWARD_FROM = forward;
+  props.setProperty('CONFIG_JSON', JSON.stringify(cfg));
+  Object.keys(cfg).forEach(function (k) { CONFIG[k] = cfg[k]; });
+
+  // People taken off the list lose their link; everyone else keeps theirs.
+  const keys = keys_();
+  Object.keys(keys).forEach(function (k) { if (keys[k].role !== 'board' && !seen[keys[k].name.toLowerCase()]) delete keys[k]; });
+  Object.keys(keys).forEach(function (k) {                // a changed role (child → parent) takes effect on their link
+    const p = people.filter(function (x) { return x.name.toLowerCase() === keys[k].name.toLowerCase(); })[0];
+    if (p) keys[k].role = p.role;
+  });
+  props.setProperty('KEYS', JSON.stringify(keys));
+
+  setup();                                                 // sheets, calendars, photo folder, keys, triggers
+  return getSetupState();
+}
+
+/** Step 2: the deployed web app address. Returns the links. */
+function finishSetup(url) {
+  url = String(url || '').trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) throw new Error('That isn’t the web app address. It starts with https://script.google.com and ends with /exec.');
+  const props = PropertiesService.getScriptProperties();
+  const cfg = JSON.parse(props.getProperty('CONFIG_JSON') || '{}');
+  cfg.WEB_APP_URL = url; CONFIG.WEB_APP_URL = url;
+  props.setProperty('CONFIG_JSON', JSON.stringify(cfg));
+  return familyLinks();
+}
+
+function execUrl_() {
+  const u = CONFIG.WEB_APP_URL || (function () { try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; } })();
+  return /\/exec$/.test(u) ? u : '';
+}
+
+/** The board's link, each person's phone link, and their notification topic. */
+function familyLinks() {
+  const exec = execUrl_();
+  if (!exec) return { ok: false, needDeploy: true };
+  const keys = keys_(), q = function (k) { return '?api=' + encodeURIComponent(exec) + '&key=' + k; };
+  const out = { ok: true, board: '', people: [], bills: PropertiesService.getScriptProperties().getProperty('NTFY_BILLS') || '' };
+  Object.keys(keys).forEach(function (k) {
+    const who = keys[k];
+    if (who.role === 'board') out.board = CONFIG.SITE_URL + q(k);
+    else out.people.push({ name: who.name, role: who.role, link: CONFIG.SITE_URL + 'phone.html' + q(k), topic: topicFor_(who.name) });
+  });
+  const order = CONFIG.PEOPLE.map(function (p) { return p.name; });
+  out.people.sort(function (a, b) { return order.indexOf(a.name) - order.indexOf(b.name); });
+  return out;
+}
+
+/** Emails the links to this family account, so they're easy to open on each phone. */
+function emailFamilyLinks() {
+  const L = familyLinks();
+  if (!L.ok) throw new Error('Deploy first, then try again.');
+  const me = Session.getEffectiveUser().getEmail();
+  const body = ['Your Lamplight links. Each link is like a key: send each person only their own.', '',
+    'KITCHEN BOARD (the tablet\'s start page):', L.board, ''].concat(L.people.map(function (p) {
+      return p.name.toUpperCase() + ' (open on their phone, then Add to Home screen):\n' + p.link + '\n' +
+        'Notifications: install the ntfy app, tap +, and subscribe to: ' + p.topic + '\n';
+    })).concat(L.bills ? ['Bill alerts for parents (also in ntfy): ' + L.bills] : []).join('\n');
+  GmailApp.sendEmail(me, 'Your Lamplight links', body);
+  return me;
+}
+
+function setupHtml_(start) {
+  return '<!doctype html><html><head><base target="_top"><meta charset="utf-8">' +
+  '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>' +
+  '<style>' +
+  'body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2a37;margin:0;padding:4px 6px;font-size:15px;line-height:1.45}' +
+  'h2{font-size:18px;margin:6px 0 4px}p{margin:6px 0}.muted{color:#5b6573;font-size:13px}' +
+  '.row{display:grid;grid-template-columns:1fr 150px 32px;gap:8px;margin:6px 0}' +
+  'input,select,textarea{font:inherit;padding:8px 10px;border:1.5px solid #cfd6de;border-radius:10px;width:100%;box-sizing:border-box}' +
+  'button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:#e8ecf1;color:#1f2a37}' +
+  'button.go{background:#1f2a37;color:#fff}button.x{padding:6px;background:transparent;color:#8a94a1;font-size:18px}' +
+  'ol{padding-left:20px;margin:6px 0}li{margin:5px 0}code{background:#f1f3f6;padding:1px 5px;border-radius:5px}' +
+  '.err{color:#b4232c;font-weight:600;min-height:1.2em}.card{border:1.5px solid #e1e6ec;border-radius:12px;padding:10px 12px;margin:10px 0}' +
+  '.lnk{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center}.lnk input{font-size:12px}.qr{width:120px;height:120px}' +
+  '.step{display:none}.step.on{display:block}.bar{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}' +
+  '</style></head><body>' +
+
+  '<div class="step" id="s1">' +
+  '<h2>Who is in your family?</h2>' +
+  '<p class="muted">Use the names you call each other, like Mom, Dad, Grandma or first names. Parents see everything, including bills. Kids get homework, chores and chore stars.</p>' +
+  '<div id="people"></div><button id="addP">+ Add a person</button>' +
+  '<div class="card"><label><input type="checkbox" id="church" style="width:auto"> Add a Church calendar</label></div>' +
+  '<div class="card"><b>Forwarding emails into Lamplight (optional)</b><p class="muted">Everyday email addresses allowed to forward invitations and bills to this account. One per line.</p><textarea id="fwd" rows="3"></textarea></div>' +
+  '<p class="err" id="e1"></p><div class="bar"><button class="go" id="save">Set up Lamplight</button></div></div>' +
+
+  '<div class="step" id="s2">' +
+  '<h2>One last step: turn on the app</h2>' +
+  '<p>Lamplight made your calendars, lists and keys. Now publish it once so the board and phones can reach it:</p>' +
+  '<ol><li>In the menu above, open <b>Extensions › Apps Script</b>.</li>' +
+  '<li>Top right, click <b>Deploy › New deployment</b>.</li>' +
+  '<li>Click the gear next to "Select type" and choose <b>Web app</b>.</li>' +
+  '<li>Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then click <b>Deploy</b>. Allow access if Google asks.</li>' +
+  '<li>Copy the <b>Web app URL</b> (it ends in <code>/exec</code>) and paste it here:</li></ol>' +
+  '<input id="url" placeholder="https://script.google.com/macros/s/…/exec">' +
+  '<p class="err" id="e2"></p><div class="bar"><button id="back">Back</button><button class="go" id="fin">Show our links</button></div></div>' +
+
+  '<div class="step" id="s3">' +
+  '<h2>Your links</h2>' +
+  '<p class="muted">Each link works like a key. Send each person only their own, by text or by having them scan their code with their phone camera. On the phone, open it, then use <b>Add to Home screen</b>.</p>' +
+  '<div id="links"></div>' +
+  '<p class="muted" id="ntfyHelp">Phone notifications: install the free <b>ntfy</b> app, tap <b>+</b>, and subscribe to the topic under that person\'s name. On Android, set ntfy\'s battery use to Unrestricted.</p>' +
+  '<p class="err" id="e3"></p><div class="bar"><button id="mail">Email these to me</button><button id="edit">Change people</button><button class="go" onclick="google.script.host.close()">Done</button></div></div>' +
+
+  '<script>' +
+  'var START=' + JSON.stringify(start) + ',S=null;' +
+  'function $(i){return document.getElementById(i)}' +
+  'function show(n){["s1","s2","s3"].forEach(function(s,i){$(s).classList.toggle("on",i===n-1)})}' +
+  'function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}' +
+  'function row(p){var d=document.createElement("div");d.className="row";d.innerHTML=\'<input class="nm" placeholder="Name" value="\'+esc(p.name||"")+\'"><select class="rl"><option value="parent">Parent</option><option value="child">Child</option></select><button class="x" title="Remove">✕</button>\';d.querySelector(".rl").value=p.role||"child";d.querySelector(".x").onclick=function(){d.remove()};$("people").appendChild(d)}' +
+  'function fail(id){return function(e){$(id).textContent=(e&&e.message)||String(e);busy(false)}}' +
+  'function busy(on){document.querySelectorAll("button").forEach(function(b){b.disabled=on})}' +
+  '$("addP").onclick=function(){row({role:"child"})};' +
+  '$("save").onclick=function(){var ppl=[].map.call(document.querySelectorAll(".row"),function(r){return{name:r.querySelector(".nm").value,role:r.querySelector(".rl").value}});$("e1").textContent="";$("save").textContent="Setting up… (about a minute)";busy(true);' +
+  'google.script.run.withSuccessHandler(function(st){S=st;busy(false);$("save").textContent="Set up Lamplight";if(st.exec){$("url").value=st.exec}show(2)}).withFailureHandler(function(e){$("save").textContent="Set up Lamplight";fail("e1")(e)}).saveFamilySetup({people:ppl,church:$("church").checked,forward:$("fwd").value})};' +
+  '$("back").onclick=function(){show(1)};$("edit").onclick=function(){show(1)};' +
+  '$("fin").onclick=function(){$("e2").textContent="";busy(true);google.script.run.withSuccessHandler(links).withFailureHandler(fail("e2")).finishSetup($("url").value)};' +
+  '$("mail").onclick=function(){busy(true);google.script.run.withSuccessHandler(function(m){busy(false);$("e3").style.color="#178A62";$("e3").textContent="Sent to "+m+"."}).withFailureHandler(fail("e3")).emailFamilyLinks()};' +
+  'function card(title,sub,link){var c=document.createElement("div");c.className="card lnk";c.innerHTML=\'<div class="qr"></div><div><b>\'+esc(title)+\'</b><div class="muted">\'+sub+\'</div><input readonly value="\'+esc(link)+\'" onclick="this.select()"></div>\';$("links").appendChild(c);try{new QRCode(c.querySelector(".qr"),{text:link,width:120,height:120,correctLevel:QRCode.CorrectLevel.L})}catch(e){}}' +
+  'function links(L){busy(false);if(!L.ok){show(2);return}$("links").innerHTML="";card("Kitchen board","The tablet\\u2019s start page (in Fully Kiosk: Start URL). Long link? Make a tinyurl of it.",L.board);' +
+  'L.people.forEach(function(p){card(p.name,(p.role==="parent"?"Parent":"Child")+" phone \\u00b7 ntfy topic: <code>"+esc(p.topic)+"</code>",p.link)});show(3)}' +
+  'google.script.run.withSuccessHandler(function(st){S=st;$("church").checked=st.church;$("fwd").value=st.forward;' +
+  '(st.people.length?st.people:[{name:"Mom",role:"parent"},{name:"Dad",role:"parent"},{name:"",role:"child"}]).forEach(row);' +
+  'if(START==="links"){if(!st.configured){show(1);return}google.script.run.withSuccessHandler(links).familyLinks()}else show(1)}).getSetupState();' +
+  '</script></body></html>';
+}
