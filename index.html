@@ -134,6 +134,7 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .ab-say .mic{ width:62px; height:62px; border-radius:50%; background:var(--gold); color:#1D2B3A; display:grid; place-items:center; flex:none; }
 .ab-say .mic.listening{ animation:pulse 1s infinite; }
 .ab-hint{ color:var(--ink-2); margin:.5rem 0 0; }
+.ab-preview{ margin:.45rem 0 0; font-weight:700; font-size:1.1rem; color:var(--ink); }
 .tools #openAdd{ font-weight:800; }
 
 .item .edit-it{ margin-left:auto; padding:.35rem .7rem; border-radius:10px; color:var(--ink-2); font-size:1.15rem; }
@@ -745,6 +746,7 @@ body.photo-mode .amb-corner{ display:block; }
         <input type="text" id="abText" autocomplete="off">
       </div>
       <p class="ab-hint" id="abHint"></p>
+      <p class="ab-preview" id="abPreview" hidden></p>
       <div class="f" id="abWhoWrap"><span id="abWhoLbl">Whose calendar</span><div class="pick" id="abWho"></div></div>
       <div class="f-row" id="abChoreRow">
         <label class="f">Day<input type="date" id="abDate"></label>
@@ -1813,11 +1815,67 @@ function renderAdd(){
   if (!opts.some(o => o.v === abWho)) abWho = ev ? (opts.find(o => /^family$/i.test(o.l)) || opts[0] || {}).v : hwk ? (opts[0] || {}).v : "";
   $("abWho").innerHTML = opts.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === abWho}">${esc(o.l)}</button>`).join("");
   document.querySelectorAll("#abRepeat button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === abRepeat)));
+  renderAbPreview();
 }
 $("openAdd").addEventListener("click", () => { $("abText").value = ""; $("abErr").textContent = ""; $("abDate").value = ymd(new Date()); abRepeat = ""; renderAdd(); openSheet("addBoard"); });
 $("abKind").addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; abKind = b.dataset.k; abWho = null; renderAdd(); });
 $("abWho").addEventListener("click", ev => { const b = ev.target.closest("[data-w]"); if (!b) return; abWho = b.dataset.w; renderAdd(); });
 $("abRepeat").addEventListener("click", ev => { const b = ev.target.closest("[data-r]"); if (!b) return; abRepeat = b.dataset.r; renderAdd(); });
+
+/* Reads the day and time out of an event the way people say it ("Dentist Tuesday 8-9am", "pickup 12/9 at 4:45").
+   A weekday always means the NEXT one, never one that already went by. The board sends exactly what it shows. */
+function parseEventText(text){
+  let rest = " " + text.trim() + " ", date = null, h = null, m = 0, eh = null, em = 0;
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const plus = n => { const d = new Date(t0); d.setDate(d.getDate() + n); return d; };
+  const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], " "); return x; };
+  let x;
+  if ((x = take(/\s(today|tonight)\s/i))) date = t0;
+  else if ((x = take(/\stomorrow\s/i))) date = plus(1);
+  else if ((x = take(/\s(?:on\s+)?(?:this\s+|next\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?\s/i))){
+    const want = ["sun","mon","tue","wed","thu","fri","sat"].findIndex(d => x[1].toLowerCase().startsWith(d));
+    date = plus(((want - t0.getDay() + 7) % 7) || 7);
+  } else if ((x = take(/\s(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s/i))){
+    const mo = MONSHORT.findIndex(s => s.toLowerCase() === x[1].toLowerCase().slice(0, 3));
+    date = new Date(t0.getFullYear(), mo, Number(x[2]));
+    if (date < t0) date = new Date(t0.getFullYear() + 1, mo, Number(x[2]));
+  } else if ((x = take(/\s(?:on\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s/))){
+    let y = x[3] ? Number(x[3]) : t0.getFullYear(); if (y < 100) y += 2000;
+    date = new Date(y, Number(x[1]) - 1, Number(x[2]));
+    if (!x[3] && date < t0) date = new Date(y + 1, Number(x[1]) - 1, Number(x[2]));
+  }
+  const ampm = (hh, p) => { p = (p || "").toLowerCase(); if (p.startsWith("p") && hh < 12) return hh + 12; if (p.startsWith("a") && hh === 12) return 0; return hh; };
+  if ((x = take(/\s(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:-|–|to|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s/i))){
+    const p2 = x[6] || "", p1 = x[3] || p2;
+    h = ampm(Number(x[1]), p1); m = Number(x[2] || 0); eh = ampm(Number(x[4]), p2); em = Number(x[5] || 0);
+    if (!p1 && !p2 && h >= 1 && h <= 6){ h += 12; if (eh <= 11) eh += 12; }
+    if (!x[3] && p2.toLowerCase().startsWith("p") && h < 12 && h + 12 <= eh) h += 12;
+  }
+  else if ((x = take(/\s(?:at\s+)?noon\s/i))){ h = 12; m = 0; }
+  if (h === null && ((x = take(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\s/i)) || (x = take(/\sat\s+(\d{1,2})(?::(\d{2}))?\s/i)))){
+    h = Number(x[1]); m = Number(x[2] || 0);
+    const p = (x[3] || "").toLowerCase();
+    if (p.startsWith("p") && h < 12) h += 12;
+    else if (p.startsWith("a") && h === 12) h = 0;
+    else if (!p && h >= 1 && h <= 6) h += 12;
+  }
+  if (/\btonight\b/i.test(text) && h !== null && h < 12) h += 12;
+  let title = rest.replace(/\s(at|on)\s*$/i, " ").replace(/\s+/g, " ").trim();
+  title = title ? title[0].toUpperCase() + title.slice(1) : "";
+  const day = date || t0;
+  if (h !== null && eh === null){ eh = (h + 1) % 24; em = m; }
+  const hm = (a, b) => `${pad(a)}:${pad(b)}`;
+  return { title, date: ymd(day), allDay: h === null, start: h === null ? "" : hm(h, m), end: h === null ? "" : hm(eh, em),
+           label: day.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
+                  + (h === null ? ", all day" : `, ${fmtTime(new Date(2000, 0, 1, h, m))} to ${fmtTime(new Date(2000, 0, 1, eh, em))}`) };
+}
+function renderAbPreview(){
+  const el = $("abPreview"), text = $("abText").value.trim();
+  if (abKind !== "event" || !text){ el.hidden = true; return; }
+  const p = parseEventText(text);
+  el.textContent = `Will add: ${p.title || text} · ${p.label}`; el.hidden = false;
+}
+$("abText").addEventListener("input", renderAbPreview);
 
 /* Understands things like "add milk to the shopping list", "chore for Willow clean the bunny cage every day",
    "Willow dentist Tuesday at 3". */
@@ -1864,9 +1922,19 @@ $("abSave").addEventListener("click", async () => {
   $("abSave").disabled = true; $("abErr").textContent = "";
   try{
     if (abKind === "event"){
-      const r = await post({ action: "addEvent", calendarId: abWho, text });
+      const p = parseEventText(text);
+      const r = await post({ action: "addEvent", calendarId: abWho, text, title: p.title || text, date: p.date, allDay: p.allDay, start: p.start, end: p.end });
       if (r && r.ok === false) throw new Error(r.error);
-      boardToast(`Added to ${calMap()[abWho]?.name || "the"} calendar.`); setTimeout(() => loadBoard(true), 1500);
+      // Say exactly what Google made and where, so a surprise date or time is obvious.
+      const ev = r && r.event, calName = calMap()[abWho]?.name || "the";
+      let when = "";
+      if (ev && ev.start){
+        const st = new Date(ev.start);
+        when = ev.allDay ? " " + st.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
+                         : " " + st.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + " at " + fmtTime(st);
+      }
+      boardToast(ev ? `Added “${ev.title}”${when}, ${calName} calendar.` : `Added to ${calName} calendar.`);
+      setTimeout(() => loadBoard(true), 1500);
     } else if (abKind === "chore"){
       const r = await post({ action: "addChore", title: text, person: abWho, date: $("abDate").value, repeat: abRepeat });
       if (r && r.ok === false) throw new Error(r.error);
@@ -2937,7 +3005,7 @@ function closeSheet(id){
 }
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheet(b.closest(".setup").id)));
 let boardToastT;
-function boardToast(t){ const el = $("boardToast"); el.textContent = t; el.classList.add("on"); clearTimeout(boardToastT); boardToastT = setTimeout(() => el.classList.remove("on"), 3200); }
+function boardToast(t){ const el = $("boardToast"); el.textContent = t; el.classList.add("on"); clearTimeout(boardToastT); boardToastT = setTimeout(() => el.classList.remove("on"), 5000); }
 
 /* ===================== Kitchen timers ===================== */
 /* Saved with their end times, so a reload or a trip to another app doesn't lose them. */

@@ -1,6 +1,6 @@
 // Lamplight service worker: keeps the page itself available offline.
 // Calendar and weather data are cached by the page, not here.
-const CACHE = 'lamplight-v34';
+const CACHE = 'lamplight-v35';
 const SHELL = ['./', './index.html', './phone.html', './phone-manifest.json', './recipes.json', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -22,7 +22,8 @@ self.addEventListener('fetch', e => {
   // The board's own files: network first so updates arrive, cache when offline.
   if (url.origin === location.origin) {
     e.respondWith(
-      fetch(e.request)
+      // no-cache: always ask GitHub whether the file changed, instead of using a copy up to 10 minutes old.
+      fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
         .catch(() => caches.match(e.request, { ignoreSearch: true }))
     );
