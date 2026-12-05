@@ -2,11 +2,8 @@
   "timeZone": "America/New_York",
   "dependencies": {
     "enabledAdvancedServices": [
-      {
-        "userSymbol": "Tasks",
-        "version": "v1",
-        "serviceId": "tasks"
-      }
+      { "userSymbol": "Tasks", "version": "v1", "serviceId": "tasks" },
+      { "userSymbol": "Drive", "version": "v3", "serviceId": "drive" }
     ]
   },
   "webapp": {
