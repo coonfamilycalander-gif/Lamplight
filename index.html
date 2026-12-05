@@ -785,7 +785,7 @@ body.photo-mode .amb-corner{ display:block; }
   <div class="setup-card">
     <header class="setup-head"><h2 id="abTitle">Add</h2><button class="btn ghost" data-close>Close</button></header>
     <div class="setup-body">
-      <div class="pick big" id="abKind"><button type="button" data-k="event">Event</button><button type="button" data-k="chore">Chore or to-do</button><button type="button" data-k="shop">Shopping</button><button type="button" data-k="hw">Homework</button><button type="button" data-k="cd">Countdown</button><button type="button" data-k="note">Note</button><button type="button" data-k="sched">Schedule</button></div>
+      <div class="pick big" id="abKind"><button type="button" data-k="event">Event</button><button type="button" data-k="chore">Chore or to-do</button><button type="button" data-k="shop">Shopping</button><button type="button" data-k="hw">Homework</button><button type="button" data-k="cd">Countdown</button><button type="button" data-k="meal">Meal</button><button type="button" data-k="note">Note</button><button type="button" data-k="sched">Schedule</button></div>
       <div class="ab-say" id="abSay">
         <button class="mic" id="abMic" aria-label="Say it"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <input type="text" id="abText" autocomplete="off">
@@ -797,6 +797,11 @@ body.photo-mode .amb-corner{ display:block; }
         <div class="f-row"><label class="f">Put before each name (optional)<input type="text" id="abPrefix" placeholder="Cheer" autocomplete="off"></label>
           <div class="f"><span>&nbsp;</span><button type="button" class="btn ghost" id="abFind">Find dates</button></div></div>
         <div id="abFound"></div>
+      </div>
+      <div id="abMealWrap" hidden>
+        <div class="f-row"><div class="f">Which meal<div class="pick" id="abMealWhich"><button type="button" data-w="lunch">🥪 Lunch</button><button type="button" data-w="dinner">🍽 Dinner</button></div></div>
+          <label class="f">Day<input type="date" id="abMealDate"></label></div>
+        <div class="f" id="abMealRecWrap">Or pick a recipe<div class="pick" id="abMealRec"></div></div>
       </div>
       <div class="f" id="abPinWrap" hidden>Keep it up<div class="pick" id="abPin"><button type="button" data-p="">For a day</button><button type="button" data-p="1">Until removed</button></div></div>
       <div class="f" id="abKidWrap" hidden>Whose homework<div class="pick" id="abKid"></div></div>
@@ -1872,7 +1877,7 @@ document.addEventListener("click", ev => {
 });
 
 /* ===================== Add from the board: an event, a chore, or shopping — typed or said ===================== */
-let abKind = "event", abWho = null, abRepeat = "", abPinned = "", impRows = [], abKid = "";
+let abKind = "event", abWho = null, abRepeat = "", abPinned = "", impRows = [], abKid = "", abMeal = "dinner", abMealRecipe = "";
 function people(){ return Object.values(calMap()).filter(c => !c.missing && !/^(bills|holidays|church|countdowns)/i.test(c.name)).map(c => c.name); }
 function renderAdd(){
   document.querySelectorAll("#abKind button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === abKind)));
@@ -1896,7 +1901,18 @@ function renderAdd(){
   if (!opts.some(o => o.v === abWho)) abWho = ev ? (opts.find(o => /^family$/i.test(o.l)) || opts[0] || {}).v : hwk ? (opts[0] || {}).v : "";
   $("abWho").innerHTML = opts.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === abWho}">${esc(o.l)}</button>`).join("");
   document.querySelectorAll("#abRepeat button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === abRepeat)));
-  const nt = abKind === "note", sc = abKind === "sched";
+  const nt = abKind === "note", sc = abKind === "sched", ml = abKind === "meal";
+  $("abMealWrap").hidden = !ml;
+  if (ml){
+    $("abText").placeholder = abMeal === "lunch" ? "Sandwiches, soup, leftovers…" : "Tacos, leftovers, pizza night…";
+    $("abHint").textContent = "Type it, say it, or pick a recipe. It shows on that day of the week.";
+    $("abWhoWrap").hidden = true;
+    if (!$("abMealDate").value) $("abMealDate").value = ymd(new Date());
+    document.querySelectorAll("#abMealWhich button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.w === abMeal)));
+    const rs = (recipes || []).slice(0, 24);
+    $("abMealRecWrap").hidden = !rs.length;
+    $("abMealRec").innerHTML = rs.map(r => `<button type="button" data-rid="${esc(r.id || r.title)}" aria-pressed="${(r.id || r.title) === abMealRecipe}">${esc(r.title)}</button>`).join("");
+  }
   $("abSay").hidden = sc; $("abImport").hidden = !sc; $("abPinWrap").hidden = !nt;
   if (nt){ $("abText").placeholder = "Took the dog out"; $("abHint").textContent = "It shows on the board and pings everyone’s phone. It clears after a day unless you keep it up."; $("abWhoWrap").hidden = true; }
   if (sc){ $("abHint").textContent = "Paste a schedule, tap Find dates, check what it found, then add them all at once."; }
@@ -1906,6 +1922,15 @@ function renderAdd(){
   renderAbPreview();
 }
 $("abKid").addEventListener("click", e => { const b = e.target.closest("[data-kid]"); if (!b) return; abKid = b.dataset.kid; abWho = null; renderAdd(); });
+$("abMealWhich").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (!b) return; abMeal = b.dataset.w; renderAdd(); });
+$("abMealRec").addEventListener("click", e => {
+  const b = e.target.closest("[data-rid]"); if (!b) return;
+  abMealRecipe = abMealRecipe === b.dataset.rid ? "" : b.dataset.rid;
+  const r = (recipes || []).find(x => (x.id || x.title) === abMealRecipe);
+  if (r) $("abText").value = r.title;
+  renderAdd();
+});
+$("abKind").addEventListener("click", async e => { if (e.target.closest('[data-k="meal"]') && !recipes){ try{ await loadRecipes(); }catch(err){} renderAdd(); } });
 $("abPin").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; abPinned = b.dataset.p; renderAdd(); });
 
 /* ===================== Schedule import: pasted text or a screenshot's words → events to review ===================== */
@@ -2014,7 +2039,7 @@ async function saveImport(){
   }catch(err){ $("abErr").textContent = err.message || "That didn’t save. Try again."; }
   $("abSave").disabled = false;
 }
-$("openAdd").addEventListener("click", () => { $("abText").value = ""; $("abErr").textContent = ""; $("abDate").value = ymd(new Date()); abRepeat = ""; abPinned = ""; renderAdd(); openSheet("addBoard"); });
+$("openAdd").addEventListener("click", () => { $("abText").value = ""; $("abErr").textContent = ""; $("abDate").value = ymd(new Date()); $("abMealDate").value = ymd(new Date()); abRepeat = ""; abPinned = ""; abMealRecipe = ""; renderAdd(); openSheet("addBoard"); });
 $("abKind").addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; abKind = b.dataset.k; abWho = null; renderAdd(); });
 $("abWho").addEventListener("click", ev => { const b = ev.target.closest("[data-w]"); if (!b) return; abWho = b.dataset.w; renderAdd(); });
 $("abRepeat").addEventListener("click", ev => { const b = ev.target.closest("[data-r]"); if (!b) return; abRepeat = b.dataset.r; renderAdd(); });
@@ -2080,6 +2105,22 @@ function understand(said){
   let t = said.trim();
   const shop = t.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the\s+)?(?:shopping|grocery)(?:\s+list)?\.?$/i);
   if (shop){ abKind = "shop"; return shop[1]; }
+  const ml = t.match(/^(?:(?:add|plan|set)\s+)?(lunch|dinner)\s*(?:is|for|:)?\s+(.+)$/i) || t.match(/^(.+?)\s+for\s+(lunch|dinner)\b(.*)$/i);
+  if (ml){
+    abKind = "meal";
+    let which, what;
+    if (/^(lunch|dinner)$/i.test(ml[1])){ which = ml[1].toLowerCase(); what = ml[2]; } else { which = ml[2].toLowerCase(); what = ml[1] + " " + (ml[3] || ""); }
+    abMeal = which;
+    const day = what.match(/\b(today|tonight|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+    if (day){
+      const d = new Date(), w = day[1].toLowerCase();
+      if (w === "tomorrow") d.setDate(d.getDate() + 1);
+      else if (w !== "today" && w !== "tonight"){ const want = DAYNAMES.map(x => x.toLowerCase()).indexOf(w); d.setDate(d.getDate() + ((want - d.getDay() + 7) % 7 || 7)); }
+      $("abMealDate").value = ymd(d); what = what.replace(new RegExp("\\s*(on\\s+)?" + day[1] + "\\b", "i"), "");
+    }
+    what = what.replace(/[.\s]+$/, "").trim();
+    return what ? what[0].toUpperCase() + what.slice(1) : "";
+  }
   const note = t.match(/^(?:(?:leave|add|post|put up)\s+(?:a\s+)?)?note\b[:,]?\s*(?:that\s+|saying\s+)?(.+)$/i);
   if (note){ abKind = "note"; const x = note[1].trim(); return x[0].toUpperCase() + x.slice(1).replace(/[.\s]+$/, ""); }
   if (/^(?:add\s+(?:a\s+)?)?chore\b/i.test(t) || /\bchore\b/i.test(t)){ abKind = "chore"; t = t.replace(/^(?:add\s+(?:a\s+)?)?chore\s*(?:for\s+)?/i, ""); }
@@ -2144,6 +2185,11 @@ $("abSave").addEventListener("click", async () => {
       const r = await post({ action: "hwAdd", item });
       getHomework().items.push({ ...item, id: (r.item && r.item.id) || "n" + Date.now(), done: false, missing: false });
       renderWeek(); boardToast(`Homework added for ${abKid || "your student"}, due ${shortDay(item.due)}.`);
+    } else if (abKind === "meal"){
+      const day = $("abMealDate").value || ymd(new Date());
+      const r = (recipes || []).find(x => (x.id || x.title) === abMealRecipe && x.title === text);
+      await setMeal(day, abMeal, text, r && r.id ? r.id : "");
+      boardToast(`${text} is ${abMeal} ${day === ymd(new Date()) ? "today" : "on " + shortDay(day)}.`);
     } else if (abKind === "note"){
       const r = await post({ action: "noteAdd", text, pinned: !!abPinned });
       if (r && r.ok === false) throw new Error(r.error);
@@ -2178,23 +2224,37 @@ $("week").addEventListener("click", async ev => {
 });
 
 /* Dinner plan: a line at the bottom of each day; tap to plan or change it. */
-function mealFor(day){ return (board?.meals || []).find(m => m.date === ymd(day)); }
+/* Meals: one lunch and one dinner per day, shown only once they're planned
+   (from + Add › Meal, a recipe's "Plan as a meal", or tapping a date on the week). */
+const mealKind = m => m.meal === "lunch" ? "lunch" : "dinner";
+function mealFor(day, which = "dinner"){ return (board?.meals || []).find(m => m.date === ymd(day) && mealKind(m) === which); }
+const MEAL_ICON = { lunch: "🥪", dinner: "🍽" };
 function mealHTML(day){
-  const m = mealFor(day);
-  if (!m && !S.showDinner) return "";          // plan one from the day (tap its date) or from a recipe
-  return `<button class="meal${m ? "" : " empty"}" data-meal="${ymd(day)}">🍽 ${m ? esc(m.title) : "Dinner?"}</button>`;
+  const l = mealFor(day, "lunch"), d = mealFor(day, "dinner"), k = ymd(day);
+  let out = l ? `<button class="meal" data-meal="${k}" data-which="lunch">🥪 ${esc(l.title)}</button>` : "";
+  out += d ? `<button class="meal" data-meal="${k}" data-which="dinner">🍽 ${esc(d.title)}</button>`
+           : S.showDinner ? `<button class="meal empty" data-meal="${k}" data-which="dinner">🍽 Dinner?</button>` : "";
+  return out;
+}
+/* Saves a meal for a day (blank title clears it). */
+async function setMeal(day, which, title, recipeId){
+  board.meals = (board.meals || []).filter(x => !(x.date === day && mealKind(x) === which));
+  if (title) board.meals.push({ date: day, title, recipeId: recipeId || "", meal: which });
+  renderWeek();
+  if (!DEMO) await post({ action: "mealSet", date: day, title: title || "", recipeId: recipeId || "", meal: which });
 }
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-meal]"); if (!el || !(el.closest("#week") || el.closest("#daySheet"))) return;
   if (el.closest("#daySheet")) closeSheet("daySheet");
-  const day = el.dataset.meal, m = (board?.meals || []).find(x => x.date === day);
+  const day = el.dataset.meal, which = el.dataset.which === "lunch" ? "lunch" : "dinner", Which = which === "lunch" ? "Lunch" : "Dinner";
+  const m = (board?.meals || []).find(x => x.date === day && mealKind(x) === which);
   await loadRecipes();
   const opts = [{ v: "", l: "Something else" }].concat(recipes.slice(0, 40).map((r, i) => ({ v: String(i), l: r.title })));
   const dt = ymdDate(day), curIdx = m && m.recipeId ? recipes.findIndex(r => r.id === m.recipeId) : -1;
-  openMiniB({ title: `Dinner, ${DAYNAMES[dt.getDay()]} ${MONSHORT[dt.getMonth()]} ${dt.getDate()}`, focus: !m,
-    fields: [{ id: "t", label: "What’s for dinner?", value: m ? m.title : "", placeholder: "Tacos, leftovers, pizza night…" },
+  openMiniB({ title: `${Which}, ${DAYNAMES[dt.getDay()]} ${MONSHORT[dt.getMonth()]} ${dt.getDate()}`, focus: !m,
+    fields: [{ id: "t", label: `What’s for ${which}?`, value: m ? m.title : "", placeholder: which === "lunch" ? "Sandwiches, soup, leftovers…" : "Tacos, leftovers, pizza night…" },
              { id: "r", label: "Or pick a recipe", type: "chips", value: curIdx >= 0 ? String(curIdx) : "", options: opts }],
-    saveLabel: "Save dinner",
+    saveLabel: `Save ${which}`,
     extra: { label: "Add ingredients to Shopping", run: async v => {
       const r = v.r !== "" ? recipes[Number(v.r)] : null;
       if (!r || !r.ingredients || !r.ingredients.length) throw new Error("Pick a recipe first.");
@@ -2203,11 +2263,10 @@ document.addEventListener("click", async e => {
     onPick: (f, v) => { if (f === "r" && v !== "" && !$("mb-t").value.trim()) $("mb-t").value = recipes[Number(v)].title; },
     onSave: async v => {
       const r = v.r !== "" ? recipes[Number(v.r)] : null, title = v.t || (r ? r.title : "");
-      if (!title) throw new Error("Type what’s for dinner, or pick a recipe.");
-      board.meals = (board.meals || []).filter(x => x.date !== day).concat({ date: day, title, recipeId: r && r.id ? r.id : "" }); renderWeek();
-      if (!DEMO) await post({ action: "mealSet", date: day, title, recipeId: r && r.id ? r.id : "" }); },
-    onDelete: m ? async () => { board.meals = board.meals.filter(x => x.date !== day); renderWeek(); if (!DEMO) await post({ action: "mealSet", date: day, title: "" }); } : null,
-    deleteLabel: "Clear", confirm: "Clear this dinner?" });
+      if (!title) throw new Error(`Type what’s for ${which}, or pick a recipe.`);
+      await setMeal(day, which, title, r && r.id ? r.id : ""); },
+    onDelete: m ? async () => { await setMeal(day, which, ""); } : null,
+    deleteLabel: "Clear", confirm: `Clear this ${which}?` });
 });
 
 function timeLabel(e, dayStart, detailed){
@@ -2465,8 +2524,8 @@ function renderGlance(){
   }), "Nothing due today or tomorrow."));
   const notes = board?.notes || [];
   if (notes.length) parts.push(sec("Notes", notes.map(n => `<div class="gi"><i></i><span>${esc(n.text)}${n.by ? ` <small style="color:var(--ink-2)">· ${esc(n.by)}</small>` : ""}</span></div>`), ""));
-  const m = mealFor(today);
-  if (m) parts.push(sec("Dinner", [`<div class="gi"><i></i><span>🍽 ${esc(m.title)}</span></div>`], ""));
+  const meals = ["lunch", "dinner"].map(w => [w, mealFor(today, w)]).filter(x => x[1]);
+  if (meals.length) parts.push(sec("Meals", meals.map(([w, m]) => `<div class="gi"><i></i><b>${w === "lunch" ? "Lunch" : "Dinner"}</b><span>${MEAL_ICON[w]} ${esc(m.title)}</span></div>`), ""));
   const st = board?.stars;
   if (st && st.on && st.kids && st.kids.length) parts.push(sec("Chore stars", st.kids.map(k => `<div class="gi"><i></i><span>⭐ ${esc(k.name)}: ${k.total} of ${st.goal || 20}${k.today ? ` <small style="color:var(--ink-2)">· ${k.today} today</small>` : ""}</span></div>`)
     .concat((st.pending || []).length ? [`<p class="none">${st.pending.length} waiting for a parent’s OK</p>`] : []), ""));
@@ -2853,7 +2912,7 @@ function openRecipe(i){
       <div style="flex:1"><h2>${esc(r.title)}</h2><div class="meta">${esc([r.time, r.serves ? `serves ${r.serves}` : ""].filter(Boolean).join(", "))}</div></div>
       ${youTubeId(r.video) ? `<button class="btn" id="recVideo">Watch video</button>` : ""}
       ${r.saved ? `<button class="btn" id="recEdit">Edit</button>` : ""}
-      <button class="btn" id="recDinner">🍽 Plan for dinner</button>
+      <button class="btn" id="recDinner">🍽 Plan as a meal</button>
     </div>
     <div class="rec-body">
       <section>
@@ -2874,11 +2933,11 @@ function openRecipe(i){
 document.addEventListener("click", e => {
   if (!e.target.closest("#recDinner")) return;
   const r = recipes[openRecipeIndex]; if (!r) return;
-  openMiniB({ title: `${r.title} for dinner`, fields: [{ id: "d", label: "Which day?", type: "date", value: ymd(new Date()) }], saveLabel: "Plan it",
-    onSave: async v => { const day = v.d || ymd(new Date());
-      board.meals = (board.meals || []).filter(x => x.date !== day).concat({ date: day, title: r.title, recipeId: r.id || "" }); renderWeek();
-      if (!DEMO) await post({ action: "mealSet", date: day, title: r.title, recipeId: r.id || "" });
-      boardToast(`${r.title} is dinner on ${shortDay(day)}.`); } });
+  openMiniB({ title: `Plan ${r.title}`, fields: [{ id: "d", label: "Which day?", type: "date", value: ymd(new Date()) },
+      { id: "w", label: "For", type: "chips", value: "dinner", options: [{ v: "lunch", l: "🥪 Lunch" }, { v: "dinner", l: "🍽 Dinner" }] }], saveLabel: "Plan it",
+    onSave: async v => { const day = v.d || ymd(new Date()), which = v.w === "lunch" ? "lunch" : "dinner";
+      await setMeal(day, which, r.title, r.id || "");
+      boardToast(`${r.title} is ${which} ${day === ymd(new Date()) ? "today" : "on " + shortDay(day)}.`); } });
 });
 document.addEventListener("click", e => {
   if (!e.target.closest("#recEdit")) return;
@@ -3307,14 +3366,15 @@ $("monthGrid").addEventListener("click", e => {
 });
 /* One day's details: everything on it, and its dinner (plan one here). Opened from the month, or a date on the week. */
 function openDayDetail(day, evs){
-  const cals = calMap(), m = mealFor(day);
+  const cals = calMap(), lu = mealFor(day, "lunch"), m = mealFor(day, "dinner");
   $("dayTitle").textContent = `${DAYNAMES[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}`;
   $("dayList").innerHTML = (evs.length ? evs.map(ev => {
     const c = cals[ev.calKey] || {}, s0 = new Date(ev.start), e0 = new Date(ev.end);
     return `<div class="row" style="--c:${c.color || "#888"}"${ev.id && !ev.task ? ` data-ev="${esc(ev.id)}" role="button" tabindex="0"` : ""}><span class="t">${ev.allDay ? "All day" : timeRange(s0, e0)}</span>
       <div><div class="w"><i></i><span>${esc(decorate(maskTitle(ev.title)))}</span></div><div class="l">${esc(c.name || "")}${ev.location ? ", " + esc(ev.location) : ""}</div></div></div>`;
   }).join("") : `<p class="empty">Nothing on the calendar.</p>`)
-    + `<button class="btn day-plan" data-meal="${ymd(day)}">🍽 ${m ? "Dinner: " + esc(m.title) : "Plan dinner"}</button>`;
+    + `<div class="day-plan" style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn" data-meal="${ymd(day)}" data-which="lunch">🥪 ${lu ? "Lunch: " + esc(lu.title) : "Plan lunch"}</button>`
+    + `<button class="btn" data-meal="${ymd(day)}" data-which="dinner">🍽 ${m ? "Dinner: " + esc(m.title) : "Plan dinner"}</button></div>`;
   openSheet("daySheet");
 }
 $("week").addEventListener("click", e => {
