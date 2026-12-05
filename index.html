@@ -224,7 +224,7 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .free{ margin:.2rem .3rem; color:var(--ink-3); font-size:1rem; }
 
 /* Footer */
-.foot{ grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:.4rem .85rem; font-size:.98rem; padding:0 .3rem; }
+.foot{ grid-column:1 / -1; display:flex; align-items:center; flex-wrap:nowrap; gap:.4rem .85rem; min-width:0; overflow:hidden; font-size:.98rem; padding:0 .3rem; }
 .who{ display:flex; align-items:center; gap:.45rem; font-weight:700; }
 .who i{ width:.85rem; height:.85rem; border-radius:50%; background:var(--c); }
 .status{ margin-left:auto; color:var(--ink-2); font-size:.92rem; padding:.3rem .2rem; }
@@ -233,7 +233,12 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .tools{ display:flex; gap:4px; padding:4px; border-radius:14px; background:var(--panel); }
 .tools button{ min-height:48px; padding:.4rem .85rem; border-radius:11px; font-weight:700; font-size:1.02rem; color:var(--ink-2); display:flex; align-items:center; gap:.4rem; }
 .tools button .count{ min-width:1.4rem; height:1.4rem; border-radius:999px; background:var(--gold); color:#1D2B3A; font-size:.8rem; display:grid; place-items:center; padding:0 .3rem; }
-.foot .who{ font-size:.88rem; gap:.35rem; }
+.foot .who{ font-size:.88rem; gap:.35rem; white-space:nowrap; flex-shrink:0; }
+.status, .foot-btn{ white-space:nowrap; flex-shrink:0; }
+#legend[hidden]{ display:none !important; }
+.foot.tight .status{ display:none; }
+.foot.tight .foot-btn{ margin-left:auto; }
+.foot.tighter .who{ display:none; }
 .foot .who i{ width:.7rem; height:.7rem; }
 
 /* Timers */
@@ -2091,11 +2096,21 @@ function renderVerse(){
 function renderLegend(){
   $("legend").innerHTML = Object.values(calMap()).filter(c => !c.missing && !c.hidden)
     .map(c => `<span class="who" style="--c:${c.color}"><i></i>${esc(c.name)}</span>`).join("");
+  requestAnimationFrame(fitFoot);
 }
 
 function setStatus(text, warn = false){
   const s = $("status"); s.textContent = text; s.classList.toggle("warn", warn);
+  requestAnimationFrame(fitFoot);
 }
+// Keep the bottom bar on one row: drop "Updated…" first, then the color key, if it doesn't fit.
+function fitFoot(){
+  const f = document.querySelector(".foot"); if (!f) return;
+  f.classList.remove("tight", "tighter");
+  if (f.scrollWidth > f.clientWidth + 1) f.classList.add("tight");
+  if (f.scrollWidth > f.clientWidth + 1) f.classList.add("tighter");
+}
+addEventListener("resize", () => requestAnimationFrame(fitFoot));
 function renderStatus(){
   if (DEMO) return setStatus("Sample data. Add your calendar link to go live.");
   if (offline === "key") return setStatus("The board key doesn’t match. Check the key in the link.", true);
@@ -2222,6 +2237,7 @@ function setView(v){
   $("recipesView").hidden = v !== "recipes";
   $("billsView").hidden = v !== "bills";
   $("legend").hidden = v !== "week" && v !== "month";
+  requestAnimationFrame(fitFoot);
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   if (v === "week") renderWeek();
   if (v === "month"){ monthOffset = 0; renderMonth(); }
@@ -2447,7 +2463,7 @@ async function renderRecipes(){
   const q = $("recQ").value.trim();
   const found = recipes.map((r, i) => [r, i]).filter(([r]) => recipeMatches(r, q));
   let html = found.map(([r, i]) => `<button class="rec-card" data-i="${i}" style="--c:${TAG_COLORS[(r.tags || [])[0]] || "var(--gold)"}">
-      <h3>${esc(r.title)}</h3><span class="meta">${esc(r.time || "")}${r.serves ? `, serves ${esc(r.serves)}` : ""}</span>
+      <h3>${esc(r.title)}</h3><span class="meta">${esc([r.time, r.serves ? `serves ${r.serves}` : ""].filter(Boolean).join(", "))}</span>
       <span class="tags">${(r.tags || []).map(t => `<span>${esc(t)}</span>`).join("")}</span></button>`).join("");
   if (!found.length) html = `<p class="web-hint">Nothing in the recipe box matches “${esc(q)}”. Tap Search the web to look online.</p>`;
   $("recGrid").innerHTML = html;
@@ -2466,7 +2482,7 @@ function openRecipe(i){
   $("recDetail").innerHTML = `
     <div class="rec-top">
       <button class="btn" id="recBack">Back</button>
-      <div style="flex:1"><h2>${esc(r.title)}</h2><div class="meta">${esc(r.time || "")}${r.serves ? `, serves ${esc(r.serves)}` : ""}</div></div>
+      <div style="flex:1"><h2>${esc(r.title)}</h2><div class="meta">${esc([r.time, r.serves ? `serves ${r.serves}` : ""].filter(Boolean).join(", "))}</div></div>
       ${youTubeId(r.video) ? `<button class="btn" id="recVideo">Watch video</button>` : ""}
       ${r.saved ? `<button class="btn" id="recEdit">Edit</button>` : ""}
     </div>
