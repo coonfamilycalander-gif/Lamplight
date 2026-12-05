@@ -17,44 +17,47 @@
  */
 
 const CONFIG = {
-  /* ════════════════ EDIT THIS SECTION FOR YOUR FAMILY ════════════════ */
+  // Where the GitHub Pages site lives, ending with a slash.
+  SITE_URL: 'https://coonfamilycalander-gif.github.io/Lamplight/',
 
-  // Your GitHub Pages address, ending with a slash.
-  SITE_URL: 'https://YOUR-GITHUB-NAME.github.io/Lamplight/',
+  // The web app address from Deploy > Manage deployments (it ends in /exec). Paste it here so
+  // printLinks() uses it. Apps Script sometimes reports a /dev address instead, which only works
+  // for you while signed in, so the board and phones can't use it.
+  WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzKseqHBFg0w1YNx6uvHXOZVCQA2-ZVUDPSABgjkg7ecnk-ijDLQq3lFDMfM8fjgnDkow/exec',
 
-  // After the first deploy: Deploy > Manage deployments > copy the Web app URL ending in /exec.
-  WEB_APP_URL: '',
-
-  // Everyone in the family who gets the phone app: one line each, with the name they go by
-  // and 'parent' or 'child'. Parents see everything, including bills. A child has no bills and
-  // keeps the homework list (homework is for one child per family for now).
+  // People who get a phone link: use your own names. role: 'parent' sees everything;
+  // 'student' has no bills and owns the homework list. Reminders show the parent's name,
+  // so "Mom" and "Dad" read naturally on a student's phone.
   PEOPLE: [
-    { name: 'Dad', role: 'parent' },
-    { name: 'Mom', role: 'parent' },
-    { name: 'Sam', role: 'child' }
+    { name: 'Dad',    role: 'parent' },
+    { name: 'Mom',    role: 'parent' },
+    { name: 'Willow', role: 'student' }
   ],
 
-  // Calendars on the board, in legend order.
-  //   id: 'primary'  this account's main calendar (shared family things)
-  //   id: ''         found by name; setup() creates it in this account if it doesn't exist
-  //   id: '...'      a calendar shared with this account (run listMyCalendars to see IDs)
-  // Keep the person calendars named exactly like PEOPLE, so routing and the morning note match them.
+  // Calendars on the board, in legend order. 'primary' is this account's main calendar.
+  // Run listMyCalendars() to see the IDs to paste here.
   CALENDARS: [
-    { id: '',        name: 'Dad',      color: '#2C66D4' },
-    { id: '',        name: 'Mom',      color: '#C43C6E' },
-    { id: '',        name: 'Sam',      color: '#7A4CD0' },
-    { id: 'primary', name: 'Family',   color: '#178A62' },
-    { id: '',        name: 'Bills',    color: '#0F8A9A' },   // bills are mirrored here; leave it in
-    { id: 'en.usa#holiday@group.v.calendar.google.com', name: 'Holidays', color: '#5B6B7C' }
+    { id: '07c6daef71798999df58fccebc273c1c5f93d461852aa47d76926b58a0c0d184@group.calendar.google.com', name: 'Dad',      color: '#2C66D4' },   // Dad's own calendar, shared from his Google account
+    { id: '5ecf6d286ad11fdf6662040a8a07f0d863aa7c691c530cbfe487825e1abbee32@group.calendar.google.com', name: 'Mom',      color: '#C43C6E' },
+    { id: 'e81c96010074ed9af97d228450df424578dd1593a8ef68ea268e70fc734d90d3@group.calendar.google.com', name: 'Willow',   color: '#7A4CD0' },
+    { id: 'primary',                                                                                       name: 'Family',   color: '#178A62' },
+    { id: 'dcb9fd45f792efe9aa7b5f338cc76a7a3dc86e935bbf92f865bd0e885b398105@group.calendar.google.com', name: 'Church',   color: '#A8670F' },
+    { id: '872b98bd99248c8d490cc0ce956e959f146aa1f6707896df017baaa6d90f52a7@group.calendar.google.com', name: 'Bills',    color: '#0F8A9A' },
+    { id: 'en.usa#holiday@group.v.calendar.google.com',                                                     name: 'Holidays', color: '#5B6B7C' }
   ],
 
-  // Everyday email addresses allowed to forward emails to the +add address. Leave empty only while testing:
-  // empty means anyone who learns the address can add events.
+  // Forward an email to the family Gmail with "+add" (for example coonfamilycalander+add@gmail.com)
+  // and Lamplight adds the event. Put a person's name in the subject to put it on their calendar.
+  // List the addresses allowed to forward (your everyday email addresses). Empty means anyone who
+  // knows the +add address can add events, so fill this in.
   FORWARD_FROM: [
-    // 'you@example.com',
+    'coon.c@comcast.net',        // Dad
+    'coondawg68@gmail.com',      // Dad
+    'jmansf8585@aol.com',        // Mom
+    'bows.princess888@gmail.com',// Willow
+    'willow.coon@whrsd.org'      // Willow (school; the district may block sending outside its own domain)
   ],
 
-  /* ═══════════════ Optional settings (the defaults are fine) ═══════════════ */
   COUNTDOWN_CALENDAR_NAME: 'Countdowns',   // all-day events here become countdowns
   AUTO_COUNTDOWNS: true,                    // also count down to birthdays, anniversaries, Christmas, Thanksgiving, Easter, New Year's, the Fourth
   BILLS_CALENDAR_NAME: 'Bills',            // unpaid bills are mirrored here (setup() creates it)
@@ -314,10 +317,28 @@ function doPost(e) {
       /* Calendar */
       case 'addEvent': {
         const cal = calendarByKey_(b.calendarId);
-        if (!cal) return json_({ ok: false, error: 'calendar not found' });
-        cal.createEventFromDescription(clean_(b.text, 300));    // same "quick add" as Google Calendar
-        CacheService.getScriptCache().remove('board');
-        return json_({ ok: true });
+        if (!cal) return json_({ ok: false, error: 'That calendar can’t be added to. Pick another one.' });
+        let ev;
+        const day = ymdOk_(b.date), title = clean_(b.title, 200);
+        if (day && title) {
+          // The phone sends exactly what was shown to the person: title, day, times, place.
+          const opts = { location: clean_(b.location, 300), description: clean_(b.notes, 2000) };
+          if (b.allDay) ev = cal.createAllDayEvent(title, dateFromYmd_(day), opts);
+          else {
+            const hm = function (v) { const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/); return m ? [+m[1], +m[2]] : null; };
+            const s0 = hm(b.start), e0 = hm(b.end), base = dateFromYmd_(day);
+            if (!s0) return json_({ ok: false, error: 'Pick a start time.' });
+            const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), s0[0], s0[1]);
+            let end = e0 ? new Date(base.getFullYear(), base.getMonth(), base.getDate(), e0[0], e0[1]) : new Date(start.getTime() + 3600000);
+            if (end <= start) end = new Date(end.getTime() + 86400000);
+            ev = cal.createEvent(title, start, end, opts);
+          }
+        } else {
+          ev = cal.createEventFromDescription(clean_(b.text, 300));    // the board's typed or spoken entry: Google's "quick add"
+        }
+        clearDataCache_();                                           // so the week and month views show it right away
+        return json_({ ok: true, event: { title: ev.getTitle(), allDay: ev.isAllDayEvent(),
+          start: (ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime()).toISOString(), end: ev.getEndTime().toISOString() } });
       }
       case 'eventUpdate': case 'eventDelete': return json_(editEvent_(b, who));
       case 'addChore': {
@@ -336,7 +357,7 @@ function doPost(e) {
         const day = ymdOk_(b.date), title = clean_(b.title, 120);
         if (!day || !title) return json_({ ok: false, error: 'missing title or date' });
         ensureCalendar_(CONFIG.COUNTDOWN_CALENDAR_NAME).createAllDayEvent(title, dateFromYmd_(day));
-        CacheService.getScriptCache().remove('board');
+        clearDataCache_();
         return json_({ ok: true });
       }
 
@@ -378,7 +399,7 @@ function recipesForDisplay_() {
   return cached_('recipes', 600, function () {
     return rows_('Recipes').map(function (r) {
       const arr = function (v) { try { return JSON.parse(v || '[]'); } catch (e) { return []; } };
-      return { id: r.id, title: r.title, time: r.time, serves: r.serves, tags: arr(r.tags), ingredients: arr(r.ingredients),
+      return { id: String(r.id), title: r.title, time: r.time, serves: r.serves, tags: arr(r.tags), ingredients: arr(r.ingredients),
                steps: arr(r.steps), video: r.video, source: r.source, by: r.by, saved: true };
     }).reverse();
   });
@@ -854,7 +875,7 @@ function eventsRange_(from, to) {
 function calendarByKey_(key) {
   const i = Number(String(key || '').replace(/^c/, ''));
   const c = CONFIG.CALENDARS[i];
-  if (!c) return null;
+  if (!c || /^(bills|holidays)$/i.test(c.name) || /#holiday@/.test(c.id)) return null;   // read-only or app-managed
   return calOf_(c);
 }
 
@@ -979,7 +1000,7 @@ function setTaskBy_(id, name) {
 function billsForDisplay_() {
   const yearAgo = ymd_(new Date(Date.now() - 400 * 86400000));    // a year of history for the Bills tab
   return rows_('Bills').filter(function (b) { return !bool_(b.paid) || ymdCell_(b.due) >= yearAgo; }).map(function (b) {
-    return { id: b.id, name: b.name, amount: b.amount === '' ? null : Number(b.amount), due: ymdCell_(b.due),
+    return { id: String(b.id), name: b.name, amount: b.amount === '' ? null : Number(b.amount), due: ymdCell_(b.due),
              paidOn: ymdCell_(b.paidOn) || '',
              payOn: ymdCell_(b.payOn) || ymdCell_(b.due), grace: Number(b.grace) || 0,
              autopay: bool_(b.autopay), repeats: bool_(b.repeats), every: everyOf_(b), paid: bool_(b.paid), source: b.source || 'manual' };
@@ -1058,11 +1079,11 @@ function homeworkForDisplay_() {
   const student = (CONFIG.PEOPLE.filter(function (p) { return p.role === 'student'; })[0] || {}).name || '';
   return {
     student: student,
-    classes: rows_('Classes').map(function (c) { return { id: c.id, name: c.name, color: c.color || '#7C8A99' }; }),
+    classes: rows_('Classes').map(function (c) { return { id: String(c.id), name: c.name, color: c.color || '#7C8A99' }; }),
     items: rows_('Homework').filter(function (h) { return !bool_(h.done) || ymdCell_(h.due) >= weekAgo; }).map(function (h) {
       let rem = [];
       try { rem = JSON.parse(h.reminders || '[]'); } catch (e) {}
-      return { id: h.id, cls: h.cls, title: h.title, due: ymdCell_(h.due), done: bool_(h.done), missing: bool_(h.missing), source: h.source || 'student', reminders: rem };
+      return { id: String(h.id), cls: String(h.cls), title: h.title, due: ymdCell_(h.due), done: bool_(h.done), missing: bool_(h.missing), source: h.source || 'student', reminders: rem };
     })
   };
 }
@@ -2020,7 +2041,8 @@ function niceDue_(s) {
 }
 function startOfToday_() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
 function nowIso_() { return new Date().toISOString(); }
-function id_() { return Utilities.getUuid().slice(0, 8); }
+// IDs start with a letter so Google Sheets never mistakes one for a number (like "12e45678").
+function id_() { return 'x' + Utilities.getUuid().replace(/-/g, '').slice(0, 9); }
 function bool_(v) { return v === true || String(v).toLowerCase() === 'true'; }
 function clean_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 200); }
 function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
