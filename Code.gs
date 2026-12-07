@@ -158,7 +158,7 @@ const PERMS = {
   eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['board', 'parent'],
   addChore: ['board', 'parent', 'student'],
   addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student'],
-  starDecide: ['parent'], starAdjust: ['parent'],
+  starDecide: ['parent'], starAdjust: ['parent'], starRedeem: ['board', 'parent', 'student'], rewardSave: ['parent'], rewardDelete: ['parent'],
   noteAdd: ['board', 'parent', 'student'], noteRemove: ['board', 'parent', 'student'], notePin: ['board', 'parent', 'student'],
   importRead: ['parent', 'student'], addEvents: ['board', 'parent', 'student']
 };
@@ -391,8 +391,47 @@ function doPost(e) {
       /* Chore stars (a parent approves) */
       case 'starDecide': {
         const r = find_('Stars', b.id);
-        if (!r) return json_({ ok: false, error: 'That one was already handled.' });
+        if (!r || (r.status !== 'pending' && r.status !== 'asked')) return json_({ ok: false, error: 'That one was already handled.' });
         update_('Stars', r._row, { status: b.approve ? 'approved' : 'declined', decided: nowIso_(), by: who.name });
+        if (b.approve && r.status === 'asked') {
+          celebrate_('🎉 ' + r.who + ' got ' + String(r.chore).replace(/^Reward: /, '') + '!');
+          try { notifyTopic_(topicFor_(r.who), '🎉 Approved!', String(r.chore).replace(/^Reward: /, '') + ' is yours.', 'tada'); } catch (e) {}
+        }
+        if (b.approve && r.status === 'pending') checkGoal_(r.who);
+        return json_({ ok: true, stars: starsData_() });
+      }
+      case 'starRedeem': {
+        // A kid asks for a reward (their own phone, or the board for anyone). The stars are held until a parent answers.
+        const kid = who.role === 'student' ? who.name : starKids_().filter(function (n) { return n === b.who; })[0];
+        if (!kid) return json_({ ok: false, error: 'Who is this for?' });
+        const rw = rewards_().filter(function (x) { return x.id === String(b.rewardId); })[0];
+        if (!rw || (rw.kind === 'goal' && rw.kid !== kid)) return json_({ ok: false, error: 'That reward isn’t available.' });
+        const t = starTotals_()[kid];
+        if (t.total - t.held < rw.stars) return json_({ ok: false, error: 'Not enough stars yet: ' + (t.total - t.held) + ' of ' + rw.stars + '.' });
+        append_('Stars', { id: id_(), who: kid, chore: 'Reward: ' + rw.title, day: ymd_(new Date()), status: 'asked', stars: -rw.stars,
+                           taskId: 'reward:' + rw.id, created: nowIso_(), decided: '', by: '' });
+        notifyParents_('⭐ ' + kid + ' wants ' + rw.title, rw.stars + ' stars. Open Lamplight to say yes or not yet.');
+        const d = starsData_();
+        return json_({ ok: true, stars: who.role === 'student' ? { on: true, goal: d.goal, rewards: d.rewards, kids: d.kids.filter(function (k) { return k.name === who.name; }),
+                                                                   pending: d.pending.filter(function (x) { return x.who === who.name; }) } : d });
+      }
+      case 'rewardSave': {
+        const x = b.reward || {}, title = clean_(x.title, 80), stars = Math.round(Number(x.stars) || 0);
+        if (!title || stars < 1) return json_({ ok: false, error: 'Give the reward a name and a star price.' });
+        const kind = x.kind === 'goal' ? 'goal' : 'shop', kid = kind === 'goal' ? starKids_().filter(function (n) { return n === x.kid; })[0] : '';
+        if (kind === 'goal' && !kid) return json_({ ok: false, error: 'Whose goal is it?' });
+        const row = { id: clean_(x.id, 40) || id_(), title: title, stars: stars, kind: kind, kid: kid || '', gone: 'false' };
+        if (kind === 'goal') rows_('Rewards').forEach(function (r) {        // one goal per kid: the new one replaces the old
+          if (r.kind === 'goal' && r.kid === kid && String(r.id) !== row.id && !bool_(r.gone)) update_('Rewards', r._row, { gone: 'true' });
+        });
+        const old = find_('Rewards', row.id);
+        if (old) update_('Rewards', old._row, row); else append_('Rewards', row);
+        if (kind === 'goal') checkGoal_(kid);
+        return json_({ ok: true, stars: starsData_() });
+      }
+      case 'rewardDelete': {
+        const r = find_('Rewards', b.id);
+        if (r) update_('Rewards', r._row, { gone: 'true' });
         return json_({ ok: true, stars: starsData_() });
       }
       case 'starAdjust': {
@@ -501,62 +540,140 @@ function eventSummary_(ev) {
 }
 
 /* ======================================================================
-   Chore stars: a kid checks off their chore, a parent approves, the star counts
+   Chore stars and rewards
+   - A kid checks off a chore that starts with their name; a parent approves; it's worth 1 star.
+   - Every 7 days in a row of the same chore earns a bonus star.
+   - Rewards: a shop for everyone (Ice cream = 10) and one saving goal per kid (Trampoline park = 40).
+     A kid asks (from their phone or the board), the stars are held, a parent approves, they're spent.
+   Rows in the Stars sheet: status pending (chore waiting), asked (reward waiting), approved, declined.
    ====================================================================== */
 function starKids_() {
   return CONFIG.PEOPLE.filter(function (p) { return p.role === 'student'; }).map(function (p) { return p.name; });
 }
+function escRe_(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 /** Called when anything is checked or unchecked. Only Chores-list items that start with a kid's name earn stars. */
 function starOnToggle_(listId, task, done) {
   const list = Tasks.Tasklists.get(listId);
   if (!list || !/chore/i.test(list.title)) return;
   const title = String(task.title || '').trim();
   const kid = starKids_().filter(function (n) {
-    return new RegExp('^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[’\']s)?[\\s:,\\-–—]+', 'i').test(title);
+    return new RegExp('^' + escRe_(n) + '(?:[’\']s)?[\\s:,\\-–—]+', 'i').test(title);
   })[0];
   if (!kid) return;
-  const chore = title.replace(new RegExp('^' + kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[’\']s)?[\\s:,\\-–—]+', 'i'), '')
+  const chore = title.replace(new RegExp('^' + escRe_(kid) + '(?:[’\']s)?[\\s:,\\-–—]+', 'i'), '')
     .replace(/\s*[-–—(\[]?\s*\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').trim();
+  const nice = chore.charAt(0).toUpperCase() + chore.slice(1);
   const day = String(task.due || '').slice(0, 10) || ymd_(new Date());
-  const mine = rows_('Stars').filter(function (r) { return String(r.taskId) === String(task.id) && ymdCell_(r.day) === day; });
+  const all = rows_('Stars');
+  const mine = all.filter(function (r) { return String(r.taskId) === String(task.id) && ymdCell_(r.day) === day; });
   if (done) {
     if (mine.some(function (r) { return r.status !== 'declined'; })) return;   // already counted or waiting
-    append_('Stars', { id: id_(), who: kid, chore: chore.charAt(0).toUpperCase() + chore.slice(1), day: day, status: 'pending', stars: 1,
+    append_('Stars', { id: id_(), who: kid, chore: nice, day: day, status: 'pending', stars: 1,
                        taskId: task.id, created: nowIso_(), decided: '', by: '' });
+    // A streak: the same chore on each of the days before this one
+    const days = {};
+    rows_('Stars').forEach(function (r) {
+      if (r.who === kid && String(r.chore).toLowerCase() === nice.toLowerCase() && Number(r.stars) > 0 && r.status !== 'declined') days[ymdCell_(r.day)] = true;
+    });
+    let streak = 0, d = dateFromYmd_(day);
+    while (days[ymd_(d)]) { streak++; d = new Date(d.getTime() - 86400000); }
+    const bonusId = 'streak:' + task.id + ':' + day;
+    if (streak && streak % 7 === 0 && !all.some(function (r) { return r.taskId === bonusId; })) {
+      append_('Stars', { id: id_(), who: kid, chore: streak + ' days in a row: ' + nice, day: day, status: 'approved', stars: 1,
+                         taskId: bonusId, created: nowIso_(), decided: nowIso_(), by: 'Streak bonus' });
+    }
   } else {
-    // Unchecked again: it no longer counts, whether or not it was approved.
-    const sh = sheet_('Stars');
-    mine.map(function (r) { return r._row; }).sort(function (a, b) { return b - a; }).forEach(function (row) { sh.deleteRow(row); });
+    // Unchecked again: it no longer counts, whether or not it was approved (and neither does a streak bonus from it).
+    const sh = sheet_('Stars'), bonusId = 'streak:' + task.id + ':' + day;
+    all.filter(function (r) { return mine.indexOf(r) >= 0 || r.taskId === bonusId; })
+      .map(function (r) { return r._row; }).sort(function (a, b) { return b - a; }).forEach(function (row) { sh.deleteRow(row); });
   }
 }
 function starTotals_() {
   const out = {};
-  starKids_().forEach(function (n) { out[n] = { total: 0, pending: 0, today: 0 }; });
+  starKids_().forEach(function (n) { out[n] = { total: 0, pending: 0, today: 0, held: 0 }; });
   const today = ymd_(new Date());
   rows_('Stars').forEach(function (r) {
     const k = out[r.who]; if (!k) return;
-    if (r.status === 'approved') { k.total += Number(r.stars) || 0; if (ymdCell_(r.day) === today && Number(r.stars) > 0) k.today += Number(r.stars) || 0; }
+    const n = Number(r.stars) || 0;
+    if (r.status === 'approved') { k.total += n; if (ymdCell_(r.day) === today && n > 0) k.today += n; }
     else if (r.status === 'pending') k.pending++;
+    else if (r.status === 'asked') k.held += -n;                      // stars set aside for a reward that's waiting
   });
   return out;
 }
+function rewards_() {
+  return rows_('Rewards').filter(function (r) { return !bool_(r.gone) && clean_(r.title, 80); }).map(function (r) {
+    return { id: String(r.id), title: String(r.title), stars: Math.max(1, Math.round(Number(r.stars) || 1)), kind: r.kind === 'goal' ? 'goal' : 'shop', kid: String(r.kid || '') };
+  });
+}
+/** Streaks still going: the same chore every day up to today or yesterday. */
+function streaksFor_(kid, rows) {
+  const by = {};
+  rows.forEach(function (r) {
+    if (r.who !== kid || !(Number(r.stars) > 0) || r.status === 'declined' || /^\d+ days in a row/.test(r.chore) || !r.taskId || /^streak:|^reward:/.test(r.taskId)) return;
+    const k = String(r.chore); (by[k] = by[k] || {})[ymdCell_(r.day)] = true;
+  });
+  const today = ymd_(new Date()), yest = ymd_(new Date(Date.now() - 86400000));
+  return Object.keys(by).map(function (chore) {
+    let d = by[chore][today] ? new Date() : by[chore][yest] ? new Date(Date.now() - 86400000) : null, n = 0;
+    while (d && by[chore][ymd_(d)]) { n++; d = new Date(d.getTime() - 86400000); }
+    return { chore: chore, days: n };
+  }).filter(function (s) { return s.days >= 2; }).sort(function (a, b) { return b.days - a.days; });
+}
+function getCelebrations_() {
+  const list = JSON.parse(PropertiesService.getScriptProperties().getProperty('CELEBRATE') || '[]');
+  const cutoff = Date.now() - 24 * 3600000;
+  return list.filter(function (c) { return c.at > cutoff; });
+}
+function celebrate_(text) {
+  const list = getCelebrations_();
+  list.push({ id: id_(), text: text, at: Date.now() });
+  PropertiesService.getScriptProperties().setProperty('CELEBRATE', JSON.stringify(list.slice(-10)));
+}
+function notifyParents_(title, body) {
+  CONFIG.PEOPLE.filter(function (p) { return p.role === 'parent'; }).forEach(function (p) {
+    try { notifyTopic_(topicFor_(p.name), title, body, 'star'); } catch (e) {}
+  });
+}
+/** After a star is approved: did that kid just reach their goal? Tell the parents once, and celebrate on the board. */
+function checkGoal_(kid) {
+  const goal = rewards_().filter(function (r) { return r.kind === 'goal' && r.kid === kid; })[0];
+  if (!goal) return;
+  const t = starTotals_()[kid], props = PropertiesService.getScriptProperties(), flag = 'GOALHIT_' + goal.id;
+  if (t.total >= goal.stars && !props.getProperty(flag)) {
+    props.setProperty(flag, nowIso_());
+    notifyParents_('🎉 ' + kid + ' reached their goal', goal.title + ' (' + goal.stars + ' stars). Approve it in Lamplight when it happens.');
+    celebrate_('🎉 ' + kid + ' reached ' + goal.title + '!');
+  } else if (t.total < goal.stars && props.getProperty(flag)) props.deleteProperty(flag);
+}
 function starsData_() {
-  if (!CONFIG.CHORE_STARS) return { on: false, kids: [], pending: [] };
-  const t = starTotals_();
+  if (!CONFIG.CHORE_STARS) return { on: false, kids: [], pending: [], rewards: [] };
+  const t = starTotals_(), rows = rows_('Stars'), rewards = rewards_();
   return {
     on: true, goal: Number(CONFIG.STAR_GOAL) || 20,
-    kids: starKids_().map(function (n) { return { name: n, total: Math.max(0, t[n].total), pending: t[n].pending, today: t[n].today }; }),
-    pending: rows_('Stars').filter(function (r) { return r.status === 'pending'; })
-      .map(function (r) { return { id: String(r.id), who: r.who, chore: r.chore, day: ymdCell_(r.day) }; })
-      .sort(function (a, b) { return a.day < b.day ? -1 : 1; })
+    kids: starKids_().map(function (n) {
+      const g = rewards.filter(function (r) { return r.kind === 'goal' && r.kid === n; })[0] || null;
+      return { name: n, total: Math.max(0, t[n].total), held: t[n].held, available: Math.max(0, t[n].total - t[n].held),
+               pending: t[n].pending, today: t[n].today, goal: g, streaks: streaksFor_(n, rows),
+               history: rows.filter(function (r) { return r.who === n && r.status !== 'pending'; })
+                 .sort(function (a, b) { return String(b.created) < String(a.created) ? -1 : 1; }).slice(0, 25)
+                 .map(function (r) { return { chore: String(r.chore), stars: Number(r.stars) || 0, status: r.status, day: ymdCell_(r.day), by: String(r.by || '') }; }) };
+    }),
+    pending: rows.filter(function (r) { return r.status === 'pending' || r.status === 'asked'; })
+      .map(function (r) { return { id: String(r.id), who: r.who, chore: r.chore, day: ymdCell_(r.day), stars: Number(r.stars) || 0, type: r.status === 'asked' ? 'reward' : 'chore' }; })
+      .sort(function (a, b) { return a.day < b.day ? -1 : 1; }),
+    rewards: rewards.filter(function (r) { return r.kind === 'shop'; }),
+    goals: rewards.filter(function (r) { return r.kind === 'goal'; }),
+    celebrate: getCelebrations_()
   };
 }
-/** Parents see every kid and what's waiting; a kid sees their own count and what's waiting for them. */
+/** Parents see every kid and what's waiting; a kid sees their own. */
 function starsForPhone_(who) {
   const d = cached_('stars', 120, starsData_);
   if (!d.on) return d;
   if (who.role === 'parent') return d;
-  return { on: true, goal: d.goal, kids: d.kids.filter(function (k) { return k.name === who.name; }),
+  return { on: true, goal: d.goal, rewards: d.rewards, kids: d.kids.filter(function (k) { return k.name === who.name; }),
            pending: d.pending.filter(function (p) { return p.who === who.name; }) };
 }
 
@@ -2190,7 +2307,8 @@ const SHEETS = {
   Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],
   Meals: ['date', 'title', 'recipeId', 'by', 'meal'],
   Stars: ['id', 'who', 'chore', 'day', 'status', 'stars', 'taskId', 'created', 'decided', 'by'],
-  Notes: ['id', 'text', 'by', 'created', 'pinned', 'gone']
+  Notes: ['id', 'text', 'by', 'created', 'pinned', 'gone'],
+  Rewards: ['id', 'title', 'stars', 'kind', 'kid', 'gone']
 };
 function ss_() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');

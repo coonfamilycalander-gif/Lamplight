@@ -375,6 +375,19 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 .appr .ok{ background:var(--ink); color:var(--card); }
 .appr .no{ background:color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink-2); }
 .star-sub{ color:var(--ink-2); font-size:.88rem; }
+.star-h{ font-size:.78rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); margin-top:.3rem; }
+.p-shop{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+.p-shop button{ text-align:left; padding:.65rem .75rem; border-radius:14px; background:color-mix(in srgb, var(--ink) 5%, transparent); color:var(--ink); font-weight:700; line-height:1.25; border:2px solid transparent; }
+.p-shop button small{ display:block; color:var(--ink-2); font-weight:600; margin-top:.15rem; }
+.p-shop button.can{ border-color:var(--gold, #E2A62B); }
+.p-shop button:disabled{ opacity:.5; }
+.p-hist{ display:grid; grid-template-columns:3.2rem 1fr auto; gap:.5rem; font-size:.92rem; padding:.25rem 0; }
+.p-hist .plus{ color:var(--green, #178A62); font-weight:700; } .p-hist .minus{ color:var(--red); font-weight:700; }
+.p-hist.off{ opacity:.5; text-decoration:line-through; }
+.p-wait{ padding:.5rem .7rem; border-radius:12px; background:color-mix(in srgb, var(--gold, #E2A62B) 22%, transparent); font-weight:700; font-size:.92rem; }
+.rw-row{ display:flex; justify-content:space-between; gap:.6rem; width:100%; text-align:left; padding:.45rem 0; color:var(--ink); font-weight:700; border-bottom:1px solid var(--line, rgba(0,0,0,.08)); }
+.rw-row small{ color:var(--ink-2); font-weight:600; }
+.linkish{ color:var(--ink); font-weight:700; text-decoration:underline; text-underline-offset:3px; text-align:left; padding:.2rem 0; }
 /* Schedule import review */
 .imp{ background:var(--card); border-radius:14px; padding:.6rem .7rem; display:flex; flex-direction:column; gap:.45rem; margin-bottom:.5rem; }
 .imp.off{ opacity:.45; }
@@ -855,8 +868,12 @@ let homework = DEMO ? sampleHomework() : { classes: [], items: [] };
 let notes = DEMO ? [
   { id: "n1", text: "Took the dog out at 7", by: "Dad", created: new Date(Date.now() - 50 * 60000).toISOString(), pinned: false },
   { id: "n2", text: "Piano lesson moved to Thursday", by: "Mom", created: new Date(Date.now() - 3 * 3600000).toISOString(), pinned: true }] : [];
-let stars = DEMO ? { on: true, goal: 20, kids: [{ name: "Billy", total: 7, pending: 1, today: 1 }],
-  pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(today()) }, { id: "s2", who: "Billy", chore: "Make bed", day: ymd(today()) }] } : { on: false, kids: [], pending: [] };
+let stars = DEMO ? { on: true, goal: 20, kids: [{ name: "Billy", total: 12, available: 12, held: 0, pending: 1, today: 1,
+    goal: { id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }, streaks: [{ chore: "Feed the bunny", days: 5 }],
+    history: [{ chore: "Feed the bunny", stars: 1, status: "approved", day: ymd(addDays(today(), -1)) }, { chore: "Reward: Ice cream", stars: -10, status: "approved", day: ymd(addDays(today(), -3)) }] }],
+  pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(today()), type: "chore", stars: 1 }, { id: "s2", who: "Billy", chore: "Reward: Stay up 30 min late", day: ymd(today()), type: "reward", stars: -8 }],
+  rewards: [{ id: "r1", title: "Ice cream", stars: 10, kind: "shop" }, { id: "r2", title: "Pick the movie", stars: 15, kind: "shop" }, { id: "r3", title: "Stay up 30 min late", stars: 8, kind: "shop" }],
+  goals: [{ id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }] } : { on: false, kids: [], pending: [] };
 function sampleHomework(){
   const d = n => ymd(addDays(today(), n));
   const ago = mins => new Date(Date.now() - mins * 60000).toISOString();
@@ -1624,32 +1641,97 @@ $("ntSave").addEventListener("click", async () => {
 
 /* ---------- Chore stars: kids see their count; parents OK the chores ---------- */
 function starBar(k, goal){ const pct = Math.min(100, Math.round(k.total / goal * 100)); return `<span class="bar"><i style="width:${pct}%"></i></span>`; }
+let starHistOpen = false, rewardsOpen = false;
+const starsMine = d => (me.role === "parent" || !d || !d.kids) ? d : Object.assign({}, d, { kids: d.kids.filter(k => k.name === me.name), pending: (d.pending || []).filter(p => p.who === me.name) });
+function histHTML(list){
+  return (list || []).slice(0, 15).map(x => { const [y, m, d] = x.day.split("-").map(Number), off = x.status === "declined";
+    return `<div class="p-hist${off ? " off" : ""}"><span class="star-sub">${MONS[m - 1]} ${d}</span><span>${esc(x.chore.replace(/^Reward: /, "🎁 "))}</span><span class="${x.stars > 0 ? "plus" : "minus"}">${x.stars > 0 ? "+" : "−"}${Math.abs(x.stars)}</span></div>`; }).join("");
+}
 function renderStars(){
   const box = $("starsBox");
   if (!stars || !stars.on || !stars.kids || !stars.kids.length){ box.innerHTML = ""; return; }
   const goal = stars.goal || 20, parent = (me.role || (me.homework === "parent" ? "parent" : "student")) === "parent";
   if (!parent){
-    const k = stars.kids[0], waiting = (stars.pending || []).length;
+    const k = stars.kids[0], have = k.available ?? k.total, chores = (stars.pending || []).filter(p => p.type !== "reward").length;
+    const asks = (stars.pending || []).filter(p => p.type === "reward"), target = k.goal ? k.goal.stars : goal;
+    const shop = stars.rewards || [];
     box.innerHTML = `<div class="group">⭐ Your chore stars</div><div class="star-card">
-      <div class="star-line"><span class="star-big">${k.total >= goal ? "🎉 " : ""}${k.total}</span>${starBar(k, goal)}<span>of ${goal}</span></div>
-      <div class="star-sub">${k.total >= goal ? "You reached your goal! Ask Mom or Dad about your reward." : `${goal - k.total} more to your goal.`}${waiting ? ` ${waiting} chore${waiting === 1 ? " is" : "s are"} waiting for a parent’s OK.` : ""}</div></div>`;
+      <div class="star-line"><span class="star-big">${have}</span><span class="star-sub">stars to spend${k.today ? ` · ${k.today} today` : ""}</span><span></span></div>
+      ${asks.map(a => `<div class="p-wait">⏳ You asked for ${esc(a.chore.replace(/^Reward: /, ""))}. Waiting for Mom or Dad.</div>`).join("")}
+      ${chores ? `<div class="star-sub">${chores} chore${chores === 1 ? " is" : "s are"} waiting for a parent’s OK.</div>` : ""}
+      <div class="star-h">${k.goal ? "Saving up for " + esc(k.goal.title) : "Toward " + goal}</div>
+      <div class="star-line"><span>${k.total >= target ? "🎉" : ""}</span>${starBar(k, target)}<span>${k.total}/${target}</span></div>
+      ${k.goal && k.total >= k.goal.stars && have >= k.goal.stars && !asks.some(a => a.chore === "Reward: " + k.goal.title) ? `<div class="p-shop"><button class="can" data-redeem="${esc(k.goal.id)}">🎉 Ask for ${esc(k.goal.title)}<small>${k.goal.stars} ⭐</small></button></div>` : ""}
+      ${(k.streaks || []).map(x => `<div>🔥 <b>${esc(x.chore)}</b>: ${x.days} days in a row <span class="star-sub">· bonus at ${Math.ceil((x.days + 1) / 7) * 7}</span></div>`).join("")}
+      ${shop.length ? `<div class="star-h">Reward shop</div><div class="p-shop">${shop.map(r => { const can = have >= r.stars, asked = asks.some(a => a.chore === "Reward: " + r.title);
+          return `<button class="${can && !asked ? "can" : ""}" data-redeem="${esc(r.id)}"${!can || asked ? " disabled" : ""}>${esc(r.title)}<small>${r.stars} ⭐ · ${asked ? "asked" : can ? "tap to ask" : (r.stars - have) + " more"}</small></button>`; }).join("")}</div>` : ""}
+      ${(k.history || []).length ? `<button class="linkish" data-hist>${starHistOpen ? "Hide history" : "History"}</button>${starHistOpen ? histHTML(k.history) : ""}` : ""}
+    </div>`;
     return;
   }
-  const pend = stars.pending || [];
+  const pend = stars.pending || [], rw = stars.rewards || [], goals = stars.goals || [];
   box.innerHTML = `<div class="group">⭐ Chore stars</div><div class="star-card">
-    ${stars.kids.map(k => `<button class="star-line" data-kid="${esc(k.name)}"><span>${esc(k.name)}</span>${starBar(k, goal)}<span>${k.total >= goal ? "🎉 " : ""}${k.total}/${goal}</span></button>`).join("")}
-    ${pend.length ? `<div class="star-sub">Waiting for your OK</div>` + pend.map(p => `<div class="appr" data-st="${esc(p.id)}"><span><b>${esc(p.chore)}</b><small>${esc(p.who)}, ${shortDay(p.day)}</small></span>
-      <button class="ok" data-ok="1">✓ OK</button><button class="no" data-ok="0">Not done</button></div>`).join("") : ""}</div>`;
+    ${stars.kids.map(k => { const target = k.goal ? k.goal.stars : goal;
+      return `<button class="star-line" data-kid="${esc(k.name)}"><span>${esc(k.name)}</span>${starBar(k, target)}<span>${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : (k.available ?? k.total) + " ⭐"}</span></button>`; }).join("")}
+    ${pend.length ? `<div class="star-h">Waiting for your OK</div>` + pend.map(p => `<div class="appr" data-st="${esc(p.id)}"><span><b>${p.type === "reward" ? "🎁 " + esc(p.chore.replace(/^Reward: /, "")) : esc(p.chore)}</b><small>${esc(p.who)}${p.type === "reward" ? ` wants it · ${-p.stars} ⭐` : `, ${shortDay(p.day)}`}</small></span>
+      <button class="ok" data-ok="1">${p.type === "reward" ? "Yes" : "✓ OK"}</button><button class="no" data-ok="0">${p.type === "reward" ? "Not yet" : "Not done"}</button></div>`).join("") : ""}
+    <button class="linkish" data-rewards>${rewardsOpen ? "Hide rewards" : `Rewards (${rw.length} in the shop${goals.length ? `, ${goals.length} goal${goals.length === 1 ? "" : "s"}` : ""})`}</button>
+    ${rewardsOpen ? `<div>${rw.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>${esc(r.title)}</span><small>${r.stars} ⭐</small></button>`).join("")}
+      ${goals.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>🎯 ${esc(r.kid)}: ${esc(r.title)}</span><small>${r.stars} ⭐ goal</small></button>`).join("")}
+      <button class="linkish" data-rwadd style="margin-top:.4rem">+ Add a reward or goal</button></div>` : ""}
+  </div>`;
 }
 function shortDay(ymdStr){ const [y, m, d] = ymdStr.split("-").map(Number); const dt = new Date(y, m - 1, d); return ymd(dt) === ymd(today()) ? "today" : `${DAYS[dt.getDay()].slice(0, 3)} ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getDate()}`; }
+function openReward(r){
+  const kids = stars.kids.map(k => k.name);
+  openMini({ title: r ? "Edit reward" : "New reward", fields: [
+      { id: "t", label: "Reward", value: r ? r.title : "", placeholder: "Ice cream, pick the movie, trampoline park…" },
+      { id: "n", label: "Stars it costs", type: "number", value: r ? String(r.stars) : "" },
+      { id: "k", label: "Kind", type: "chips", value: r && r.kind === "goal" ? "goal:" + r.kid : "shop",
+        options: [{ v: "shop", l: "In the shop (anyone)" }].concat(kids.map(n => ({ v: "goal:" + n, l: `${n}’s saving goal` }))) },
+      { type: "note", html: "A kid has one saving goal at a time; a new goal replaces the old one." }],
+    saveLabel: "Save reward",
+    onSave: async v => {
+      if (!v.t || !(Number(v.n) > 0)) throw new Error("Give it a name and a star price.");
+      const goal = v.k.startsWith("goal:"), body = { id: r ? r.id : "", title: v.t, stars: Number(v.n), kind: goal ? "goal" : "shop", kid: goal ? v.k.slice(5) : "" };
+      if (DEMO){ const x = Object.assign({}, body, { id: body.id || "r" + Date.now() });
+        stars.rewards = (stars.rewards || []).filter(y => y.id !== x.id); stars.goals = (stars.goals || []).filter(y => y.id !== x.id && !(goal && y.kid === x.kid));
+        (goal ? stars.goals : stars.rewards).push(x); if (goal){ const k = stars.kids.find(y => y.name === x.kid); if (k) k.goal = x; } renderStars(); return; }
+      const res = await api({ action: "rewardSave", reward: body }); if (res.stars) stars = res.stars; renderStars();
+      toast(goal ? `Goal set for ${body.kid}.` : "Reward saved.");
+    },
+    onDelete: r ? async () => { if (DEMO){ stars.rewards = stars.rewards.filter(y => y.id !== r.id); stars.goals = (stars.goals || []).filter(y => y.id !== r.id); renderStars(); return; }
+      const res = await api({ action: "rewardDelete", id: r.id }); if (res.stars) stars = res.stars; renderStars(); } : null,
+    deleteLabel: "Remove reward", confirm: "Remove this reward?" });
+}
 $("starsBox").addEventListener("click", async e => {
+  if (e.target.closest("[data-hist]")){ starHistOpen = !starHistOpen; return renderStars(); }
+  if (e.target.closest("[data-rewards]")){ rewardsOpen = !rewardsOpen; return renderStars(); }
+  if (e.target.closest("[data-rwadd]")) return openReward(null);
+  const rwb = e.target.closest("[data-rw]");
+  if (rwb) return openReward((stars.rewards || []).concat(stars.goals || []).find(x => x.id === rwb.dataset.rw));
+  const rd = e.target.closest("[data-redeem]");
+  if (rd && !rd.disabled){
+    const k = stars.kids[0], r = (stars.rewards || []).concat(k.goal || []).find(x => x.id === rd.dataset.redeem); if (!r) return;
+    if (!confirm(`Ask for ${r.title}? It uses ${r.stars} stars once Mom or Dad says yes.`)) return;
+    rd.disabled = true;
+    try{
+      if (DEMO){ k.held = (k.held || 0) + r.stars; k.available = k.total - k.held; stars.pending.push({ id: "a" + Date.now(), who: k.name, chore: "Reward: " + r.title, stars: -r.stars, type: "reward", day: ymd(today()) }); }
+      else { const res = await api({ action: "starRedeem", rewardId: r.id }); if (res.stars) stars = starsMine(res.stars); }
+      renderStars(); toast(`Asked for ${r.title}! Mom and Dad got a message.`);
+    }catch(err){ toast(err.message || "That didn’t go through. Try again."); rd.disabled = false; }
+    return;
+  }
   const a = e.target.closest(".appr [data-ok]");
   if (a){
     const row = a.closest("[data-st]"), id = row.dataset.st, ok = a.dataset.ok === "1";
     const p = stars.pending.find(x => x.id === id); if (!p) return;
     stars.pending = stars.pending.filter(x => x !== p);
-    const k = stars.kids.find(x => x.name === p.who); if (k){ if (ok) k.total++; k.pending = Math.max(0, k.pending - 1); }
-    renderStars(); toast(ok ? `⭐ Star for ${p.who}.` : `Marked not done. No star for that one.`);
+    const k = stars.kids.find(x => x.name === p.who);
+    if (k && p.type === "reward"){ k.held = Math.max(0, (k.held || 0) + p.stars); if (ok) k.total += p.stars; k.available = k.total - k.held; }
+    else if (k){ if (ok){ k.total++; k.available = (k.available ?? k.total - 1) + 1; } k.pending = Math.max(0, k.pending - 1); }
+    renderStars();
+    toast(p.type === "reward" ? (ok ? `🎉 ${p.who} gets ${p.chore.replace(/^Reward: /, "")}. The board will celebrate.` : `Not yet. ${p.who}’s stars are back.`) : ok ? `⭐ Star for ${p.who}.` : `Marked not done. No star for that one.`);
     if (!DEMO) try{ const r = await api({ action: "starDecide", id, approve: ok }); if (r.stars) stars = r.stars; renderStars(); }
       catch(err){ toast("That didn’t save. Try again."); }
     return;
@@ -1657,8 +1739,9 @@ $("starsBox").addEventListener("click", async e => {
   const kb = e.target.closest("[data-kid]"); if (!kb) return;
   const k = stars.kids.find(x => x.name === kb.dataset.kid); if (!k) return;
   const goal = stars.goal || 20;
+  const target = k.goal ? k.goal.stars : goal;
   openMini({ title: `${k.name}’s stars`, fields: [
-      { type: "note", html: `<b style="font-size:1.5rem;color:var(--ink)">⭐ ${k.total} of ${goal}</b><br>${k.total >= goal ? "Goal reached! After the reward, start the count over." : (goal - k.total) + " more to the goal."}` },
+      { type: "note", html: `<b style="font-size:1.5rem;color:var(--ink)">⭐ ${k.available ?? k.total} to spend</b><br>${k.goal ? `Saving for ${esc(k.goal.title)}: ${k.total} of ${target}.` : `${k.total} of ${goal}.`}${(k.streaks || []).length ? "<br>🔥 " + k.streaks.map(x => `${esc(x.chore)}: ${x.days} days`).join(", ") : ""}${(k.history || []).length ? `<br><br>${histHTML(k.history)}` : ""}` },
       { id: "a", label: "Change the count", type: "chips", value: "", options: [{ v: "bonus", l: "+1 bonus star" }, { v: "minus", l: "−1 star" }, { v: "reset", l: "Start over at 0" }] }],
     saveLabel: "Save",
     onSave: async v => {

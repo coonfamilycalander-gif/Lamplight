@@ -162,6 +162,43 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .star-chip .bar i{ display:block; height:100%; border-radius:99px; background:var(--gold); }
 .star-chip .n{ font-variant-numeric:tabular-nums; }
 .star-chip.wait{ font-weight:600; color:var(--ink-2); font-size:.9rem; }
+.kid-big{ font-family:var(--font-display); font-size:2.6rem; font-weight:600; color:var(--ink); line-height:1; }
+.kid-sub{ color:var(--ink-2); margin:.25rem 0 .2rem; }
+.kid-sec{ margin-top:1rem; }
+.kid-sec h4{ margin:0 0 .45rem; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+.kid-goal{ display:grid; grid-template-columns:1fr auto; gap:.3rem .8rem; align-items:center; font-weight:700; color:var(--ink); }
+.kid-goal .bar{ grid-column:1 / -1; height:.9rem; border-radius:99px; background:color-mix(in srgb, var(--ink) 10%, transparent); overflow:hidden; }
+.kid-goal .bar i{ display:block; height:100%; border-radius:99px; background:var(--gold); }
+.shop{ display:grid; grid-template-columns:repeat(auto-fill, minmax(10rem, 1fr)); gap:.55rem; }
+.shop button{ text-align:left; padding:.7rem .8rem; border-radius:14px; background:var(--panel); color:var(--ink); font-weight:700; line-height:1.25; border:2px solid transparent; }
+.shop button small{ display:block; color:var(--ink-2); font-weight:600; margin-top:.2rem; }
+.shop button.can{ border-color:var(--gold); }
+.shop button:disabled{ opacity:.5; }
+.streak{ display:flex; gap:.5rem; align-items:center; font-weight:700; color:var(--ink); padding:.2rem 0; }
+.hist{ display:grid; grid-template-columns:3rem 1fr auto; gap:.5rem; padding:.3rem 0; border-bottom:1px solid color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink); }
+.hist b{ font-variant-numeric:tabular-nums; }
+.hist .plus{ color:#178A62; } .hist .minus{ color:#B4232C; }
+.hist.off{ opacity:.5; text-decoration:line-through; }
+.hist small{ color:var(--ink-2); }
+.kid-wait{ padding:.5rem .7rem; border-radius:12px; background:color-mix(in srgb, var(--gold) 22%, transparent); font-weight:700; color:var(--ink); margin-top:.4rem; }
+/* Celebration */
+.party{ position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; pointer-events:none; overflow:hidden; }
+.party[hidden]{ display:none; }
+.party-text{ font-family:var(--font-display); font-size:clamp(2.4rem, 6vw, 4.8rem); font-weight:600; color:var(--ink); background:color-mix(in srgb, var(--panel) 92%, transparent);
+  padding:1.2rem 2.2rem; border-radius:28px; box-shadow:0 20px 60px rgba(0,0,0,.25); text-align:center; animation:celPop .6s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes celPop{ from{ transform:scale(.6); opacity:0; } to{ transform:none; opacity:1; } }
+.confetti{ position:absolute; top:-6vh; font-size:2rem; animation:fall linear forwards; }
+@keyframes fall{ to{ transform:translateY(112vh) rotate(540deg); } }
+/* Hey Lamplight */
+.voice-pill{ position:fixed; left:50%; bottom:6.5rem; transform:translateX(-50%); z-index:85; display:flex; align-items:center; gap:.7rem; padding:.9rem 1.5rem; border-radius:99px;
+  background:var(--ink); color:var(--panel, #fff); font-size:1.35rem; font-weight:700; box-shadow:0 14px 40px rgba(0,0,0,.3); max-width:80vw; }
+.voice-pill[hidden]{ display:none; }
+.voice-pill i{ width:.9rem; height:.9rem; border-radius:50%; background:var(--gold); animation:pulse 1s ease-in-out infinite alternate; flex:none; }
+@keyframes pulse{ from{ transform:scale(.7); opacity:.6; } to{ transform:scale(1.2); opacity:1; } }
+.wake-dot{ display:none; align-items:center; gap:.3rem; font-size:.8rem; font-weight:700; color:var(--ink-2); white-space:nowrap; flex-shrink:0; }
+.wake-dot.on{ display:inline-flex; }
+.wake-dot::before{ content:""; width:.5rem; height:.5rem; border-radius:50%; background:#178A62; }
+
 /* Schedule import in the Add sheet */
 #abPaste{ width:100%; min-height:8rem; font:inherit; padding:.6rem .75rem; border-radius:12px; border:1.5px solid color-mix(in srgb, var(--ink) 18%, transparent); background:var(--card, #fff); color:var(--ink); }
 .imp-list{ display:flex; flex-direction:column; gap:.45rem; margin-top:.6rem; max-height:40vh; overflow:auto; }
@@ -702,6 +739,7 @@ body.photo-mode .amb-corner{ display:block; }
     </div>
     <div id="legend" style="display:contents"></div>
     <button class="status" id="status" aria-label="Refresh now"></button>
+    <span class="wake-dot" id="wakeDot" title="Listening for “Hey Lamplight”">Hey Lamplight</span>
     <button class="foot-btn" id="openSetup">Settings</button>
   </footer>
 </main>
@@ -724,6 +762,8 @@ body.photo-mode .amb-corner{ display:block; }
 
 <div class="timers" id="timers" aria-live="polite"></div>
 <div class="board-toast" id="boardToast" role="status"></div>
+<div class="party" id="party" hidden aria-live="polite"><div class="party-text" id="partyText"></div></div>
+<div class="voice-pill" id="voicePill" hidden role="status"><i></i><span id="voiceText">Listening…</span></div>
 
 <div class="setup" id="timerSheet" hidden role="dialog" aria-modal="true" aria-labelledby="timerTitle">
   <div class="setup-card">
@@ -1309,7 +1349,7 @@ const DEFAULTS = {
   apiUrl: "", apiKey: "",
   place: "", lat: null, lon: null,
   units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
-  showVerse: true, showCountdowns: true, showDinner: false,
+  showVerse: true, showCountdowns: true, showDinner: false, wakeWord: false,
   screensaver: "both", photoSeconds: 20, clockEvery: 5, hideAmounts: false,
   pseId: "",
   apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
@@ -1393,8 +1433,12 @@ function sampleBoard(){
       { id: "n1", text: "Took the dog out at 7", by: "Dad", created: new Date(Date.now() - 50 * 60000).toISOString(), pinned: false },
       { id: "n2", text: "Piano lesson moved to Thursday", by: "Mom", created: new Date(Date.now() - 3 * 3600000).toISOString(), pinned: true }
     ],
-    stars: { on: true, goal: 20, kids: [{ name: "Billy", total: 7, pending: 1, today: 1 }],
-             pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(t) }] },
+    stars: { on: true, goal: 20, kids: [{ name: "Billy", total: 12, available: 12, held: 0, pending: 1, today: 1,
+               goal: { id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }, streaks: [{ chore: "Feed the bunny", days: 5 }],
+               history: [{ chore: "Feed the bunny", stars: 1, status: "approved", day: ymd(addDays(t, -1)) }, { chore: "Reward: Ice cream", stars: -10, status: "approved", day: ymd(addDays(t, -3)) }, { chore: "7 days in a row: Make bed", stars: 1, status: "approved", day: ymd(addDays(t, -4)) }] }],
+             pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(t), type: "chore", stars: 1 }],
+             rewards: [{ id: "r1", title: "Ice cream", stars: 10, kind: "shop" }, { id: "r2", title: "Pick the movie", stars: 15, kind: "shop" }, { id: "r3", title: "Stay up 30 min late", stars: 8, kind: "shop" }],
+             celebrate: [] },
     countdowns: [
       { title: "Christmas", date: ymd(xmas) },
       { title: "Grandparents arrive", date: ymd(addDays(t, 4)) },
@@ -2148,12 +2192,13 @@ function understand(said){
 $("abMic").addEventListener("click", () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = $("abMic");
   if (!SR){ $("abText").focus(); $("abHint").textContent = "Tap the microphone on the keyboard and say it."; return; }
+  pauseWake();
   const rec = new SR(); rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 1;
   btn.classList.add("listening"); $("abHint").textContent = "Listening…";
   rec.onresult = ev => { const said = ev.results[0][0].transcript; $("abText").value = understand(said); renderAdd(); $("abHint").textContent = `Heard “${said}”. Check it, then tap Add.`; };
   rec.onerror = () => { $("abHint").textContent = "Couldn’t hear that. Try again, or type it."; };
-  rec.onend = () => btn.classList.remove("listening");
-  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); }
+  rec.onend = () => { btn.classList.remove("listening"); if (S.wakeWord) resumeWake(); };
+  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); if (S.wakeWord) resumeWake(); }
 });
 $("abSave").addEventListener("click", async () => {
   if (abKind === "sched") return saveImport();
@@ -2575,21 +2620,189 @@ function renderStars(){
   el.hidden = false; el.classList.toggle("many", st.kids.length > 2);
   const goal = st.goal || 20, waiting = (st.pending || []).length;
   el.innerHTML = (waiting ? `<span class="star-chip wait">${waiting} waiting for OK</span>` : "") + st.kids.map(k => {
-    const pct = Math.min(100, Math.round(k.total / goal * 100));
-    return `<button class="star-chip" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= goal ? "🎉 " : ""}${k.total}/${goal}</span></button>`;
+    const target = k.goal ? k.goal.stars : goal, have = k.available ?? k.total, pct = Math.min(100, Math.round(k.total / target * 100));
+    return `<button class="star-chip" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : have}</span></button>`;
   }).join("");
   renderStrip();
+  checkCelebrations();
 }
-$("stars").addEventListener("click", e => {
-  const el = e.target.closest("[data-kid]"); if (!el) return;
-  const k = (board?.stars?.kids || []).find(x => x.name === el.dataset.kid); if (!k) return;
-  const goal = board.stars.goal || 20, mine = (board.stars.pending || []).filter(p => p.who === k.name);
-  openMiniB({ title: `${k.name}’s stars`, fields: [{ type: "note", html:
-    `<span style="font-size:1.6rem;font-weight:700;color:var(--ink)">⭐ ${k.total} of ${goal}</span><br>`
-    + (k.total >= goal ? "Goal reached! A parent can start the count over from their phone after the reward.<br>" : `${goal - k.total} more to the goal.<br>`)
-    + (k.today ? `${k.today} earned today.<br>` : "")
-    + (mine.length ? `Waiting for a parent’s OK: ${mine.map(p => esc(p.chore)).join(", ")}.` : "Nothing waiting for an OK.") }] });
+/* A kid's stars: what they can spend, their goal, streaks, the reward shop (ask from here), and what earned or spent stars. */
+let kidOpen = "";
+function kidSheetHTML(k){
+  const st = board.stars, goalN = st.goal || 20, have = k.available ?? k.total;
+  const asks = (st.pending || []).filter(p => p.who === k.name && p.type === "reward");
+  const chores = (st.pending || []).filter(p => p.who === k.name && p.type !== "reward").length;
+  let h = `<div class="kid-big">⭐ ${have}</div><div class="kid-sub">${have === 1 ? "star" : "stars"} to spend${k.today ? ` · ${k.today} earned today` : ""}${chores ? ` · ${chores} chore${chores === 1 ? "" : "s"} waiting for an OK` : ""}</div>`;
+  if (asks.length) h += asks.map(a => `<div class="kid-wait">⏳ Asked for ${esc(a.chore.replace(/^Reward: /, ""))} (${-a.stars} ⭐). Waiting for a parent.</div>`).join("");
+  if (k.goal){
+    const g = k.goal, pct = Math.min(100, Math.round(k.total / g.stars * 100)), done = k.total >= g.stars;
+    h += `<div class="kid-sec"><h4>Saving up for</h4><div class="kid-goal"><span>${esc(g.title)}</span><span>${k.total} / ${g.stars}</span><span class="bar"><i style="width:${pct}%"></i></span></div>
+      <div class="kid-sub">${done ? "🎉 Goal reached!" : `${g.stars - k.total} more to go.`}</div>
+      ${done && have >= g.stars && !asks.some(a => a.chore === "Reward: " + g.title) ? `<div class="shop"><button class="can" data-redeem="${esc(g.id)}">🎉 Ask for ${esc(g.title)}<small>${g.stars} ⭐</small></button></div>` : ""}</div>`;
+  } else {
+    const pct = Math.min(100, Math.round(k.total / goalN * 100));
+    h += `<div class="kid-sec"><div class="kid-goal"><span>Toward ${goalN}</span><span>${k.total} / ${goalN}</span><span class="bar"><i style="width:${pct}%"></i></span></div></div>`;
+  }
+  if ((k.streaks || []).length) h += `<div class="kid-sec"><h4>Streaks</h4>${k.streaks.map(x => `<div class="streak">🔥 ${esc(x.chore)}: ${x.days} days in a row <small style="color:var(--ink-2);font-weight:600">· bonus star at ${Math.ceil((x.days + 1) / 7) * 7}</small></div>`).join("")}</div>`;
+  const shop = st.rewards || [];
+  h += `<div class="kid-sec"><h4>Reward shop</h4>` + (shop.length ? `<div class="shop">${shop.map(r => {
+      const can = have >= r.stars, asked = asks.some(a => a.chore === "Reward: " + r.title);
+      return `<button class="${can && !asked ? "can" : ""}" data-redeem="${esc(r.id)}"${!can || asked ? " disabled" : ""}>${esc(r.title)}<small>${r.stars} ⭐ · ${asked ? "asked" : can ? "tap to ask" : `${r.stars - have} more`}</small></button>`;
+    }).join("")}</div>` : `<p class="kid-sub">A parent can add rewards from their phone: Today › Chore stars › Rewards.</p>`) + `</div>`;
+  const hist = (k.history || []).slice(0, 12);
+  if (hist.length) h += `<div class="kid-sec"><h4>Recent</h4>${hist.map(x => {
+      const d = ymdDate(x.day), off = x.status === "declined";
+      return `<div class="hist${off ? " off" : ""}"><small>${MONSHORT[d.getMonth()]} ${d.getDate()}</small><span>${esc(x.chore.replace(/^Reward: /, "🎁 "))}${off ? " <small>(not done)</small>" : ""}</span><b class="${x.stars > 0 ? "plus" : "minus"}">${x.stars > 0 ? "+" : "−"}${Math.abs(x.stars)}</b></div>`;
+    }).join("")}</div>`;
+  return h;
+}
+function openKid(name){
+  const k = (board?.stars?.kids || []).find(x => x.name === name); if (!k) return;
+  kidOpen = name;
+  openMiniB({ title: `${k.name}’s stars`, fields: [{ type: "note", html: `<div id="kidSheet">${kidSheetHTML(k)}</div>` }] });
+}
+$("stars").addEventListener("click", e => { const el = e.target.closest("[data-kid]"); if (el) openKid(el.dataset.kid); });
+$("mbBody").addEventListener("click", async e => {
+  const b = e.target.closest("[data-redeem]"); if (!b || b.disabled || !kidOpen) return;
+  const st = board.stars, r = (st.rewards || []).concat((st.kids.find(k => k.name === kidOpen) || {}).goal || []).find(x => x.id === b.dataset.redeem); if (!r) return;
+  if (!confirm(`Ask for ${r.title}? It uses ${r.stars} stars once Mom or Dad says yes.`)) return;
+  b.disabled = true;
+  try{
+    if (DEMO){
+      const k = st.kids.find(x => x.name === kidOpen); k.held = (k.held || 0) + r.stars; k.available = k.total - k.held;
+      st.pending.push({ id: "a" + Date.now(), who: kidOpen, chore: "Reward: " + r.title, stars: -r.stars, type: "reward", day: ymd(new Date()) });
+    } else {
+      const res = await post({ action: "starRedeem", who: kidOpen, rewardId: r.id });
+      if (res && res.ok === false) throw new Error(res.error);
+      if (res.stars) board.stars = res.stars;
+    }
+    renderStars();
+    const k = board.stars.kids.find(x => x.name === kidOpen); if (k && $("kidSheet")) $("kidSheet").innerHTML = kidSheetHTML(k);
+    boardToast(`Asked for ${r.title}! Mom and Dad got a message.`);
+  }catch(err){ boardToast(err.message || "That didn’t go through. Try again."); b.disabled = false; }
 });
+
+/* Confetti when a reward is approved or a goal is reached (each one shows once on this board). */
+function checkCelebrations(){
+  const list = board?.stars?.celebrate || []; if (!list.length) return;
+  const seen = recall("celebSeen", true) || [], fresh = list.filter(c => !seen.includes(c.id));
+  if (!fresh.length) return;
+  store("celebSeen", seen.concat(fresh.map(c => c.id)).slice(-40));
+  let i = 0;
+  const next = () => { if (i < fresh.length) showCelebration(fresh[i++].text, next); };
+  next();
+}
+function showCelebration(text, done){
+  if (typeof wake === "function") wake();
+  const box = $("party"); $("partyText").textContent = text; box.hidden = false;
+  const bits = ["🎉", "⭐", "🎊", "✨", "🌟"];
+  for (let n = 0; n < 60; n++){
+    const c = document.createElement("span"); c.className = "confetti"; c.textContent = bits[n % bits.length];
+    c.style.left = Math.random() * 100 + "vw"; c.style.animationDuration = (2.6 + Math.random() * 2.4) + "s"; c.style.animationDelay = Math.random() * 1.2 + "s";
+    c.style.fontSize = (1.4 + Math.random() * 1.6) + "rem"; box.appendChild(c);
+  }
+  say(text.replace(/[🎉⭐]/g, ""));
+  setTimeout(() => { box.hidden = true; box.querySelectorAll(".confetti").forEach(c => c.remove()); done && done(); }, 6500);
+}
+
+/* ===================== "Hey Lamplight" ===================== */
+/* Listens in the background (when turned on in Settings, 6 am to 10 pm) for "Hey Lamplight", then a request:
+   "add milk to shopping", "dinner is tacos Friday", "set a timer for 10 minutes", "leave a note took the dog out",
+   "what's today", "what's for dinner", "what's the weather". Answers out loud. */
+const WAKE_RE = /\b(?:hey|hi|okay|ok|hello)?[\s,]*(?:lamp\s?light(?:er)?|lamb\s?light|lamp\s?lite|lamp\s?like|lamplight|lamp\s?lights)\b[\s,.!?]*(.*)$/i;
+let wakeRec = null, wakePaused = false, wakeBackoff = 400, wakeTimer = null;
+function say(text){
+  if (!text) return;
+  try{ if (window.fully && typeof fully.textToSpeech === "function"){ fully.textToSpeech(text); return; } }catch(e){}
+  try{ if (window.speechSynthesis){ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1; speechSynthesis.speak(u); } }catch(e){}
+}
+function voicePill(text, ms){
+  const el = $("voicePill"); if (!text){ el.hidden = true; return; }
+  $("voiceText").textContent = text; el.hidden = false;
+  clearTimeout(voicePill.t); if (ms) voicePill.t = setTimeout(() => el.hidden = true, ms);
+}
+function wakeAllowed(){ const h = new Date().getHours(); return S.wakeWord && h >= 6 && h < 22 && !wakePaused && !document.hidden; }
+function startWake(){
+  clearTimeout(wakeTimer);
+  if (wakeRec || !wakeAllowed()){ $("wakeDot").classList.toggle("on", !!wakeRec); if (S.wakeWord && !wakeRec) wakeTimer = setTimeout(startWake, 60000); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+  const r = new SR(); r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = ev => {
+    wakeBackoff = 400;
+    for (let i = ev.resultIndex; i < ev.results.length; i++){
+      const res = ev.results[i], m = res[0].transcript.match(WAKE_RE); if (!m) continue;
+      if (!res.isFinal){ voicePill("Listening…"); continue; }
+      const rest = (m[1] || "").trim();
+      stopWake();
+      if (rest.split(/\s+/).length >= 2) handleVoice(rest); else listenForCommand();
+      return;
+    }
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed"){ S.wakeWord = false; boardToast("“Hey Lamplight” needs the microphone. In Fully’s settings, allow microphone access, then turn it on again."); }
+    wakeBackoff = Math.min(wakeBackoff * 2, 30000);
+  };
+  r.onend = () => { wakeRec = null; $("wakeDot").classList.remove("on"); if (!wakePaused) wakeTimer = setTimeout(startWake, wakeBackoff); };
+  try{ r.start(); wakeRec = r; $("wakeDot").classList.add("on"); }catch(err){ wakeTimer = setTimeout(startWake, 5000); }
+}
+function stopWake(){ clearTimeout(wakeTimer); if (wakeRec){ const r = wakeRec; wakeRec = null; r.onend = null; try{ r.abort(); }catch(e){} } $("wakeDot").classList.remove("on"); }
+function pauseWake(){ wakePaused = true; stopWake(); }
+function resumeWake(){ wakePaused = false; wakeTimer = setTimeout(startWake, 800); }
+function listenForCommand(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  wakePaused = true; voicePill("Yes? I’m listening…"); if (typeof wake === "function") wake();
+  const r = new SR(); r.lang = "en-US"; r.interimResults = true; r.continuous = false;
+  let got = "";
+  r.onresult = ev => { got = Array.from(ev.results).map(x => x[0].transcript).join(" "); voicePill(got); };
+  r.onend = () => { if (got.trim()) handleVoice(got.trim()); else voicePill("I didn’t catch that.", 2500); resumeWake(); };
+  r.onerror = () => {};
+  try{ r.start(); }catch(e){ resumeWake(); }
+}
+function glanceSpeech(){
+  const now = new Date(), today = startOfDay(now), parts = [];
+  if (weather && weather.current) parts.push(`It's ${Math.round(weather.current.temperature_2m)} degrees and ${wxInfo(weather.current.weather_code)[0].toLowerCase()}.`);
+  const evs = eventsForDay(today).filter(e => !e.task && !isDoneTitle(e.title) && (e.allDay || new Date(e.end) > now));
+  parts.push(evs.length ? "Today: " + evs.slice(0, 5).map(e => maskTitle(e.title).replace(/^\S+\s(?=\S)/, m => /\p{Extended_Pictographic}/u.test(m) ? "" : m) + (e.allDay ? "" : " at " + fmtTime(new Date(e.start)).replace(/:00/, ""))).join(", ") + "." : "Nothing else on the calendar today.");
+  const tasks = eventsForDay(today).filter(e => e.task && !e.done && !isDoneTitle(e.title));
+  if (tasks.length) parts.push(`${tasks.length === 1 ? "One thing" : tasks.length + " things"} to do: ${tasks.slice(0, 4).map(e => e.title.replace(/^\S+\s/, "").replace(/\s*↻$/, "")).join(", ")}.`);
+  const d = mealFor(today, "dinner"); if (d) parts.push(`Dinner is ${d.title}.`);
+  return parts.join(" ");
+}
+async function handleVoice(raw){
+  let t = raw.trim().replace(/^(please|can you|could you|would you)\s+/i, "").replace(/[.?!]+$/, "");
+  voicePill(`“${t}”`, 4000);
+  if (!t || /^(cancel|never ?mind|stop|nothing)\b/i.test(t)) return say("Okay.");
+  if (/\b(what'?s|what is|how'?s|tell me)\b.*\b(today|my day|on today|happening|the day|schedule)\b|^(today|my day)$/i.test(t)){
+    renderGlance(); openSheet("glanceSheet"); return say(glanceSpeech());
+  }
+  const mq = t.match(/\bwhat'?s\b.*\b(lunch|dinner)\b(?:.*\b(tomorrow)\b)?/i);
+  if (mq){ const day = mq[2] ? addDays(startOfDay(new Date()), 1) : new Date(), m = mealFor(day, mq[1].toLowerCase());
+    return say(m ? `${mq[1][0].toUpperCase() + mq[1].slice(1)} ${mq[2] ? "tomorrow" : "today"} is ${m.title}.` : `Nothing's planned for ${mq[1].toLowerCase()} yet.`); }
+  if (/\b(weather|temperature|outside|rain|snow|cold|hot)\b/i.test(t) && /^(what|how|is|will|do)/i.test(t)){
+    if (!weather || !weather.current) return say("I don't have the weather yet. Set your town in Settings.");
+    const c = weather.current, d = weather.daily, pp = d.precipitation_probability_max[0];
+    return say(`It's ${Math.round(c.temperature_2m)} degrees and ${wxInfo(c.weather_code)[0].toLowerCase()}. High of ${Math.round(d.temperature_2m_max[0])}, low of ${Math.round(d.temperature_2m_min[0])}${pp >= 30 ? `, with a ${pp} percent chance of ${isSnowy(d.weather_code[0]) ? "snow" : "rain"}` : ""}.`);
+  }
+  if (/\btimer\b/i.test(t) || /^(remind me in|start)\b/i.test(t)){
+    const p = parseTimer(t.replace(/^(set|start|make)\s+(a|an)?\s*/i, "").replace(/\btimer\b\s*(for)?/i, " ").trim());
+    if (!p.secs) return say("How long should the timer be?");
+    addTimer(p.label, p.secs); return say(`${p.label && p.label !== "Timer" ? p.label + ", " : ""}${fmtDur(p.secs)}. Timer started.`);
+  }
+  const view = t.match(/^(?:show|open|go to)\s+(?:me\s+)?(?:the\s+)?(week|month|lists?|recipes|bills|shopping(?: list)?)\b/i);
+  if (view){ const v = view[1].toLowerCase(); setView(v.startsWith("list") || v.startsWith("shopping") ? "lists" : v); return say("Here you go."); }
+  // Everything else is something to add: same understanding as the + Add microphone
+  $("openAdd").click();
+  abKind = "event"; abWho = null;
+  const text = understand(t);
+  $("abText").value = text; renderAdd();
+  if (["shop", "note", "meal", "chore"].includes(abKind) && text){
+    $("abSave").click();
+    return say(abKind === "shop" ? `Added ${text} to the list.` : abKind === "note" ? "Note posted." : abKind === "meal" ? `${text} for ${abMeal}.` : `Added ${text}.`);
+  }
+  say("Here's what I heard. Check it and tap Add.");
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopWake(); else if (S.wakeWord) resumeWake(); });
+setInterval(() => { if (S.wakeWord && !wakeRec && !wakePaused) startWake(); if (wakeRec && !wakeAllowed()) stopWake(); }, 60000);
 
 function renderAll(){
   renderWeek(); renderCountdowns(); renderNotes(); renderStars(); renderLegend(); renderStatus(); renderNext(); renderCelebrate();
@@ -3533,12 +3746,13 @@ $("timerMic").addEventListener("click", () => {
   ensureAudio();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = $("timerMic");
   if (!SR){ $("timerLabel").focus(); $("timerMsg").textContent = "Tap the keyboard’s microphone and say something like “pasta 9 minutes”."; return; }
+  pauseWake();
   const rec = new SR(); rec.lang = "en-US";
   btn.classList.add("listening"); $("timerMsg").textContent = "Listening…";
   rec.onresult = ev => { $("timerLabel").value = ev.results[0][0].transcript; $("timerMsg").textContent = ""; if (parseTimer($("timerLabel").value).secs) startFromInputs(); };
   rec.onerror = () => { $("timerMsg").textContent = "Couldn’t hear that. Try the keyboard’s microphone."; $("timerLabel").focus(); };
-  rec.onend = () => btn.classList.remove("listening");
-  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); }
+  rec.onend = () => { btn.classList.remove("listening"); if (S.wakeWord) resumeWake(); };
+  try{ rec.start(); }catch(err){ btn.classList.remove("listening"); if (S.wakeWord) resumeWake(); }
 });
 $("openTimers").addEventListener("click", () => { ensureAudio(); renderPresets(); renderTimers(); $("timerMsg").textContent = ""; openSheet("timerSheet"); });
 
@@ -3649,6 +3863,7 @@ function renderDisplayOptions(){
     ["Colors", "theme", [["auto","Follow the sky"],["light","Always light"],["dark","Always dark"]]],
     ["Verse of the day", "showVerse", [["true","Show"],["false","Hide"]]],
     ["Countdowns", "showCountdowns", [["true","Show"],["false","Hide"]]],
+    ["“Hey Lamplight”", "wakeWord", [["false","Off"],["true","Listen, 6 am to 10 pm"]]],
     ["Dinner on each day", "showDinner", [["false","Only when it’s planned"],["true","Always, with “Dinner?”"]]],
     ["Screensaver shows", "screensaver", [["both","Photos, with the clock now and then"],["photos","Photos only"],["clock","Clock and verse only"]]],
     ["Clock and verse between photos", "clockEvery", [["3","After every 3 photos"],["5","Every 5"],["10","Every 10"]]],
@@ -3800,6 +4015,7 @@ setInterval(loadWeather, CONFIG.WEATHER_MINUTES * 60000);
 let listTick = 0;
 setInterval(() => { if (view === "lists" || ++listTick % 3 === 0) loadLists(); }, 60000);
 setInterval(loadPhotos, 60 * 60000);
+if (S.wakeWord) setTimeout(startWake, 3000);     // "Hey Lamplight", when it's turned on in Settings
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderWeek);
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
