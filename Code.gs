@@ -158,7 +158,8 @@ const PERMS = {
   eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['board', 'parent'],
   addChore: ['board', 'parent', 'student'],
   addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student'],
-  starDecide: ['parent'], starAdjust: ['parent'], starRedeem: ['board', 'parent', 'student'], rewardSave: ['parent'], rewardDelete: ['parent'],
+  starDecide: ['parent', 'board'],   // the board only shows approvals after its Settings PIN is entered
+  starAdjust: ['parent'], starRedeem: ['board', 'parent', 'student'], rewardSave: ['parent'], rewardDelete: ['parent'],
   noteAdd: ['board', 'parent', 'student'], noteRemove: ['board', 'parent', 'student'], notePin: ['board', 'parent', 'student'],
   importRead: ['parent', 'student'], addEvents: ['board', 'parent', 'student']
 };
@@ -394,7 +395,7 @@ function doPost(e) {
         if (!r || (r.status !== 'pending' && r.status !== 'asked')) return json_({ ok: false, error: 'That one was already handled.' });
         update_('Stars', r._row, { status: b.approve ? 'approved' : 'declined', decided: nowIso_(), by: who.name });
         if (b.approve && r.status === 'asked') {
-          celebrate_('🎉 ' + r.who + ' got ' + String(r.chore).replace(/^Reward: /, '') + '!');
+          celebrate_('🎉 ' + r.who + ' got ' + String(r.chore).replace(/^Reward: /, '') + '!', { kind: 'reward', kid: r.who, title: String(r.chore).replace(/^Reward: /, '') });
           try { notifyTopic_(topicFor_(r.who), '🎉 Approved!', String(r.chore).replace(/^Reward: /, '') + ' is yours.', 'tada'); } catch (e) {}
         }
         if (b.approve && r.status === 'pending') checkGoal_(r.who);
@@ -412,7 +413,7 @@ function doPost(e) {
                            taskId: 'reward:' + rw.id, created: nowIso_(), decided: '', by: '' });
         notifyParents_('⭐ ' + kid + ' wants ' + rw.title, rw.stars + ' stars. Open Lamplight to say yes or not yet.');
         const d = starsData_();
-        return json_({ ok: true, stars: who.role === 'student' ? { on: true, goal: d.goal, rewards: d.rewards, kids: d.kids.filter(function (k) { return k.name === who.name; }),
+        return json_({ ok: true, stars: who.role === 'student' ? { on: true, goal: d.goal, rewards: d.rewards, kids: d.kids.filter(function (k) { return k.name === who.name; }).map(maskMystery_),
                                                                    pending: d.pending.filter(function (x) { return x.who === who.name; }) } : d });
       }
       case 'rewardSave': {
@@ -420,7 +421,7 @@ function doPost(e) {
         if (!title || stars < 1) return json_({ ok: false, error: 'Give the reward a name and a star price.' });
         const kind = x.kind === 'goal' ? 'goal' : 'shop', kid = kind === 'goal' ? starKids_().filter(function (n) { return n === x.kid; })[0] : '';
         if (kind === 'goal' && !kid) return json_({ ok: false, error: 'Whose goal is it?' });
-        const row = { id: clean_(x.id, 40) || id_(), title: title, stars: stars, kind: kind, kid: kid || '', gone: 'false' };
+        const row = { id: clean_(x.id, 40) || id_(), title: title, stars: stars, kind: kind, kid: kid || '', gone: 'false', mystery: x.mystery ? 'true' : 'false' };
         if (kind === 'goal') rows_('Rewards').forEach(function (r) {        // one goal per kid: the new one replaces the old
           if (r.kind === 'goal' && r.kid === kid && String(r.id) !== row.id && !bool_(r.gone)) update_('Rewards', r._row, { gone: 'true' });
         });
@@ -443,6 +444,7 @@ function doPost(e) {
         if (!n) return json_({ ok: true, stars: starsData_() });
         append_('Stars', { id: id_(), who: kid, chore: clean_(b.note, 80) || (b.reset ? 'Started over' : n > 0 ? 'Bonus' : 'Adjusted'),
                            day: ymd_(new Date()), status: 'approved', stars: n, created: nowIso_(), decided: nowIso_(), by: who.name });
+        checkGoal_(kid);
         return json_({ ok: true, stars: starsData_() });
       }
 
@@ -604,7 +606,7 @@ function starTotals_() {
 }
 function rewards_() {
   return rows_('Rewards').filter(function (r) { return !bool_(r.gone) && clean_(r.title, 80); }).map(function (r) {
-    return { id: String(r.id), title: String(r.title), stars: Math.max(1, Math.round(Number(r.stars) || 1)), kind: r.kind === 'goal' ? 'goal' : 'shop', kid: String(r.kid || '') };
+    return { id: String(r.id), title: String(r.title), stars: Math.max(1, Math.round(Number(r.stars) || 1)), kind: r.kind === 'goal' ? 'goal' : 'shop', kid: String(r.kid || ''), mystery: bool_(r.mystery) };
   });
 }
 /** Streaks still going: the same chore every day up to today or yesterday. */
@@ -626,9 +628,10 @@ function getCelebrations_() {
   const cutoff = Date.now() - 24 * 3600000;
   return list.filter(function (c) { return c.at > cutoff; });
 }
-function celebrate_(text) {
+/** Something for the board to celebrate. kind 'goal' gets the full gift-box reveal; 'reward' gets confetti. */
+function celebrate_(text, extra) {
   const list = getCelebrations_();
-  list.push({ id: id_(), text: text, at: Date.now() });
+  list.push(Object.assign({ id: id_(), text: text, at: Date.now(), kind: 'reward' }, extra || {}));
   PropertiesService.getScriptProperties().setProperty('CELEBRATE', JSON.stringify(list.slice(-10)));
 }
 function notifyParents_(title, body) {
@@ -644,7 +647,7 @@ function checkGoal_(kid) {
   if (t.total >= goal.stars && !props.getProperty(flag)) {
     props.setProperty(flag, nowIso_());
     notifyParents_('🎉 ' + kid + ' reached their goal', goal.title + ' (' + goal.stars + ' stars). Approve it in Lamplight when it happens.');
-    celebrate_('🎉 ' + kid + ' reached ' + goal.title + '!');
+    celebrate_('🎉 ' + kid + ' reached ' + goal.title + '!', { kind: 'goal', kid: kid, title: goal.title, stars: goal.stars, mystery: !!goal.mystery });
   } else if (t.total < goal.stars && props.getProperty(flag)) props.deleteProperty(flag);
 }
 function starsData_() {
@@ -665,15 +668,28 @@ function starsData_() {
       .sort(function (a, b) { return a.day < b.day ? -1 : 1; }),
     rewards: rewards.filter(function (r) { return r.kind === 'shop'; }),
     goals: rewards.filter(function (r) { return r.kind === 'goal'; }),
-    celebrate: getCelebrations_()
+    celebrate: getCelebrations_(),
+    week: starWeek_(rows)                                           // stars earned in the last 7 days, for Star of the week
   };
+}
+function starWeek_(rows) {
+  const since = ymd_(new Date(Date.now() - 7 * 86400000)), out = {};
+  starKids_().forEach(function (n) { out[n] = 0; });
+  rows.forEach(function (r) { if (r.status === 'approved' && Number(r.stars) > 0 && out[r.who] != null && ymdCell_(r.day) > since) out[r.who] += Number(r.stars); });
+  return starKids_().map(function (n) { return { name: n, stars: out[n] }; }).sort(function (a, b) { return b.stars - a.stars; });
+}
+/** A mystery reward shows as "Mystery reward" to kids until it's reached. */
+function maskMystery_(k) {
+  if (!k.goal || !k.goal.mystery || k.total >= k.goal.stars) return k;
+  return Object.assign({}, k, { goal: Object.assign({}, k.goal, { title: 'Mystery reward' }) });
 }
 /** Parents see every kid and what's waiting; a kid sees their own. */
 function starsForPhone_(who) {
   const d = cached_('stars', 120, starsData_);
   if (!d.on) return d;
   if (who.role === 'parent') return d;
-  return { on: true, goal: d.goal, rewards: d.rewards, kids: d.kids.filter(function (k) { return k.name === who.name; }),
+  return { on: true, goal: d.goal, rewards: d.rewards.map(function (r) { return r.mystery ? Object.assign({}, r, { title: 'Mystery reward' }) : r; }),
+           kids: d.kids.filter(function (k) { return k.name === who.name; }).map(maskMystery_),
            pending: d.pending.filter(function (p) { return p.who === who.name; }) };
 }
 
@@ -2308,7 +2324,7 @@ const SHEETS = {
   Meals: ['date', 'title', 'recipeId', 'by', 'meal'],
   Stars: ['id', 'who', 'chore', 'day', 'status', 'stars', 'taskId', 'created', 'decided', 'by'],
   Notes: ['id', 'text', 'by', 'created', 'pinned', 'gone'],
-  Rewards: ['id', 'title', 'stars', 'kind', 'kid', 'gone']
+  Rewards: ['id', 'title', 'stars', 'kind', 'kid', 'gone', 'mystery']
 };
 function ss_() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
