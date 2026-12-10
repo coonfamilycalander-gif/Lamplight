@@ -24,6 +24,7 @@
   --ink:#1D2B3A; --ink-2:#4E5E70; --ink-3:#7C8A99;
   --panel:rgba(249,251,253,.80);
   --today:#FFFFFF;
+  --sheet:#FFFFFF;
   --line:rgba(29,43,58,.13);
   --cloud:#D3DDE6; --cloud-edge:#8D9CAC;
   --tint:14%;
@@ -32,6 +33,7 @@
   --ink:#E8EEF6; --ink-2:#AEBACA; --ink-3:#7F8CA0;
   --panel:rgba(20,29,48,.74);
   --today:rgba(31,43,68,.96);
+  --sheet:#1F2B44;
   --line:rgba(232,238,246,.13);
   --cloud:#4D5A72; --cloud-edge:#8E9BB3;
   --gold:#F0C35A;
@@ -189,6 +191,64 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 @keyframes celPop{ from{ transform:scale(.6); opacity:0; } to{ transform:none; opacity:1; } }
 .confetti{ position:absolute; top:-6vh; font-size:2rem; animation:fall linear forwards; }
 @keyframes fall{ to{ transform:translateY(112vh) rotate(540deg); } }
+.star-chip.almost{ animation:almost 1.6s ease-in-out infinite alternate; }
+@keyframes almost{ from{ box-shadow:0 0 0 0 rgba(242,182,50,0); } to{ box-shadow:0 0 0 4px rgba(242,182,50,.55), 0 0 18px rgba(242,182,50,.6); } }
+.star-chip.sparkle{ animation:sparkle 1.2s ease-out 2; }
+@keyframes sparkle{ 0%{ transform:scale(1); box-shadow:0 0 0 0 rgba(242,182,50,.9); } 40%{ transform:scale(1.08); box-shadow:0 0 0 10px rgba(242,182,50,0); } 100%{ transform:scale(1); } }
+.linkish{ color:var(--ink); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+/* Rewards panel (slides in from the right) */
+.sp-back{ position:fixed; inset:0; z-index:70; background:rgba(10,14,20,.35); }
+.sp-back[hidden]{ display:none; }
+.spanel{ position:fixed; top:0; right:0; bottom:0; z-index:71; width:min(760px, 92vw); background:var(--sheet, #fff); color:var(--ink); box-shadow:-20px 0 60px rgba(0,0,0,.25);
+  transform:translateX(105%); transition:transform .35s cubic-bezier(.2,.8,.2,1); display:flex; flex-direction:column; border-radius:24px 0 0 24px; }
+.spanel.open{ transform:none; }
+.sp-head{ display:flex; align-items:center; justify-content:space-between; padding:1.1rem 1.4rem .6rem; }
+.sp-head h2{ margin:0; font-family:var(--font-display); font-size:1.8rem; color:var(--ink); }
+.sp-body{ overflow:auto; padding:0 1.4rem 1.6rem; }
+.sp-week{ font-weight:700; color:var(--ink-2); margin-bottom:.6rem; }
+.sp-week b{ color:var(--ink); }
+.jars{ display:flex; gap:1rem; overflow-x:auto; padding:.3rem .2rem .8rem; }
+.jar{ flex:0 0 auto; width:9.5rem; display:flex; flex-direction:column; align-items:center; gap:.15rem; padding:.7rem .5rem; border-radius:20px; background:var(--panel); color:var(--ink); border:3px solid transparent; }
+.jar svg{ width:7.2rem; height:auto; }
+.jar b{ font-size:1.15rem; }
+.jar span{ font-weight:700; font-variant-numeric:tabular-nums; }
+.jar small{ color:var(--ink-2); font-weight:600; text-align:center; line-height:1.2; }
+.jar.on{ border-color:var(--gold); }
+.jar.almost svg{ animation:jarGlow 1.4s ease-in-out infinite alternate; }
+.jar.full svg{ filter:drop-shadow(0 0 10px rgba(242,182,50,.9)); }
+@keyframes jarGlow{ from{ filter:drop-shadow(0 0 0 rgba(242,182,50,0)); } to{ filter:drop-shadow(0 0 12px rgba(242,182,50,.95)); } }
+.sp-name{ font-family:var(--font-display); font-size:1.5rem; margin:.6rem 0 .3rem; }
+.sp-detail{ background:var(--panel); border-radius:20px; padding:.9rem 1.1rem 1.1rem; margin-top:.4rem; }
+.sp-parent{ margin:.2rem 0 .6rem; }
+.sp-h{ margin:.4rem 0 .4rem; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+.sp-appr{ display:grid; grid-template-columns:1fr auto auto; gap:.5rem; align-items:center; padding:.45rem 0; border-bottom:1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+.sp-appr small{ display:block; color:var(--ink-2); }
+/* Goal reveal: fireworks and a gift box */
+.reveal{ position:fixed; inset:0; z-index:95; background:radial-gradient(ellipse at 50% 60%, #1b2440 0%, #070a14 75%); display:flex; align-items:center; justify-content:center; overflow:hidden; cursor:pointer; }
+.reveal[hidden]{ display:none; }
+.reveal canvas{ position:absolute; inset:0; width:100%; height:100%; }
+.rv-stage{ position:relative; text-align:center; color:#fff; }
+.rv-name{ font-family:var(--font-display); font-size:clamp(2.6rem, 6vw, 5rem); margin:0 0 1.2rem; color:#FFD86B; text-shadow:0 4px 24px rgba(255,200,80,.45); animation:celPop .7s cubic-bezier(.2,1.4,.4,1) both; }
+.rv-hint{ font-size:1.5rem; font-weight:700; opacity:.85; margin:1.2rem 0 0; animation:pulse 1.1s ease-in-out infinite alternate; }
+.rv-prize{ font-family:var(--font-display); font-size:clamp(2rem, 4.6vw, 3.8rem); margin:1rem 0 0; opacity:0; transform:translateY(20px); transition:all .8s .45s cubic-bezier(.2,1.2,.4,1); }
+.gift{ position:relative; width:220px; height:210px; margin:0 auto; animation:giftWiggle 1.6s ease-in-out infinite; }
+.gift-box{ position:absolute; left:15px; right:15px; bottom:0; height:140px; border-radius:12px; background:linear-gradient(135deg, #E2473F, #B82B2B); box-shadow:0 18px 40px rgba(0,0,0,.4); }
+.gift-box i{ position:absolute; left:50%; top:0; bottom:0; width:30px; margin-left:-15px; background:#FFD86B; }
+.gift-lid{ position:absolute; left:0; right:0; top:40px; height:42px; border-radius:10px; background:linear-gradient(135deg, #F05A51, #C9342F); z-index:2; transition:transform .7s cubic-bezier(.3,1.4,.5,1), opacity .7s; box-shadow:0 6px 14px rgba(0,0,0,.3); }
+.gift-lid i{ position:absolute; left:50%; top:0; bottom:0; width:32px; margin-left:-16px; background:#FFD86B; }
+.gift-lid::before, .gift-lid::after{ content:""; position:absolute; top:-34px; width:52px; height:40px; border:10px solid #FFD86B; border-radius:50% 50% 0 50%; }
+.gift-lid::before{ left:58px; transform:rotate(-20deg); }
+.gift-lid::after{ right:58px; transform:scaleX(-1) rotate(-20deg); }
+.gift-glow{ position:absolute; left:50%; bottom:110px; width:20px; height:20px; margin-left:-10px; border-radius:50%; background:#FFE9A8; box-shadow:0 0 0 0 rgba(255,233,168,.9); opacity:0; }
+@keyframes giftWiggle{ 0%,70%,100%{ transform:rotate(0); } 75%{ transform:rotate(-6deg); } 85%{ transform:rotate(6deg); } 92%{ transform:rotate(-3deg); } }
+.reveal.opened .gift{ animation:none; }
+.reveal.opened .gift-lid{ transform:translateY(-260px) rotate(-28deg); opacity:0; }
+.reveal.opened .gift-glow{ opacity:1; animation:glowOut 1.4s ease-out forwards; }
+@keyframes glowOut{ to{ box-shadow:0 0 120px 90px rgba(255,233,168,.0), 0 0 60px 40px rgba(255,233,168,.55); } }
+.reveal.opened .rv-hint{ display:none; }
+.reveal.opened .rv-prize{ opacity:1; transform:none; color:#fff; }
+.reveal .confetti{ z-index:3; }
+
 /* Hey Lamplight */
 .voice-pill{ position:fixed; left:50%; bottom:6.5rem; transform:translateX(-50%); z-index:85; display:flex; align-items:center; gap:.7rem; padding:.9rem 1.5rem; border-radius:99px;
   background:var(--ink); color:var(--panel, #fff); font-size:1.35rem; font-weight:700; box-shadow:0 14px 40px rgba(0,0,0,.3); max-width:80vw; }
@@ -732,7 +792,9 @@ body.photo-mode .amb-corner{ display:block; }
       <button role="tab" data-view="bills" aria-selected="false">Bills</button>
     </nav>
     <div class="tools">
+      <button id="talk" aria-label="Talk to Lamplight">🎙</button>
       <button id="openGlance" aria-label="Today at a glance">Today</button>
+      <button id="openStars" hidden>⭐ Stars</button>
       <button id="openAdd" aria-label="Add an event, chore or shopping item">+ Add</button>
       <button id="openTimers">Timers<span class="count" id="timerCount" hidden></span></button>
       <button id="openApps">Apps</button>
@@ -764,6 +826,25 @@ body.photo-mode .amb-corner{ display:block; }
 <div class="board-toast" id="boardToast" role="status"></div>
 <div class="party" id="party" hidden aria-live="polite"><div class="party-text" id="partyText"></div></div>
 <div class="voice-pill" id="voicePill" hidden role="status"><i></i><span id="voiceText">Listening…</span></div>
+<div class="sp-back" id="starBack" hidden></div>
+<aside class="spanel" id="starPanel" role="dialog" aria-label="Chore stars" aria-hidden="true">
+  <header class="sp-head"><h2>⭐ Chore stars</h2><button class="btn ghost" id="starClose">Close</button></header>
+  <div class="sp-body">
+    <div class="sp-week" id="starWeek"></div>
+    <div class="jars" id="jars"></div>
+    <div id="starParent" class="sp-parent"></div>
+    <div id="starDetail" class="sp-detail"></div>
+  </div>
+</aside>
+<div class="reveal" id="reveal" hidden aria-live="polite">
+  <canvas id="rvSky"></canvas>
+  <div class="rv-stage">
+    <h2 class="rv-name" id="rvName"></h2>
+    <div class="gift" aria-hidden="true"><div class="gift-lid"><i></i></div><div class="gift-box"><i></i></div><div class="gift-glow"></div></div>
+    <p class="rv-hint" id="rvHint"></p>
+    <p class="rv-prize" id="rvPrize"></p>
+  </div>
+</div>
 
 <div class="setup" id="timerSheet" hidden role="dialog" aria-modal="true" aria-labelledby="timerTitle">
   <div class="setup-card">
@@ -1438,6 +1519,8 @@ function sampleBoard(){
                history: [{ chore: "Feed the bunny", stars: 1, status: "approved", day: ymd(addDays(t, -1)) }, { chore: "Reward: Ice cream", stars: -10, status: "approved", day: ymd(addDays(t, -3)) }, { chore: "7 days in a row: Make bed", stars: 1, status: "approved", day: ymd(addDays(t, -4)) }] }],
              pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(t), type: "chore", stars: 1 }],
              rewards: [{ id: "r1", title: "Ice cream", stars: 10, kind: "shop" }, { id: "r2", title: "Pick the movie", stars: 15, kind: "shop" }, { id: "r3", title: "Stay up 30 min late", stars: 8, kind: "shop" }],
+             goals: [{ id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }],
+             week: [{ name: "Billy", stars: 9 }],
              celebrate: [] },
     countdowns: [
       { title: "Christmas", date: ymd(xmas) },
@@ -2577,6 +2660,8 @@ function renderGlance(){
   $("glanceBody").innerHTML = parts.join("");
 }
 $("openGlance").addEventListener("click", () => { renderGlance(); openSheet("glanceSheet"); });
+/* Tap to talk: one request ("what's today?", "dinner is tacos Friday", "set a timer for 10 minutes"), then the mic is off again. */
+$("talk").addEventListener("click", () => listenForCommand());
 
 /* ===================== Family notes ===================== */
 function ago(iso){
@@ -2616,28 +2701,30 @@ function starCheer(name){
 }
 function renderStars(){
   const el = $("stars"), st = board?.stars;
+  $("openStars").hidden = !(st && st.on && st.kids && st.kids.length);
   if (!st || !st.on || !st.kids || !st.kids.length){ el.hidden = true; renderStrip(); return; }
   el.hidden = false; el.classList.toggle("many", st.kids.length > 2);
   const goal = st.goal || 20, waiting = (st.pending || []).length;
   el.innerHTML = (waiting ? `<span class="star-chip wait">${waiting} waiting for OK</span>` : "") + st.kids.map(k => {
     const target = k.goal ? k.goal.stars : goal, have = k.available ?? k.total, pct = Math.min(100, Math.round(k.total / target * 100));
-    return `<button class="star-chip" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : have}</span></button>`;
+    const almost = k.total < target && target - k.total <= 3;
+    return `<button class="star-chip${almost ? " almost" : ""}" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : have}</span></button>`;
   }).join("");
   renderStrip();
+  if ($("starPanel").classList.contains("open")) renderPanel();
   checkCelebrations();
 }
 /* A kid's stars: what they can spend, their goal, streaks, the reward shop (ask from here), and what earned or spent stars. */
-let kidOpen = "";
 function kidSheetHTML(k){
   const st = board.stars, goalN = st.goal || 20, have = k.available ?? k.total;
   const asks = (st.pending || []).filter(p => p.who === k.name && p.type === "reward");
   const chores = (st.pending || []).filter(p => p.who === k.name && p.type !== "reward").length;
   let h = `<div class="kid-big">⭐ ${have}</div><div class="kid-sub">${have === 1 ? "star" : "stars"} to spend${k.today ? ` · ${k.today} earned today` : ""}${chores ? ` · ${chores} chore${chores === 1 ? "" : "s"} waiting for an OK` : ""}</div>`;
-  if (asks.length) h += asks.map(a => `<div class="kid-wait">⏳ Asked for ${esc(a.chore.replace(/^Reward: /, ""))} (${-a.stars} ⭐). Waiting for a parent.</div>`).join("");
+  if (asks.length) h += asks.map(a => `<div class="kid-wait">⏳ Asked for ${esc(askTitle(a))} (${-a.stars} ⭐). Waiting for a parent.</div>`).join("");
   if (k.goal){
     const g = k.goal, pct = Math.min(100, Math.round(k.total / g.stars * 100)), done = k.total >= g.stars;
-    h += `<div class="kid-sec"><h4>Saving up for</h4><div class="kid-goal"><span>${esc(g.title)}</span><span>${k.total} / ${g.stars}</span><span class="bar"><i style="width:${pct}%"></i></span></div>
-      <div class="kid-sub">${done ? "🎉 Goal reached!" : `${g.stars - k.total} more to go.`}</div>
+    h += `<div class="kid-sec"><h4>Saving up for</h4><div class="kid-goal"><span>${esc(rewardTitle(g, k))}</span><span>${k.total} / ${g.stars}</span><span class="bar"><i style="width:${pct}%"></i></span></div>
+      <div class="kid-sub">${done ? "🎉 Goal reached! <button class=\"linkish\" data-replay>🎁 Replay the reveal</button>" : `${g.stars - k.total} more to go.${g.stars - k.total <= 3 ? " Almost there!" : ""}`}</div>
       ${done && have >= g.stars && !asks.some(a => a.chore === "Reward: " + g.title) ? `<div class="shop"><button class="can" data-redeem="${esc(g.id)}">🎉 Ask for ${esc(g.title)}<small>${g.stars} ⭐</small></button></div>` : ""}</div>`;
   } else {
     const pct = Math.min(100, Math.round(k.total / goalN * 100));
@@ -2647,62 +2734,254 @@ function kidSheetHTML(k){
   const shop = st.rewards || [];
   h += `<div class="kid-sec"><h4>Reward shop</h4>` + (shop.length ? `<div class="shop">${shop.map(r => {
       const can = have >= r.stars, asked = asks.some(a => a.chore === "Reward: " + r.title);
-      return `<button class="${can && !asked ? "can" : ""}" data-redeem="${esc(r.id)}"${!can || asked ? " disabled" : ""}>${esc(r.title)}<small>${r.stars} ⭐ · ${asked ? "asked" : can ? "tap to ask" : `${r.stars - have} more`}</small></button>`;
+      return `<button class="${can && !asked ? "can" : ""}" data-redeem="${esc(r.id)}"${!can || asked ? " disabled" : ""}>${esc(rewardTitle(r, k))}<small>${r.stars} ⭐ · ${asked ? "asked" : can ? "tap to ask" : `${r.stars - have} more`}</small></button>`;
     }).join("")}</div>` : `<p class="kid-sub">A parent can add rewards from their phone: Today › Chore stars › Rewards.</p>`) + `</div>`;
   const hist = (k.history || []).slice(0, 12);
   if (hist.length) h += `<div class="kid-sec"><h4>Recent</h4>${hist.map(x => {
       const d = ymdDate(x.day), off = x.status === "declined";
-      return `<div class="hist${off ? " off" : ""}"><small>${MONSHORT[d.getMonth()]} ${d.getDate()}</small><span>${esc(x.chore.replace(/^Reward: /, "🎁 "))}${off ? " <small>(not done)</small>" : ""}</span><b class="${x.stars > 0 ? "plus" : "minus"}">${x.stars > 0 ? "+" : "−"}${Math.abs(x.stars)}</b></div>`;
+      return `<div class="hist${off ? " off" : ""}"><small>${MONSHORT[d.getMonth()]} ${d.getDate()}</small><span>${x.stars < 0 && x.status !== "approved" ? esc("🎁 " + askTitle(x)) : esc(x.chore.replace(/^Reward: /, "🎁 "))}${off ? " <small>(not done)</small>" : ""}</span><b class="${x.stars > 0 ? "plus" : "minus"}">${x.stars > 0 ? "+" : "−"}${Math.abs(x.stars)}</b></div>`;
     }).join("")}</div>`;
   return h;
 }
-function openKid(name){
-  const k = (board?.stars?.kids || []).find(x => x.name === name); if (!k) return;
-  kidOpen = name;
-  openMiniB({ title: `${k.name}’s stars`, fields: [{ type: "note", html: `<div id="kidSheet">${kidSheetHTML(k)}</div>` }] });
+/* ===================== Rewards panel: slides in from the right ===================== */
+/* Every kid's star jar side by side; tap a jar for that kid's shop, streaks and history.
+   With the board's Settings PIN, a parent can approve chores and rewards right here. */
+let kidOpen = "", parentUnlocked = false;
+const MYSTERY = "🎁 Mystery reward";
+/** A mystery reward stays a mystery on the board until it's reached (a goal) or approved (a shop prize). */
+function rewardTitle(r, k){
+  if (!r) return "";
+  if (!r.mystery) return r.title;
+  if (r.kind === "goal" && k && k.total >= r.stars) return r.title;
+  return MYSTERY;
 }
-$("stars").addEventListener("click", e => { const el = e.target.closest("[data-kid]"); if (el) openKid(el.dataset.kid); });
-$("mbBody").addEventListener("click", async e => {
+function askTitle(a){
+  const t = a.chore.replace(/^Reward: /, ""), r = (board.stars.rewards || []).concat(board.stars.goals || []).find(x => x.title === t);
+  return r && r.mystery ? MYSTERY : t;
+}
+/* A glass jar that fills with stars; the goal is the top of the jar. */
+function jarSVG(k, target){
+  const slots = Math.min(target, 48), per = target / slots, have = Math.min(slots, Math.floor(k.total / per));
+  const cols = slots <= 12 ? 4 : slots <= 24 ? 5 : slots <= 36 ? 6 : 7, rows = Math.ceil(slots / cols);
+  const x0 = 18, x1 = 102, yBottom = 146, top = 40, size = Math.min((x1 - x0) / cols, (yBottom - top) / rows);
+  let stars = "";
+  for (let i = 0; i < have; i++){
+    const r = Math.floor(i / cols), c = i % cols, shift = r % 2 ? size / 2 : 0;
+    const cx = x0 + shift + c * size + size / 2, cy = yBottom - r * size - size / 2, rot = ((i * 47) % 50) - 25;
+    if (cx > x1) continue;
+    stars += `<text x="${cx.toFixed(1)}" y="${(cy + size * .33).toFixed(1)}" font-size="${(size * .95).toFixed(1)}" text-anchor="middle" transform="rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="#F2B632" stroke="#C98A12" stroke-width=".6">★</text>`;
+  }
+  const lineY = yBottom - rows * size;
+  return `<svg viewBox="0 0 120 160" aria-hidden="true">
+    <rect x="34" y="6" width="52" height="12" rx="4" fill="#C9A46A" stroke="var(--ink)" stroke-width="2"/>
+    <path d="M38 18 h44 v8 c0 4 22 6 22 22 v86 a14 14 0 0 1 -14 14 h-60 a14 14 0 0 1 -14 -14 v-86 c0 -16 22 -18 22 -22 z" fill="color-mix(in srgb, #fff 45%, transparent)" stroke="var(--ink)" stroke-width="2.5"/>
+    ${stars}
+    <line x1="16" x2="104" y1="${lineY.toFixed(1)}" y2="${lineY.toFixed(1)}" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <path d="M24 44 q-3 40 0 90" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".55"/>
+  </svg>`;
+}
+function jarState(k){
+  const target = k.goal ? k.goal.stars : (board.stars.goal || 20);
+  return { target, almost: k.total < target && target - k.total <= 3, full: k.total >= target };
+}
+function renderPanel(){
+  const st = board?.stars; if (!st || !st.on) return;
+  if (!st.kids.some(k => k.name === kidOpen)) kidOpen = st.kids[0]?.name || "";
+  const wk = st.week || [], top = wk[0], sunday = new Date().getDay() === 0;
+  $("starWeek").innerHTML = top && top.stars ? (sunday && (!wk[1] || top.stars > wk[1].stars)
+      ? `🏆 Star of the week: <b>${esc(top.name)}</b>, ${top.stars} stars`
+      : `This week: ${wk.map(w => `${esc(w.name)} ${w.stars}`).join(" · ")}`) : "";
+  $("jars").innerHTML = st.kids.map(k => {
+    const j = jarState(k), g = k.goal;
+    return `<button class="jar${k.name === kidOpen ? " on" : ""}${j.almost ? " almost" : ""}${j.full ? " full" : ""}" data-jar="${esc(k.name)}">
+      ${jarSVG(k, j.target)}<b>${esc(k.name)}</b><span>${k.total} / ${j.target}${j.full ? " 🎉" : ""}</span>
+      <small>${g ? esc(rewardTitle(g, k)) : "Toward " + j.target}${j.almost ? " · almost there!" : ""}</small></button>`;
+  }).join("");
+  const k = st.kids.find(x => x.name === kidOpen);
+  $("starDetail").innerHTML = k ? `<h3 class="sp-name">${esc(k.name)}’s stars</h3>${kidSheetHTML(k)}` : "";
+  const pend = st.pending || [];
+  $("starParent").innerHTML = !pend.length ? "" : !S.pin
+    ? `<p class="kid-sub">${pend.length} waiting for a parent’s OK on a phone. (Set a Settings PIN to approve here too.)</p>`
+    : !parentUnlocked ? `<button class="btn" id="spUnlock">Parents: ${pend.length} waiting for an OK</button>`
+    : `<h4 class="sp-h">Waiting for an OK</h4>` + pend.map(p => `<div class="sp-appr" data-st="${esc(p.id)}"><span><b>${p.type === "reward" ? "🎁 " + esc(p.chore.replace(/^Reward: /, "")) : esc(p.chore)}</b><small>${esc(p.who)}${p.type === "reward" ? ` wants it · ${-p.stars} ⭐` : ""}</small></span>
+        <button class="btn" data-ok="1">${p.type === "reward" ? "Yes" : "✓ OK"}</button><button class="btn ghost" data-ok="0">${p.type === "reward" ? "Not yet" : "Not done"}</button></div>`).join("");
+}
+function openPanel(name){
+  if (!board?.stars?.on) return;
+  if (name) kidOpen = name;
+  parentUnlocked = false;
+  renderPanel();
+  $("starBack").hidden = false; $("starPanel").classList.add("open"); $("starPanel").setAttribute("aria-hidden", "false");
+  if (typeof wake === "function") wake();
+}
+function closePanel(){
+  $("starPanel").classList.remove("open"); $("starPanel").setAttribute("aria-hidden", "true"); $("starPanel").style.transform = "";
+  $("starBack").hidden = true; parentUnlocked = false;
+}
+function openKid(name){ openPanel(name); }
+$("stars").addEventListener("click", e => { const el = e.target.closest("[data-kid]"); if (el) openPanel(el.dataset.kid); });
+$("openStars").addEventListener("click", () => openPanel());
+$("starClose").addEventListener("click", closePanel);
+$("starBack").addEventListener("click", closePanel);
+(() => {                                   // swipe right to close
+  let x0 = null, dx = 0;
+  const el = $("starPanel");
+  el.addEventListener("touchstart", e => { if (e.target.closest("input, .shop, .sp-appr")) return; x0 = e.touches[0].clientX; dx = 0; }, { passive: true });
+  el.addEventListener("touchmove", e => { if (x0 == null) return; dx = Math.max(0, e.touches[0].clientX - x0); el.style.transform = `translateX(${dx}px)`; }, { passive: true });
+  el.addEventListener("touchend", () => { if (x0 == null) return; x0 = null; el.style.transform = ""; if (dx > 90) closePanel(); });
+})();
+$("starPanel").addEventListener("click", async e => {
+  const jar = e.target.closest("[data-jar]");
+  if (jar){ kidOpen = jar.dataset.jar; renderPanel(); return; }
+  if (e.target.closest("[data-replay]")){ const k = board.stars.kids.find(x => x.name === kidOpen); if (k && k.goal) showGoalReveal({ kid: k.name, title: k.goal.title, stars: k.goal.stars }); return; }
+  if (e.target.closest("#spUnlock")){
+    return openMiniB({ title: "Parents only", focus: true, fields: [{ id: "pin", label: "Settings PIN", type: "password", mode: "numeric" }], saveLabel: "Unlock",
+      onSave: async v => { if (v.pin !== String(S.pin)) throw new Error("That’s not the PIN."); parentUnlocked = true; closeSheet("miniB"); renderPanel(); return false; } });
+  }
+  const ok = e.target.closest(".sp-appr [data-ok]");
+  if (ok && parentUnlocked){
+    const id = ok.closest("[data-st]").dataset.st, yes = ok.dataset.ok === "1", st = board.stars, p = st.pending.find(x => x.id === id); if (!p) return;
+    st.pending = st.pending.filter(x => x !== p);
+    const k = st.kids.find(x => x.name === p.who);
+    if (k && p.type === "reward"){ k.held = Math.max(0, (k.held || 0) + p.stars); if (yes) k.total += p.stars; k.available = k.total - k.held; }
+    else if (k && yes){ k.total++; k.available = (k.available ?? k.total - 1) + 1; }
+    renderPanel(); renderStars();
+    if (!DEMO) try{ const r = await post({ action: "starDecide", id, approve: yes }); if (r.stars) board.stars = r.stars; renderPanel(); renderStars(); }
+      catch(err){ boardToast("That didn’t save. Try again."); }
+    if (yes && p.type === "reward") showCelebration(`🎉 ${p.who} got ${p.chore.replace(/^Reward: /, "")}!`);
+    return;
+  }
   const b = e.target.closest("[data-redeem]"); if (!b || b.disabled || !kidOpen) return;
-  const st = board.stars, r = (st.rewards || []).concat((st.kids.find(k => k.name === kidOpen) || {}).goal || []).find(x => x.id === b.dataset.redeem); if (!r) return;
-  if (!confirm(`Ask for ${r.title}? It uses ${r.stars} stars once Mom or Dad says yes.`)) return;
+  const st = board.stars, me = st.kids.find(k => k.name === kidOpen);
+  const r = (st.rewards || []).concat(me && me.goal ? [me.goal] : []).find(x => x.id === b.dataset.redeem); if (!r) return;
+  const shown = rewardTitle(r, me);
+  if (!confirm(`Ask for ${shown === MYSTERY ? "the mystery reward" : shown}? It uses ${r.stars} stars once Mom or Dad says yes.`)) return;
   b.disabled = true;
   try{
     if (DEMO){
-      const k = st.kids.find(x => x.name === kidOpen); k.held = (k.held || 0) + r.stars; k.available = k.total - k.held;
+      me.held = (me.held || 0) + r.stars; me.available = me.total - me.held;
       st.pending.push({ id: "a" + Date.now(), who: kidOpen, chore: "Reward: " + r.title, stars: -r.stars, type: "reward", day: ymd(new Date()) });
     } else {
       const res = await post({ action: "starRedeem", who: kidOpen, rewardId: r.id });
       if (res && res.ok === false) throw new Error(res.error);
       if (res.stars) board.stars = res.stars;
     }
-    renderStars();
-    const k = board.stars.kids.find(x => x.name === kidOpen); if (k && $("kidSheet")) $("kidSheet").innerHTML = kidSheetHTML(k);
-    boardToast(`Asked for ${r.title}! Mom and Dad got a message.`);
+    renderStars(); renderPanel();
+    boardToast(`Asked! Mom and Dad got a message.`);
   }catch(err){ boardToast(err.message || "That didn’t go through. Try again."); b.disabled = false; }
 });
 
-/* Confetti when a reward is approved or a goal is reached (each one shows once on this board). */
+/* ===================== Celebrations ===================== */
+/* Approved rewards get confetti; a reached goal gets the gift box and fireworks. Each shows once on this board.
+   An approved chore makes that kid's chip sparkle with a little chime. Sunday morning crowns the Star of the week. */
 function checkCelebrations(){
-  const list = board?.stars?.celebrate || []; if (!list.length) return;
-  const seen = recall("celebSeen", true) || [], fresh = list.filter(c => !seen.includes(c.id));
-  if (!fresh.length) return;
-  store("celebSeen", seen.concat(fresh.map(c => c.id)).slice(-40));
+  const st = board?.stars; if (!st || !st.on) return;
+  // Sparkle: a kid's approved stars went up since this board last looked
+  const last = recall("starTotals", true), now = {};
+  for (const k of st.kids) now[k.name] = k.total;
+  if (last) for (const k of st.kids) if (now[k.name] > (last[k.name] ?? now[k.name])){
+    const chip = document.querySelector(`#stars [data-kid="${CSS.escape(k.name)}"]`);
+    if (chip){ chip.classList.remove("sparkle"); void chip.offsetWidth; chip.classList.add("sparkle"); }
+    chime([880, 1320]);
+  }
+  store("starTotals", now);
+  const queue = [];
+  const list = st.celebrate || [], seen = recall("celebSeen", true) || [], fresh = list.filter(c => !seen.includes(c.id));
+  if (fresh.length){ store("celebSeen", seen.concat(fresh.map(c => c.id)).slice(-40)); queue.push(...fresh); }
+  const wk = st.week || [], d = new Date();
+  if (d.getDay() === 0 && d.getHours() >= 7 && recall("sotw") !== ymd(d) && wk[0] && wk[0].stars > 0 && (!wk[1] || wk[0].stars > wk[1].stars)){
+    store("sotw", ymd(d)); queue.push({ text: `🏆 Star of the week: ${wk[0].name}, with ${wk[0].stars} stars!` });
+  }
   let i = 0;
-  const next = () => { if (i < fresh.length) showCelebration(fresh[i++].text, next); };
+  const next = () => { if (i >= queue.length) return; const c = queue[i++]; if (c.kind === "goal") showGoalReveal(c, next); else showCelebration(c.text, next); };
   next();
+}
+let fxAudio = null;
+function chime(notes, len = .18, type = "triangle", gap = .12){
+  try{
+    fxAudio = fxAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if (fxAudio.state === "suspended") fxAudio.resume();
+    const t0 = fxAudio.currentTime + .02;
+    notes.forEach((f, i) => {
+      const o = fxAudio.createOscillator(), g = fxAudio.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + i * gap); g.gain.linearRampToValueAtTime(.22, t0 + i * gap + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + i * gap + len + .25);
+      o.connect(g).connect(fxAudio.destination); o.start(t0 + i * gap); o.stop(t0 + i * gap + len + .3);
+    });
+  }catch(e){}
+}
+const fanfare = () => chime([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5], .22, "triangle", .14);
+function confettiBurst(box, n = 60){
+  const bits = ["🎉", "⭐", "🎊", "✨", "🌟"];
+  for (let i = 0; i < n; i++){
+    const c = document.createElement("span"); c.className = "confetti"; c.textContent = bits[i % bits.length];
+    c.style.left = Math.random() * 100 + "vw"; c.style.animationDuration = (2.6 + Math.random() * 2.4) + "s"; c.style.animationDelay = Math.random() * 1.2 + "s";
+    c.style.fontSize = (1.4 + Math.random() * 1.6) + "rem"; box.appendChild(c);
+  }
 }
 function showCelebration(text, done){
   if (typeof wake === "function") wake();
   const box = $("party"); $("partyText").textContent = text; box.hidden = false;
-  const bits = ["🎉", "⭐", "🎊", "✨", "🌟"];
-  for (let n = 0; n < 60; n++){
-    const c = document.createElement("span"); c.className = "confetti"; c.textContent = bits[n % bits.length];
-    c.style.left = Math.random() * 100 + "vw"; c.style.animationDuration = (2.6 + Math.random() * 2.4) + "s"; c.style.animationDelay = Math.random() * 1.2 + "s";
-    c.style.fontSize = (1.4 + Math.random() * 1.6) + "rem"; box.appendChild(c);
-  }
-  say(text.replace(/[🎉⭐]/g, ""));
+  confettiBurst(box); chime([784, 988, 1175]);
+  say(text.replace(/[🎉⭐🏆]/g, ""));
   setTimeout(() => { box.hidden = true; box.querySelectorAll(".confetti").forEach(c => c.remove()); done && done(); }, 6500);
+}
+/* The goal reveal: the screen dims, fireworks go up, and a gift box waits for the kid to tap it open. */
+function showGoalReveal(c, done){
+  if (typeof wake === "function") wake();
+  closePanel();
+  const box = $("reveal"), name = c.kid || "", title = c.title || "your reward";
+  $("rvName").textContent = name ? `${name}, you did it!` : "Goal reached!";
+  $("rvHint").textContent = "Tap the present to open it";
+  $("rvPrize").textContent = c.mystery ? `Your mystery reward is… ${title}!` : title;
+  box.classList.remove("opened"); box.hidden = false;
+  const stopFw = fireworks($("rvSky"));
+  let opened = false, autoOpen = setTimeout(open, 20000), closeT = null;
+  function open(){
+    if (opened) return; opened = true; clearTimeout(autoOpen);
+    box.classList.add("opened"); confettiBurst(box, 80); fanfare();
+    say(`${name ? name + ", you" : "You"} reached your goal! ${c.mystery ? "Your mystery reward is " : ""}${title}!`);
+    closeT = setTimeout(finish, 12000);
+  }
+  function finish(){
+    clearTimeout(autoOpen); clearTimeout(closeT); stopFw();
+    box.hidden = true; box.querySelectorAll(".confetti").forEach(x => x.remove());
+    box.onclick = null; done && done();
+  }
+  box.onclick = () => { if (!opened) open(); else finish(); };
+  say(`${name ? name + ", " : ""}you reached your goal! Tap the present to open it.`);
+}
+/* Simple canvas fireworks: rockets burst into sparks that fall and fade. Returns a stop function. */
+function fireworks(canvas){
+  const ctx = canvas.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const fit = () => { canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
+  fit(); addEventListener("resize", fit);
+  const COLORS = ["#F2B632", "#FF6B6B", "#6BCBFF", "#9B7BFF", "#5EE3A1", "#FFFFFF"];
+  let sparks = [], raf = 0, alive = true, lastBurst = 0;
+  function burst(){
+    const x = (.15 + Math.random() * .7) * canvas.width, y = (.12 + Math.random() * .4) * canvas.height, col = COLORS[Math.floor(Math.random() * COLORS.length)];
+    for (let i = 0; i < 70; i++){
+      const a = Math.random() * Math.PI * 2, sp = (1.5 + Math.random() * 4.5) * dpr;
+      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 60 + Math.random() * 30, col });
+    }
+    if (Math.random() < .5) chime([150 + Math.random() * 60], .08, "sine", 0);
+  }
+  function frame(t){
+    if (!alive) return;
+    if (t - lastBurst > 520){ burst(); lastBurst = t; }
+    ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "lighter";
+    sparks = sparks.filter(s => s.life > 0);
+    for (const s of sparks){
+      s.x += s.vx; s.y += s.vy; s.vy += .045 * dpr; s.vx *= .985; s.life--;
+      ctx.globalAlpha = Math.max(0, s.life / 90); ctx.fillStyle = s.col;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+  return () => { alive = false; cancelAnimationFrame(raf); removeEventListener("resize", fit); ctx.clearRect(0, 0, canvas.width, canvas.height); };
 }
 
 /* ===================== "Hey Lamplight" ===================== */
@@ -2747,14 +3026,16 @@ function startWake(){
 }
 function stopWake(){ clearTimeout(wakeTimer); if (wakeRec){ const r = wakeRec; wakeRec = null; r.onend = null; try{ r.abort(); }catch(e){} } $("wakeDot").classList.remove("on"); }
 function pauseWake(){ wakePaused = true; stopWake(); }
-function resumeWake(){ wakePaused = false; wakeTimer = setTimeout(startWake, 800); }
+function resumeWake(){ wakePaused = false; clearTimeout(wakeTimer); wakeTimer = setTimeout(startWake, 800); }
 function listenForCommand(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR){ boardToast("This tablet’s browser can’t listen. Try the microphone in + Add."); return; }
+  stopWake();
   wakePaused = true; voicePill("Yes? I’m listening…"); if (typeof wake === "function") wake();
   const r = new SR(); r.lang = "en-US"; r.interimResults = true; r.continuous = false;
   let got = "";
   r.onresult = ev => { got = Array.from(ev.results).map(x => x[0].transcript).join(" "); voicePill(got); };
-  r.onend = () => { if (got.trim()) handleVoice(got.trim()); else voicePill("I didn’t catch that.", 2500); resumeWake(); };
+  r.onend = () => { if (got.trim()) handleVoice(got.trim()); else voicePill("I didn’t catch that.", 2500); if (S.wakeWord) resumeWake(); else wakePaused = false; };
   r.onerror = () => {};
   try{ r.start(); }catch(e){ resumeWake(); }
 }
@@ -2802,7 +3083,13 @@ async function handleVoice(raw){
   say("Here's what I heard. Check it and tap Add.");
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopWake(); else if (S.wakeWord) resumeWake(); });
-setInterval(() => { if (S.wakeWord && !wakeRec && !wakePaused) startWake(); if (wakeRec && !wakeAllowed()) stopWake(); }, 60000);
+setInterval(() => {
+  if (S.wakeWord === true) S.wakeWord = "basic";                  // the older on/off setting
+  if (S.wakeWord === "quiet") S.wakeWord = "basic";
+  const live = !!wakeRec;
+  if (S.wakeWord && !live && !wakePaused && wakeAllowed()) startWake();
+  if (live && !wakeAllowed()) stopWake();
+}, 60000);
 
 function renderAll(){
   renderWeek(); renderCountdowns(); renderNotes(); renderStars(); renderLegend(); renderStatus(); renderNext(); renderCelebrate();
@@ -3863,7 +4150,7 @@ function renderDisplayOptions(){
     ["Colors", "theme", [["auto","Follow the sky"],["light","Always light"],["dark","Always dark"]]],
     ["Verse of the day", "showVerse", [["true","Show"],["false","Hide"]]],
     ["Countdowns", "showCountdowns", [["true","Show"],["false","Hide"]]],
-    ["“Hey Lamplight”", "wakeWord", [["false","Off"],["true","Listen, 6 am to 10 pm"]]],
+    ["Hands-free “Hey Lamplight” (6 am to 10 pm)", "wakeWord", [["false","Off: tap 🎙 to talk"],["basic","Always listening"]]],
     ["Dinner on each day", "showDinner", [["false","Only when it’s planned"],["true","Always, with “Dinner?”"]]],
     ["Screensaver shows", "screensaver", [["both","Photos, with the clock now and then"],["photos","Photos only"],["clock","Clock and verse only"]]],
     ["Clock and verse between photos", "clockEvery", [["3","After every 3 photos"],["5","Every 5"],["10","Every 10"]]],
@@ -4015,6 +4302,7 @@ setInterval(loadWeather, CONFIG.WEATHER_MINUTES * 60000);
 let listTick = 0;
 setInterval(() => { if (view === "lists" || ++listTick % 3 === 0) loadLists(); }, 60000);
 setInterval(loadPhotos, 60 * 60000);
+if (S.wakeWord === true) S.wakeWord = "basic";
 if (S.wakeWord) setTimeout(startWake, 3000);     // "Hey Lamplight", when it's turned on in Settings
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderWeek);
 

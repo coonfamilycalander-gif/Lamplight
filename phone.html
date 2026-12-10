@@ -1676,8 +1676,8 @@ function renderStars(){
     ${pend.length ? `<div class="star-h">Waiting for your OK</div>` + pend.map(p => `<div class="appr" data-st="${esc(p.id)}"><span><b>${p.type === "reward" ? "🎁 " + esc(p.chore.replace(/^Reward: /, "")) : esc(p.chore)}</b><small>${esc(p.who)}${p.type === "reward" ? ` wants it · ${-p.stars} ⭐` : `, ${shortDay(p.day)}`}</small></span>
       <button class="ok" data-ok="1">${p.type === "reward" ? "Yes" : "✓ OK"}</button><button class="no" data-ok="0">${p.type === "reward" ? "Not yet" : "Not done"}</button></div>`).join("") : ""}
     <button class="linkish" data-rewards>${rewardsOpen ? "Hide rewards" : `Rewards (${rw.length} in the shop${goals.length ? `, ${goals.length} goal${goals.length === 1 ? "" : "s"}` : ""})`}</button>
-    ${rewardsOpen ? `<div>${rw.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>${esc(r.title)}</span><small>${r.stars} ⭐</small></button>`).join("")}
-      ${goals.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>🎯 ${esc(r.kid)}: ${esc(r.title)}</span><small>${r.stars} ⭐ goal</small></button>`).join("")}
+    ${rewardsOpen ? `<div>${rw.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>${r.mystery ? "🎁 " : ""}${esc(r.title)}</span><small>${r.stars} ⭐${r.mystery ? " · mystery" : ""}</small></button>`).join("")}
+      ${goals.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>🎯 ${esc(r.kid)}: ${r.mystery ? "🎁 " : ""}${esc(r.title)}</span><small>${r.stars} ⭐ goal${r.mystery ? " · mystery" : ""}</small></button>`).join("")}
       <button class="linkish" data-rwadd style="margin-top:.4rem">+ Add a reward or goal</button></div>` : ""}
   </div>`;
 }
@@ -1689,11 +1689,12 @@ function openReward(r){
       { id: "n", label: "Stars it costs", type: "number", value: r ? String(r.stars) : "" },
       { id: "k", label: "Kind", type: "chips", value: r && r.kind === "goal" ? "goal:" + r.kid : "shop",
         options: [{ v: "shop", l: "In the shop (anyone)" }].concat(kids.map(n => ({ v: "goal:" + n, l: `${n}’s saving goal` }))) },
-      { type: "note", html: "A kid has one saving goal at a time; a new goal replaces the old one." }],
+      { id: "m", label: "Surprise?", type: "chips", value: r && r.mystery ? "1" : "", options: [{ v: "", l: "Show what it is" }, { v: "1", l: "🎁 Keep it a mystery" }] },
+      { type: "note", html: "A kid has one saving goal at a time; a new goal replaces the old one. A mystery reward shows as “🎁 Mystery reward” to kids until it’s reached, then the board reveals it." }],
     saveLabel: "Save reward",
     onSave: async v => {
       if (!v.t || !(Number(v.n) > 0)) throw new Error("Give it a name and a star price.");
-      const goal = v.k.startsWith("goal:"), body = { id: r ? r.id : "", title: v.t, stars: Number(v.n), kind: goal ? "goal" : "shop", kid: goal ? v.k.slice(5) : "" };
+      const goal = v.k.startsWith("goal:"), body = { id: r ? r.id : "", title: v.t, stars: Number(v.n), kind: goal ? "goal" : "shop", kid: goal ? v.k.slice(5) : "", mystery: v.m === "1" };
       if (DEMO){ const x = Object.assign({}, body, { id: body.id || "r" + Date.now() });
         stars.rewards = (stars.rewards || []).filter(y => y.id !== x.id); stars.goals = (stars.goals || []).filter(y => y.id !== x.id && !(goal && y.kid === x.kid));
         (goal ? stars.goals : stars.rewards).push(x); if (goal){ const k = stars.kids.find(y => y.name === x.kid); if (k) k.goal = x; } renderStars(); return; }
