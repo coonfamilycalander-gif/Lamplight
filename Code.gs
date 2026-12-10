@@ -189,7 +189,9 @@ function doPost(e) {
         const patch = b.done ? { status: 'completed' } : { status: 'needsAction', completed: null };
         const before = CONFIG.CHORE_STARS ? Tasks.Tasks.get(b.listId, b.taskId) : null;
         const t = Tasks.Tasks.patch(patch, b.listId, b.taskId);
-        if (before) { try { starOnToggle_(b.listId, before, !!b.done); } catch (e) { /* stars are extra; the check-off still counts */ } }
+        // Who did it, for an up-for-grabs chore: a kid's own phone, or the kid picked on the board or a parent's phone
+        const doer = who.role === 'student' ? who.name : (starKids_().indexOf(String(b.kid || '')) >= 0 ? String(b.kid) : '');
+        if (before) { try { starOnToggle_(b.listId, before, !!b.done, doer); } catch (e) { /* stars are extra; the check-off still counts */ } }
         return json_({ ok: true, task: taskJson_(t) });
       }
       case 'recipeRead': return json_({ ok: true, recipe: readRecipe_(b) });
@@ -406,20 +408,20 @@ function doPost(e) {
         const kid = who.role === 'student' ? who.name : starKids_().filter(function (n) { return n === b.who; })[0];
         if (!kid) return json_({ ok: false, error: 'Who is this for?' });
         const rw = rewards_().filter(function (x) { return x.id === String(b.rewardId); })[0];
-        if (!rw || (rw.kind === 'goal' && rw.kid !== kid)) return json_({ ok: false, error: 'That reward isn’t available.' });
+        if (!rw || (rw.kid && rw.kid !== kid)) return json_({ ok: false, error: 'That reward isn’t available.' });
         const t = starTotals_()[kid];
         if (t.total - t.held < rw.stars) return json_({ ok: false, error: 'Not enough stars yet: ' + (t.total - t.held) + ' of ' + rw.stars + '.' });
         append_('Stars', { id: id_(), who: kid, chore: 'Reward: ' + rw.title, day: ymd_(new Date()), status: 'asked', stars: -rw.stars,
                            taskId: 'reward:' + rw.id, created: nowIso_(), decided: '', by: '' });
         notifyParents_('⭐ ' + kid + ' wants ' + rw.title, rw.stars + ' stars. Open Lamplight to say yes or not yet.');
         const d = starsData_();
-        return json_({ ok: true, stars: who.role === 'student' ? { on: true, goal: d.goal, rewards: d.rewards, kids: d.kids.filter(function (k) { return k.name === who.name; }).map(maskMystery_),
+        return json_({ ok: true, stars: who.role === 'student' ? { on: true, goal: d.goal, grabs: d.grabs, rewards: d.rewards.filter(function (x) { return !x.kid || x.kid === who.name; }), kids: d.kids.filter(function (k) { return k.name === who.name; }).map(maskMystery_),
                                                                    pending: d.pending.filter(function (x) { return x.who === who.name; }) } : d });
       }
       case 'rewardSave': {
         const x = b.reward || {}, title = clean_(x.title, 80), stars = Math.round(Number(x.stars) || 0);
         if (!title || stars < 1) return json_({ ok: false, error: 'Give the reward a name and a star price.' });
-        const kind = x.kind === 'goal' ? 'goal' : 'shop', kid = kind === 'goal' ? starKids_().filter(function (n) { return n === x.kid; })[0] : '';
+        const kind = x.kind === 'goal' ? 'goal' : 'shop', kid = starKids_().filter(function (n) { return n === x.kid; })[0] || '';   // a shop prize can be for one kid, or blank for anyone
         if (kind === 'goal' && !kid) return json_({ ok: false, error: 'Whose goal is it?' });
         const row = { id: clean_(x.id, 40) || id_(), title: title, stars: stars, kind: kind, kid: kid || '', gone: 'false', mystery: x.mystery ? 'true' : 'false' };
         if (kind === 'goal') rows_('Rewards').forEach(function (r) {        // one goal per kid: the new one replaces the old
@@ -427,7 +429,7 @@ function doPost(e) {
         });
         const old = find_('Rewards', row.id);
         if (old) update_('Rewards', old._row, row); else append_('Rewards', row);
-        if (kind === 'goal') checkGoal_(kid);
+        if (kind === 'goal') checkGoal_(kid, true);
         return json_({ ok: true, stars: starsData_() });
       }
       case 'rewardDelete': {
@@ -480,7 +482,8 @@ function doPost(e) {
         if (!list) list = Tasks.Tasklists.insert({ title: listName });
         const person = CONFIG.PEOPLE.filter(function (x) { return x.name === b.person; })[0];
         const repeat = ({ daily: 'daily', weekly: 'weekly', biweekly: 'every 2 weeks', monthly: 'monthly' })[b.repeat] || '';
-        Tasks.Tasks.insert({ title: (person ? person.name + ': ' : '') + title, due: day + 'T00:00:00.000Z', notes: repeat }, list.id);
+        const prefix = b.person === '__grabs' ? 'Up for grabs: ' : person ? person.name + ': ' : '';   // up for grabs: the first kid to do it gets the star
+        Tasks.Tasks.insert({ title: prefix + title, due: day + 'T00:00:00.000Z', notes: repeat }, list.id);
         return json_({ ok: true });
       }
       case 'addCountdown': {
@@ -554,17 +557,20 @@ function starKids_() {
 }
 function escRe_(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 /** Called when anything is checked or unchecked. Only Chores-list items that start with a kid's name earn stars. */
-function starOnToggle_(listId, task, done) {
+const GRAB_RE = /^(?:🏃\s*)?(?:up for grabs|anyone|grab)[\s:,\-–—]+/i;
+function starOnToggle_(listId, task, done, doer) {
   const list = Tasks.Tasklists.get(listId);
   if (!list || !/chore/i.test(list.title)) return;
   const title = String(task.title || '').trim();
-  const kid = starKids_().filter(function (n) {
+  let kid = starKids_().filter(function (n) {
     return new RegExp('^' + escRe_(n) + '(?:[’\']s)?[\\s:,\\-–—]+', 'i').test(title);
   })[0];
+  const grab = !kid && GRAB_RE.test(title);
+  if (grab) kid = doer;                                            // up for grabs: whoever did it
   if (!kid) return;
-  const chore = title.replace(new RegExp('^' + escRe_(kid) + '(?:[’\']s)?[\\s:,\\-–—]+', 'i'), '')
+  const chore = (grab ? '🏃 ' : '') + title.replace(grab ? GRAB_RE : new RegExp('^' + escRe_(kid) + '(?:[’\']s)?[\\s:,\\-–—]+', 'i'), '')
     .replace(/\s*[-–—(\[]?\s*\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').trim();
-  const nice = chore.charAt(0).toUpperCase() + chore.slice(1);
+  const nice = grab ? chore : chore.charAt(0).toUpperCase() + chore.slice(1);
   const day = String(task.due || '').slice(0, 10) || ymd_(new Date());
   const all = rows_('Stars');
   const mine = all.filter(function (r) { return String(r.taskId) === String(task.id) && ymdCell_(r.day) === day; });
@@ -609,6 +615,17 @@ function rewards_() {
     return { id: String(r.id), title: String(r.title), stars: Math.max(1, Math.round(Number(r.stars) || 1)), kind: r.kind === 'goal' ? 'goal' : 'shop', kid: String(r.kid || ''), mystery: bool_(r.mystery) };
   });
 }
+/** Up-for-grabs chores still open (due today, overdue, or undated), for kids to claim. */
+function openGrabs_() {
+  const today = ymd_(new Date()), out = [];
+  (Tasks.Tasklists.list({ maxResults: 100 }).items || []).filter(function (l) { return /chore/i.test(l.title); }).forEach(function (l) {
+    (Tasks.Tasks.list(l.id, { showCompleted: false, showHidden: false, maxResults: 100 }).items || []).forEach(function (t) {
+      const due = String(t.due || '').slice(0, 10);
+      if (GRAB_RE.test(String(t.title || '')) && (!due || due <= today)) out.push({ listId: l.id, taskId: t.id, title: String(t.title).replace(GRAB_RE, '').trim(), due: due });
+    });
+  });
+  return out;
+}
 /** Streaks still going: the same chore every day up to today or yesterday. */
 function streaksFor_(kid, rows) {
   const by = {};
@@ -640,12 +657,13 @@ function notifyParents_(title, body) {
   });
 }
 /** After a star is approved: did that kid just reach their goal? Tell the parents once, and celebrate on the board. */
-function checkGoal_(kid) {
+function checkGoal_(kid, quiet) {
   const goal = rewards_().filter(function (r) { return r.kind === 'goal' && r.kid === kid; })[0];
   if (!goal) return;
   const t = starTotals_()[kid], props = PropertiesService.getScriptProperties(), flag = 'GOALHIT_' + goal.id;
   if (t.total >= goal.stars && !props.getProperty(flag)) {
     props.setProperty(flag, nowIso_());
+    if (quiet) return;                     // a goal that's already met when it's saved doesn't set off the reveal
     notifyParents_('🎉 ' + kid + ' reached their goal', goal.title + ' (' + goal.stars + ' stars). Approve it in Lamplight when it happens.');
     celebrate_('🎉 ' + kid + ' reached ' + goal.title + '!', { kind: 'goal', kid: kid, title: goal.title, stars: goal.stars, mystery: !!goal.mystery });
   } else if (t.total < goal.stars && props.getProperty(flag)) props.deleteProperty(flag);
@@ -669,6 +687,7 @@ function starsData_() {
     rewards: rewards.filter(function (r) { return r.kind === 'shop'; }),
     goals: rewards.filter(function (r) { return r.kind === 'goal'; }),
     celebrate: getCelebrations_(),
+    grabs: (function () { try { return openGrabs_(); } catch (e) { return []; } })(),
     week: starWeek_(rows)                                           // stars earned in the last 7 days, for Star of the week
   };
 }
@@ -688,7 +707,8 @@ function starsForPhone_(who) {
   const d = cached_('stars', 120, starsData_);
   if (!d.on) return d;
   if (who.role === 'parent') return d;
-  return { on: true, goal: d.goal, rewards: d.rewards.map(function (r) { return r.mystery ? Object.assign({}, r, { title: 'Mystery reward' }) : r; }),
+  return { on: true, goal: d.goal, grabs: d.grabs || [], week: d.week || [],
+           rewards: d.rewards.filter(function (r) { return !r.kid || r.kid === who.name; }).map(function (r) { return r.mystery ? Object.assign({}, r, { title: 'Mystery reward' }) : r; }),
            kids: d.kids.filter(function (k) { return k.name === who.name; }).map(maskMystery_),
            pending: d.pending.filter(function (p) { return p.who === who.name; }) };
 }
@@ -1137,6 +1157,7 @@ function tasksAsEvents_(start, end, calendars) {
         if (m) { title = m[1].charAt(0).toUpperCase() + m[1].slice(1); key = keyOf[names[i].toLowerCase()] || famKey; break; }
       }
       let step = null;
+      if (GRAB_RE.test(title)) title = '🏃 ' + title.replace(GRAB_RE, '');   // up for grabs: anyone can claim it
       REPEATS.forEach(function (r) { if (!step && (r[0].test(t.title) || r[0].test(t.notes || ''))) step = r[1]; });
       title = title.replace(/\s*[-–—(\[]?\s*\b(daily|every ?day|biweekly|every (2|two|other) weeks?|weekly|every ?week|monthly|every ?month)\b[)\]]?\s*/i, ' ').replace(/[\s\-–—,]+$/, '').trim();
       const make = function (day, kind, overdue) {
