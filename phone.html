@@ -375,6 +375,24 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 .appr .ok{ background:var(--ink); color:var(--card); }
 .appr .no{ background:color-mix(in srgb, var(--ink) 8%, transparent); color:var(--ink-2); }
 .star-sub{ color:var(--ink-2); font-size:.88rem; }
+.stars-tile{ display:flex; align-items:center; gap:.6rem; width:100%; text-align:left; padding:.75rem 1rem; margin:.2rem 0 .6rem; border-radius:16px; background:var(--card); color:var(--ink); font-weight:700; }
+.stars-tile span{ flex:1; }
+.stars-tile b{ color:var(--ink-2); font-weight:700; }
+.stars-tile.ask{ background:color-mix(in srgb, var(--gold, #E2A62B) 24%, var(--card)); }
+.p-jars{ display:flex; gap:.7rem; overflow-x:auto; padding:.2rem .1rem .8rem; }
+.p-jar{ flex:0 0 auto; width:7.6rem; display:flex; flex-direction:column; align-items:center; padding:.6rem .4rem; border-radius:18px; background:var(--card); color:var(--ink); }
+.p-jar svg{ width:5.6rem; height:auto; }
+.p-jar b{ font-size:1rem; } .p-jar span{ font-weight:700; font-size:.92rem; } .p-jar small{ color:var(--ink-2); font-size:.78rem; text-align:center; line-height:1.2; }
+.p-jar.almost svg{ animation:jarGlowP 1.4s ease-in-out infinite alternate; }
+.p-jar.full svg{ filter:drop-shadow(0 0 8px rgba(242,182,50,.9)); }
+@keyframes jarGlowP{ from{ filter:none; } to{ filter:drop-shadow(0 0 10px rgba(242,182,50,.95)); } }
+.p-jars.one .p-jar{ width:100%; flex-direction:row; gap:1rem; justify-content:flex-start; text-align:left; align-items:center; }
+.p-jars.one .p-jar svg{ width:6.5rem; }
+.p-jars.one .p-jar small{ text-align:left; }
+.grab{ display:grid; grid-template-columns:1fr auto; gap:.6rem; align-items:center; padding:.7rem 1rem; border-bottom:1px solid var(--line, rgba(0,0,0,.08)); }
+.grab:last-child{ border-bottom:0; }
+.grab b{ display:block; } .grab small{ color:var(--ink-2); }
+.grab button{ min-height:40px; padding:.3rem .9rem; border-radius:12px; font-weight:800; background:var(--ink); color:var(--card); }
 .star-h{ font-size:.78rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); margin-top:.3rem; }
 .p-shop{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
 .p-shop button{ text-align:left; padding:.65rem .75rem; border-radius:14px; background:color-mix(in srgb, var(--ink) 5%, transparent); color:var(--ink); font-weight:700; line-height:1.25; border:2px solid transparent; }
@@ -409,6 +427,8 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 }
 .tabbar button{ flex:1; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; font-size:.78rem; font-weight:700; color:var(--ink-3); }
 .tabbar svg{ width:1.55rem; height:1.55rem; }
+.tabbar.many button{ font-size:.66rem; letter-spacing:-.01em; min-width:0; }
+.tabbar.many svg{ width:1.4rem; height:1.4rem; }
 .tabbar button[aria-selected="true"]{ color:var(--ink); }
 .tabbar .plus{ flex:none; width:3.6rem; height:3.6rem; min-height:0; border-radius:50%; background:var(--gold); color:#1D2B3A; margin:0 .3rem; }
 .tabbar .plus svg{ width:1.8rem; height:1.8rem; }
@@ -429,7 +449,7 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 <section class="page" id="p-today">
   <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hello"></h1><div class="sub" id="todayDate"></div></header>
   <div id="notesBox"></div>
-  <div id="starsBox"></div>
+  <button class="stars-tile" id="starsTile" hidden></button>
   <div class="seg cal-seg" id="calSeg" role="group" aria-label="Calendar view">
     <button type="button" data-mode="day" aria-pressed="true">Day</button>
     <button type="button" data-mode="week" aria-pressed="false">Week</button>
@@ -605,6 +625,12 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 </section>
 
 <!-- Homework -->
+<section class="page" id="p-stars" hidden>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1>Chore stars</h1><div class="sub" id="starsSub"></div></header>
+  <div class="p-jars" id="pJars"></div>
+  <div id="grabBox"></div>
+  <div id="starsBox"></div>
+</section>
 <section class="page" id="p-homework" hidden>
   <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hwTitle">Homework</h1><div class="sub" id="hwSub"></div></header>
   <div class="seg" id="hwKidSeg" role="group" aria-label="Whose homework" hidden></div>
@@ -873,7 +899,9 @@ let stars = DEMO ? { on: true, goal: 20, kids: [{ name: "Billy", total: 12, avai
     history: [{ chore: "Feed the bunny", stars: 1, status: "approved", day: ymd(addDays(today(), -1)) }, { chore: "Reward: Ice cream", stars: -10, status: "approved", day: ymd(addDays(today(), -3)) }] }],
   pending: [{ id: "s1", who: "Billy", chore: "Feed the bunny", day: ymd(today()), type: "chore", stars: 1 }, { id: "s2", who: "Billy", chore: "Reward: Stay up 30 min late", day: ymd(today()), type: "reward", stars: -8 }],
   rewards: [{ id: "r1", title: "Ice cream", stars: 10, kind: "shop" }, { id: "r2", title: "Pick the movie", stars: 15, kind: "shop" }, { id: "r3", title: "Stay up 30 min late", stars: 8, kind: "shop" }],
-  goals: [{ id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }] } : { on: false, kids: [], pending: [] };
+  goals: [{ id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }],
+  grabs: [{ listId: "L", taskId: "G1", title: "Wash the car", due: ymd(today()) }, { listId: "L", taskId: "G2", title: "Rake the leaves", due: "" }],
+  week: [{ name: "Billy", stars: 9 }] } : { on: false, kids: [], pending: [] };
 function sampleHomework(){
   const d = n => ymd(addDays(today(), n));
   const ago = mins => new Date(Date.now() - mins * 60000).toISOString();
@@ -937,17 +965,21 @@ const ICONS = {
   photos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M3.5 17l5-4.5 4 3.5 3-2.5 5 4"/></svg>',
   bills: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8.5v7M14.2 10.2c-.4-.8-1.2-1.2-2.2-1.2-1.3 0-2.2.7-2.2 1.6 0 2.1 4.6 1.2 4.6 3.4 0 1-1 1.7-2.4 1.7-1.1 0-2-.5-2.4-1.3"/></svg>'
 };
+ICONS.stars = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
 ICONS.homework = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4.3 9.5 4.3 12 6c2.5-1.7 5.5-1.7 8-.5v13c-2.5-1.2-5.5-1.2-8 .5-2.5-1.7-5.5-1.7-8-.5z"/><path d="M12 6v13"/></svg>';
-const LABELS = { today: "Calendar", lists: "Lists", add: "Add", homework: "Homework", photos: "Photos", bills: "Bills" };
+const LABELS = { today: "Calendar", lists: "Lists", add: "Add", homework: "School", photos: "Photos", bills: "Bills", stars: "Stars" };
+const canTab = t => t === "stars" ? !!(stars && stars.on && stars.kids && stars.kids.length) : me.can.includes(t);
 let tab = "today";
 function buildTabs(){
-  $("tabbar").innerHTML = ["today","lists","add","homework","photos","bills"].filter(t => me.can.includes(t)).map(t =>
+  const shown = ["today","lists","add","stars","homework","photos","bills"].filter(canTab);
+  $("tabbar").classList.toggle("many", shown.length > 6);
+  $("tabbar").innerHTML = shown.map(t =>
     t === "add" ? `<button class="plus" role="tab" data-tab="add" aria-selected="${tab === "add"}" aria-label="Add to the calendar">${ICONS.add}</button>`
     : `<button role="tab" data-tab="${t}" aria-selected="${tab === t}">${ICONS[t]}${LABELS[t]}</button>`).join("");
 }
 let fromBack = false;
 function show(t){
-  if (!me.can.includes(t)) t = "today";
+  if (!canTab(t)) t = "today";
   if (t !== tab && !fromBack){
     const onTab = history.state && history.state.tab;
     if (t === "today"){ if (onTab) history.back(); }                // Calendar is home: step back to it
@@ -1325,7 +1357,7 @@ function renderAdd(){
   if (addKind === "chore"){
     $("addTitle").textContent = "Add a chore";
     if (!$("chDate").value) $("chDate").value = ymd(today());
-    const ppl = [{ v: "", l: "Anyone" }].concat(CALS.filter(c => !/^(family|church|bills|holidays|countdowns)/i.test(c.name)).map(c => ({ v: c.name, l: c.name })));
+    const ppl = [{ v: "", l: "Anyone" }].concat(stars && stars.on ? [{ v: "__grabs", l: "🏃 Up for grabs" }] : []).concat(CALS.filter(c => !/^(family|church|bills|holidays|countdowns)/i.test(c.name)).map(c => ({ v: c.name, l: c.name })));
     if (!ppl.some(o => o.v === chWho)) chWho = "";
     $("chWho").innerHTML = ppl.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === chWho}">${esc(o.l)}</button>`).join("");
     return;
@@ -1647,7 +1679,77 @@ function histHTML(list){
   return (list || []).slice(0, 15).map(x => { const [y, m, d] = x.day.split("-").map(Number), off = x.status === "declined";
     return `<div class="p-hist${off ? " off" : ""}"><span class="star-sub">${MONS[m - 1]} ${d}</span><span>${esc(x.chore.replace(/^Reward: /, "🎁 "))}</span><span class="${x.stars > 0 ? "plus" : "minus"}">${x.stars > 0 ? "+" : "−"}${Math.abs(x.stars)}</span></div>`; }).join("");
 }
+/* ---------- The Stars tab: jars, up-for-grabs chores, and the full card; plus a one-line tile on Today ---------- */
+function jarSVG(k, target){
+  const slots = Math.min(target, 48), per = target / slots, have = Math.min(slots, Math.floor(k.total / per));
+  const cols = slots <= 12 ? 4 : slots <= 24 ? 5 : slots <= 36 ? 6 : 7, rows = Math.ceil(slots / cols);
+  const x0 = 18, x1 = 102, yBottom = 146, top = 40, size = Math.min((x1 - x0) / cols, (yBottom - top) / rows);
+  let st = "";
+  for (let i = 0; i < have; i++){
+    const r = Math.floor(i / cols), c = i % cols, shift = r % 2 ? size / 2 : 0;
+    const cx = x0 + shift + c * size + size / 2, cy = yBottom - r * size - size / 2, rot = ((i * 47) % 50) - 25;
+    if (cx > x1) continue;
+    st += `<text x="${cx.toFixed(1)}" y="${(cy + size * .33).toFixed(1)}" font-size="${(size * .95).toFixed(1)}" text-anchor="middle" transform="rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="#F2B632" stroke="#C98A12" stroke-width=".6">★</text>`;
+  }
+  const lineY = yBottom - rows * size;
+  return `<svg viewBox="0 0 120 160" aria-hidden="true"><rect x="34" y="6" width="52" height="12" rx="4" fill="#C9A46A" stroke="var(--ink)" stroke-width="2"/>
+    <path d="M38 18 h44 v8 c0 4 22 6 22 22 v86 a14 14 0 0 1 -14 14 h-60 a14 14 0 0 1 -14 -14 v-86 c0 -16 22 -18 22 -22 z" fill="color-mix(in srgb, #fff 45%, transparent)" stroke="var(--ink)" stroke-width="2.5"/>
+    ${st}<line x1="16" x2="104" y1="${lineY.toFixed(1)}" y2="${lineY.toFixed(1)}" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <path d="M24 44 q-3 40 0 90" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".55"/></svg>`;
+}
+const starParent = () => (me.role || (me.homework === "parent" ? "parent" : "student")) === "parent";
 function renderStars(){
+  renderStarsCard(); renderJars(); renderGrabs(); renderStarsTile();
+}
+function renderJars(){
+  const el = $("pJars"); if (!stars || !stars.on || !stars.kids) { el.innerHTML = ""; return; }
+  const goal = stars.goal || 20;
+  el.classList.toggle("one", stars.kids.length === 1);
+  el.innerHTML = stars.kids.map(k => {
+    const target = k.goal ? k.goal.stars : goal, almost = k.total < target && target - k.total <= 3, full = k.total >= target;
+    return `<div class="p-jar${almost ? " almost" : ""}${full ? " full" : ""}">${jarSVG(k, target)}<div><b>${esc(k.name)}</b><br><span>${k.total} / ${target}${full ? " 🎉" : ""}</span><br>
+      <small>${k.goal ? esc(k.goal.title) : "Toward " + target}${almost ? " · almost there!" : ""}</small></div></div>`;
+  }).join("");
+  const wk = stars.week || [];
+  $("starsSub").textContent = wk.length && wk[0].stars ? (starParent() || wk.length > 1 ? "This week: " + wk.map(w => `${w.name} ${w.stars}`).join(" · ") : `${wk[0].stars} stars this week`) : "";
+}
+function renderGrabs(){
+  const box = $("grabBox"), g = (stars && stars.grabs) || [];
+  if (!g.length){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="group">🏃 Up for grabs</div><div class="card">${g.map(x => `<div class="grab" data-grab="${esc(x.taskId)}"><span><b>${esc(x.title)}</b><small>First one to do it gets the star</small></span>
+    <button>${starParent() ? "Who did it?" : "I did it!"}</button></div>`).join("")}</div>`;
+}
+function renderStarsTile(){
+  const el = $("starsTile");
+  if (!stars || !stars.on || !stars.kids || !stars.kids.length){ el.hidden = true; return; }
+  const g = (stars.grabs || []).length;
+  if (starParent()){
+    const n = (stars.pending || []).length;
+    el.hidden = !n; el.className = "stars-tile ask";
+    el.innerHTML = `⭐ <span>${n} waiting for your OK</span><b>Review ›</b>`;
+  } else {
+    const k = stars.kids[0], target = k.goal ? k.goal.stars : (stars.goal || 20), have = k.available ?? k.total;
+    el.hidden = false; el.className = "stars-tile";
+    el.innerHTML = `⭐ <span>${have} star${have === 1 ? "" : "s"}${k.total < target ? ` · ${target - k.total} to ${k.goal ? esc(k.goal.title) : "your goal"}` : " · goal reached! 🎉"}${g ? ` · 🏃 ${g} up for grabs` : ""}</span><b>›</b>`;
+  }
+}
+$("starsTile").addEventListener("click", () => show("stars"));
+$("grabBox").addEventListener("click", async e => {
+  const row = e.target.closest("[data-grab]"); if (!row || !e.target.closest("button")) return;
+  const g = stars.grabs.find(x => x.taskId === row.dataset.grab); if (!g) return;
+  const claim = async kid => {
+    stars.grabs = stars.grabs.filter(x => x !== g);
+    stars.pending = (stars.pending || []).concat({ id: "g" + Date.now(), who: kid, chore: "🏃 " + g.title, day: ymd(today()), type: "chore", stars: 1 });
+    const k = stars.kids.find(x => x.name === kid); if (k) k.pending = (k.pending || 0) + 1;
+    renderStars();
+    toast(starParent() ? `🏃 ${g.title}: star for ${kid}, waiting for your OK below.` : "🏃 Got it! A parent will OK it, then the star is yours.");
+    if (!DEMO) try{ await api({ action: "toggle", listId: g.listId, taskId: g.taskId, done: true, kid }); }catch(err){ toast("That didn’t save. Try again."); load(); }
+  };
+  if (!starParent()) return claim(stars.kids[0].name);
+  openMini({ title: g.title, fields: [{ id: "k", label: "Who did it?", type: "chips", value: "", options: stars.kids.map(k => ({ v: k.name, l: k.name })) }], saveLabel: "Give the star",
+    onSave: async v => { if (!v.k) throw new Error("Pick who did it."); await claim(v.k); } });
+});
+function renderStarsCard(){
   const box = $("starsBox");
   if (!stars || !stars.on || !stars.kids || !stars.kids.length){ box.innerHTML = ""; return; }
   const goal = stars.goal || 20, parent = (me.role || (me.homework === "parent" ? "parent" : "student")) === "parent";
@@ -1655,7 +1757,7 @@ function renderStars(){
     const k = stars.kids[0], have = k.available ?? k.total, chores = (stars.pending || []).filter(p => p.type !== "reward").length;
     const asks = (stars.pending || []).filter(p => p.type === "reward"), target = k.goal ? k.goal.stars : goal;
     const shop = stars.rewards || [];
-    box.innerHTML = `<div class="group">⭐ Your chore stars</div><div class="star-card">
+    box.innerHTML = `<div class="group">Your stars</div><div class="star-card">
       <div class="star-line"><span class="star-big">${have}</span><span class="star-sub">stars to spend${k.today ? ` · ${k.today} today` : ""}</span><span></span></div>
       ${asks.map(a => `<div class="p-wait">⏳ You asked for ${esc(a.chore.replace(/^Reward: /, ""))}. Waiting for Mom or Dad.</div>`).join("")}
       ${chores ? `<div class="star-sub">${chores} chore${chores === 1 ? " is" : "s are"} waiting for a parent’s OK.</div>` : ""}
@@ -1670,13 +1772,13 @@ function renderStars(){
     return;
   }
   const pend = stars.pending || [], rw = stars.rewards || [], goals = stars.goals || [];
-  box.innerHTML = `<div class="group">⭐ Chore stars</div><div class="star-card">
+  box.innerHTML = `<div class="group">Kids</div><div class="star-card">
     ${stars.kids.map(k => { const target = k.goal ? k.goal.stars : goal;
       return `<button class="star-line" data-kid="${esc(k.name)}"><span>${esc(k.name)}</span>${starBar(k, target)}<span>${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : (k.available ?? k.total) + " ⭐"}</span></button>`; }).join("")}
     ${pend.length ? `<div class="star-h">Waiting for your OK</div>` + pend.map(p => `<div class="appr" data-st="${esc(p.id)}"><span><b>${p.type === "reward" ? "🎁 " + esc(p.chore.replace(/^Reward: /, "")) : esc(p.chore)}</b><small>${esc(p.who)}${p.type === "reward" ? ` wants it · ${-p.stars} ⭐` : `, ${shortDay(p.day)}`}</small></span>
       <button class="ok" data-ok="1">${p.type === "reward" ? "Yes" : "✓ OK"}</button><button class="no" data-ok="0">${p.type === "reward" ? "Not yet" : "Not done"}</button></div>`).join("") : ""}
     <button class="linkish" data-rewards>${rewardsOpen ? "Hide rewards" : `Rewards (${rw.length} in the shop${goals.length ? `, ${goals.length} goal${goals.length === 1 ? "" : "s"}` : ""})`}</button>
-    ${rewardsOpen ? `<div>${rw.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>${r.mystery ? "🎁 " : ""}${esc(r.title)}</span><small>${r.stars} ⭐${r.mystery ? " · mystery" : ""}</small></button>`).join("")}
+    ${rewardsOpen ? `<div>${rw.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>${r.mystery ? "🎁 " : ""}${esc(r.title)}</span><small>${r.stars} ⭐${r.kid ? " · " + esc(r.kid) + " only" : ""}${r.mystery ? " · mystery" : ""}</small></button>`).join("")}
       ${goals.map(r => `<button class="rw-row" data-rw="${esc(r.id)}"><span>🎯 ${esc(r.kid)}: ${r.mystery ? "🎁 " : ""}${esc(r.title)}</span><small>${r.stars} ⭐ goal${r.mystery ? " · mystery" : ""}</small></button>`).join("")}
       <button class="linkish" data-rwadd style="margin-top:.4rem">+ Add a reward or goal</button></div>` : ""}
   </div>`;
@@ -1687,14 +1789,15 @@ function openReward(r){
   openMini({ title: r ? "Edit reward" : "New reward", fields: [
       { id: "t", label: "Reward", value: r ? r.title : "", placeholder: "Ice cream, pick the movie, trampoline park…" },
       { id: "n", label: "Stars it costs", type: "number", value: r ? String(r.stars) : "" },
-      { id: "k", label: "Kind", type: "chips", value: r && r.kind === "goal" ? "goal:" + r.kid : "shop",
-        options: [{ v: "shop", l: "In the shop (anyone)" }].concat(kids.map(n => ({ v: "goal:" + n, l: `${n}’s saving goal` }))) },
+      { id: "k", label: "Who can get it", type: "chips", value: r ? (r.kind === "goal" ? "goal:" + r.kid : r.kid ? "shop:" + r.kid : "shop") : "shop",
+        options: [{ v: "shop", l: "Shop: any kid" }].concat(kids.length > 1 ? kids.map(n => ({ v: "shop:" + n, l: `Shop: only ${n}` })) : [])
+          .concat(kids.map(n => ({ v: "goal:" + n, l: `🎯 ${n}’s saving goal` }))) },
       { id: "m", label: "Surprise?", type: "chips", value: r && r.mystery ? "1" : "", options: [{ v: "", l: "Show what it is" }, { v: "1", l: "🎁 Keep it a mystery" }] },
       { type: "note", html: "A kid has one saving goal at a time; a new goal replaces the old one. A mystery reward shows as “🎁 Mystery reward” to kids until it’s reached, then the board reveals it." }],
     saveLabel: "Save reward",
     onSave: async v => {
       if (!v.t || !(Number(v.n) > 0)) throw new Error("Give it a name and a star price.");
-      const goal = v.k.startsWith("goal:"), body = { id: r ? r.id : "", title: v.t, stars: Number(v.n), kind: goal ? "goal" : "shop", kid: goal ? v.k.slice(5) : "", mystery: v.m === "1" };
+      const goal = v.k.startsWith("goal:"), body = { id: r ? r.id : "", title: v.t, stars: Number(v.n), kind: goal ? "goal" : "shop", kid: v.k.includes(":") ? v.k.split(":")[1] : "", mystery: v.m === "1" };
       if (DEMO){ const x = Object.assign({}, body, { id: body.id || "r" + Date.now() });
         stars.rewards = (stars.rewards || []).filter(y => y.id !== x.id); stars.goals = (stars.goals || []).filter(y => y.id !== x.id && !(goal && y.kid === x.kid));
         (goal ? stars.goals : stars.rewards).push(x); if (goal){ const k = stars.kids.find(y => y.name === x.kid); if (k) k.goal = x; } renderStars(); return; }
@@ -1894,7 +1997,7 @@ $("chSave").addEventListener("click", async () => {
   if (DEMO){ toast("Chore added."); $("chText").value = ""; return; }
   $("chSave").disabled = true;
   try{ await api({ action: "addChore", title, person: chWho, date: $("chDate").value, repeat: chRepeat });
-    toast(`Chore added${chWho ? " for " + chWho : ""}.`); $("chText").value = ""; for (const k in rangeCache) delete rangeCache[k]; }
+    toast(chWho === "__grabs" ? "🏃 Up for grabs! First kid to do it gets the star." : `Chore added${chWho ? " for " + chWho : ""}.`); $("chText").value = ""; for (const k in rangeCache) delete rangeCache[k]; }
   catch(err){ $("chErr").textContent = err.message || "That didn’t save. Try again."; }
   $("chSave").disabled = false;
 });

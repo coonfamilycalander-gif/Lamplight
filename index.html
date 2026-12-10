@@ -221,6 +221,10 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .sp-detail{ background:var(--panel); border-radius:20px; padding:.9rem 1.1rem 1.1rem; margin-top:.4rem; }
 .sp-parent{ margin:.2rem 0 .6rem; }
 .sp-h{ margin:.4rem 0 .4rem; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2); }
+.sp-grabs{ display:flex; flex-direction:column; gap:.5rem; margin-bottom:.8rem; }
+.sp-grab{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:.6rem .8rem; border-radius:14px; background:color-mix(in srgb, var(--gold) 16%, var(--panel)); }
+.sp-grab b{ flex:1 1 100%; font-size:1.1rem; }
+.sp-grab span{ color:var(--ink-2); font-weight:600; }
 .sp-appr{ display:grid; grid-template-columns:1fr auto auto; gap:.5rem; align-items:center; padding:.45rem 0; border-bottom:1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
 .sp-appr small{ display:block; color:var(--ink-2); }
 /* Goal reveal: fireworks and a gift box */
@@ -833,6 +837,7 @@ body.photo-mode .amb-corner{ display:block; }
     <div class="sp-week" id="starWeek"></div>
     <div class="jars" id="jars"></div>
     <div id="starParent" class="sp-parent"></div>
+    <div id="spGrabs"></div>
     <div id="starDetail" class="sp-detail"></div>
   </div>
 </aside>
@@ -1521,6 +1526,7 @@ function sampleBoard(){
              rewards: [{ id: "r1", title: "Ice cream", stars: 10, kind: "shop" }, { id: "r2", title: "Pick the movie", stars: 15, kind: "shop" }, { id: "r3", title: "Stay up 30 min late", stars: 8, kind: "shop" }],
              goals: [{ id: "g1", title: "Trampoline park", stars: 40, kind: "goal", kid: "Billy" }],
              week: [{ name: "Billy", stars: 9 }],
+             grabs: [{ listId: "L", taskId: "G1", title: "Wash the car", due: ymd(t) }],
              celebrate: [] },
     countdowns: [
       { title: "Christmas", date: ymd(xmas) },
@@ -2024,7 +2030,7 @@ function renderAdd(){
   $("abRepeatWrap").hidden = !ch;
   $("abWhoLbl").textContent = ev ? "Whose calendar" : hwk ? "Class" : "Who’s it for";
   const opts = ev ? editableCals().map(c => ({ v: c.key, l: c.name })) : hwk ? hwClassesFor(abKid).map(c => ({ v: c.id, l: c.name }))
-    : [{ v: "", l: "Anyone" }].concat(people().filter(n => !/^family$/i.test(n)).map(n => ({ v: n, l: n })));
+    : [{ v: "", l: "Anyone" }].concat(ch && board?.stars?.on ? [{ v: "__grabs", l: "🏃 Up for grabs" }] : []).concat(people().filter(n => !/^family$/i.test(n)).map(n => ({ v: n, l: n })));
   if (!opts.some(o => o.v === abWho)) abWho = ev ? (opts.find(o => /^family$/i.test(o.l)) || opts[0] || {}).v : hwk ? (opts[0] || {}).v : "";
   $("abWho").innerHTML = opts.map(o => `<button type="button" data-w="${esc(o.v)}" aria-pressed="${o.v === abWho}">${esc(o.l)}</button>`).join("");
   document.querySelectorAll("#abRepeat button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === abRepeat)));
@@ -2307,7 +2313,7 @@ $("abSave").addEventListener("click", async () => {
     } else if (abKind === "chore"){
       const r = await post({ action: "addChore", title: text, person: abWho, date: $("abDate").value, repeat: abRepeat });
       if (r && r.ok === false) throw new Error(r.error);
-      boardToast(`Chore added${abWho ? " for " + abWho : ""}.`); setTimeout(() => loadBoard(true), 1500);
+      boardToast(abWho === "__grabs" ? "🏃 Up for grabs! First kid to do it gets the star." : `Chore added${abWho ? " for " + abWho : ""}.`); setTimeout(() => loadBoard(true), 1500);
     } else if (abKind === "hw"){
       const item = { cls: abWho || "", title: text, due: $("abDate").value || ymd(new Date()), source: "student", kid: abKid };
       const r = await post({ action: "hwAdd", item });
@@ -2705,7 +2711,8 @@ function renderStars(){
   if (!st || !st.on || !st.kids || !st.kids.length){ el.hidden = true; renderStrip(); return; }
   el.hidden = false; el.classList.toggle("many", st.kids.length > 2);
   const goal = st.goal || 20, waiting = (st.pending || []).length;
-  el.innerHTML = (waiting ? `<span class="star-chip wait">${waiting} waiting for OK</span>` : "") + st.kids.map(k => {
+  const grabs = (st.grabs || []).length;
+  el.innerHTML = (grabs ? `<button class="star-chip" data-grabs>🏃 ${grabs} up for grabs</button>` : "") + (waiting ? `<span class="star-chip wait">${waiting} waiting for OK</span>` : "") + st.kids.map(k => {
     const target = k.goal ? k.goal.stars : goal, have = k.available ?? k.total, pct = Math.min(100, Math.round(k.total / target * 100));
     const almost = k.total < target && target - k.total <= 3;
     return `<button class="star-chip${almost ? " almost" : ""}" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : have}</span></button>`;
@@ -2731,7 +2738,7 @@ function kidSheetHTML(k){
     h += `<div class="kid-sec"><div class="kid-goal"><span>Toward ${goalN}</span><span>${k.total} / ${goalN}</span><span class="bar"><i style="width:${pct}%"></i></span></div></div>`;
   }
   if ((k.streaks || []).length) h += `<div class="kid-sec"><h4>Streaks</h4>${k.streaks.map(x => `<div class="streak">🔥 ${esc(x.chore)}: ${x.days} days in a row <small style="color:var(--ink-2);font-weight:600">· bonus star at ${Math.ceil((x.days + 1) / 7) * 7}</small></div>`).join("")}</div>`;
-  const shop = st.rewards || [];
+  const shop = (st.rewards || []).filter(r => !r.kid || r.kid === k.name);
   h += `<div class="kid-sec"><h4>Reward shop</h4>` + (shop.length ? `<div class="shop">${shop.map(r => {
       const can = have >= r.stars, asked = asks.some(a => a.chore === "Reward: " + r.title);
       return `<button class="${can && !asked ? "can" : ""}" data-redeem="${esc(r.id)}"${!can || asked ? " disabled" : ""}>${esc(rewardTitle(r, k))}<small>${r.stars} ⭐ · ${asked ? "asked" : can ? "tap to ask" : `${r.stars - have} more`}</small></button>`;
@@ -2797,6 +2804,9 @@ function renderPanel(){
       ${jarSVG(k, j.target)}<b>${esc(k.name)}</b><span>${k.total} / ${j.target}${j.full ? " 🎉" : ""}</span>
       <small>${g ? esc(rewardTitle(g, k)) : "Toward " + j.target}${j.almost ? " · almost there!" : ""}</small></button>`;
   }).join("");
+  const grabs = st.grabs || [];
+  $("spGrabs").innerHTML = grabs.length ? `<h4 class="sp-h">🏃 Up for grabs: first one to do it gets the star</h4><div class="sp-grabs">${grabs.map(g => `<div class="sp-grab" data-grab="${esc(g.taskId)}"><b>${esc(g.title)}</b>
+      <span>Who did it?</span>${st.kids.map(k => `<button class="btn" data-grabkid="${esc(k.name)}">${esc(k.name)}</button>`).join("")}</div>`).join("")}</div>` : "";
   const k = st.kids.find(x => x.name === kidOpen);
   $("starDetail").innerHTML = k ? `<h3 class="sp-name">${esc(k.name)}’s stars</h3>${kidSheetHTML(k)}` : "";
   const pend = st.pending || [];
@@ -2819,7 +2829,7 @@ function closePanel(){
   $("starBack").hidden = true; parentUnlocked = false;
 }
 function openKid(name){ openPanel(name); }
-$("stars").addEventListener("click", e => { const el = e.target.closest("[data-kid]"); if (el) openPanel(el.dataset.kid); });
+$("stars").addEventListener("click", e => { if (e.target.closest("[data-grabs]")) return openPanel(); const el = e.target.closest("[data-kid]"); if (el) openPanel(el.dataset.kid); });
 $("openStars").addEventListener("click", () => openPanel());
 $("starClose").addEventListener("click", closePanel);
 $("starBack").addEventListener("click", closePanel);
@@ -2831,6 +2841,17 @@ $("starBack").addEventListener("click", closePanel);
   el.addEventListener("touchend", () => { if (x0 == null) return; x0 = null; el.style.transform = ""; if (dx > 90) closePanel(); });
 })();
 $("starPanel").addEventListener("click", async e => {
+  const gk = e.target.closest("[data-grabkid]");
+  if (gk){
+    const row = gk.closest("[data-grab]"), st = board.stars, g = (st.grabs || []).find(x => x.taskId === row.dataset.grab), kid = gk.dataset.grabkid; if (!g) return;
+    st.grabs = st.grabs.filter(x => x !== g);
+    st.pending = (st.pending || []).concat({ id: "g" + Date.now(), who: kid, chore: "🏃 " + g.title, day: ymd(new Date()), type: "chore", stars: 1 });
+    renderPanel(); renderStars();
+    boardToast(`🏃 Nice, ${kid}! ${g.title} is yours once a parent says OK.`); chime([660, 880, 1100]);
+    if (!DEMO) try{ await post({ action: "toggle", listId: g.listId, taskId: g.taskId, done: true, kid }); setTimeout(() => loadBoard(true), 1500); }
+      catch(err){ boardToast("That didn’t save. Try again."); loadBoard(true); }
+    return;
+  }
   const jar = e.target.closest("[data-jar]");
   if (jar){ kidOpen = jar.dataset.jar; renderPanel(); return; }
   if (e.target.closest("[data-replay]")){ const k = board.stars.kids.find(x => x.name === kidOpen); if (k && k.goal) showGoalReveal({ kid: k.name, title: k.goal.title, stars: k.goal.stars }); return; }
