@@ -253,6 +253,30 @@ button:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; border-
 .reveal.opened .rv-prize{ opacity:1; transform:none; color:#fff; }
 .reveal .confetti{ z-index:3; }
 
+.pg-head{ display:flex; align-items:center; gap:1rem; margin-bottom:.8rem; font-weight:700; color:var(--ink-2); }
+.pg-head span{ flex:1; }
+.pg-scroll{ flex:1; min-height:0; overflow:auto; }
+.pg-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(9.5rem, 1fr)); gap:.5rem; }
+.pg-grid button{ aspect-ratio:1; border-radius:12px; overflow:hidden; padding:0; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.pg-grid img{ width:100%; height:100%; object-fit:cover; display:block; }
+.pg-grid .new{ position:relative; }
+.pg-grid .new::after{ content:"New"; position:absolute; left:.4rem; top:.4rem; padding:.1rem .45rem; border-radius:99px; background:var(--gold); color:#1d2433; font-size:.75rem; font-weight:800; }
+.pg-more{ display:block; margin:1rem auto; }
+.pg-empty{ color:var(--ink-2); font-size:1.1rem; padding:2rem 0; text-align:center; }
+.pv{ position:fixed; inset:0; z-index:92; background:#000; display:flex; align-items:center; justify-content:center; }
+.pv[hidden]{ display:none; }
+.pv img{ max-width:100%; max-height:100%; object-fit:contain; }
+.pv-nav{ position:absolute; top:50%; transform:translateY(-50%); width:4.2rem; height:6rem; font-size:3.4rem; line-height:1; color:#fff; background:rgba(0,0,0,.25); border-radius:16px; }
+.pv-nav.prev{ left:1rem; } .pv-nav.next{ right:1rem; }
+.pv-bar{ position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:.8rem; padding:1rem 1.4rem; background:linear-gradient(transparent, rgba(0,0,0,.7)); color:#fff; font-weight:600; }
+.pv-sp{ flex:1; }
+.pv-bar .btn.ghost{ color:#fff; border-color:rgba(255,255,255,.5); }
+
+.foot .short{ display:none; }
+.foot.icons .full{ display:none; }
+.foot.icons .short{ display:inline; }
+#miniB{ z-index:99; }            /* small prompts (like the PIN) sit above the photo viewer and the stars panel */
+
 /* Hey Lamplight */
 .voice-pill{ position:fixed; left:50%; bottom:6.5rem; transform:translateX(-50%); z-index:85; display:flex; align-items:center; gap:.7rem; padding:.9rem 1.5rem; border-radius:99px;
   background:var(--ink); color:var(--panel, #fff); font-size:1.35rem; font-weight:700; box-shadow:0 14px 40px rgba(0,0,0,.3); max-width:80vw; }
@@ -781,6 +805,11 @@ body.photo-mode .amb-corner{ display:block; }
       <article class="rec-detail" id="recDetail" hidden></article>
     </section>
 
+    <section class="view" id="photosView" aria-label="Photos" hidden>
+      <div class="pg-head"><span id="pgCount"></span><button class="btn" id="pgPlay">▶ Slideshow</button></div>
+      <div class="pg-scroll" id="pgScroll"><div class="pg-grid" id="pgGrid"></div><button class="btn ghost pg-more" id="pgMore" hidden>Show more</button></div>
+    </section>
+
     <section class="view" id="billsView" aria-label="Bills" hidden>
       <div class="bill-sum" id="billSum"></div>
       <div class="bill-scroll" id="billList"></div>
@@ -793,14 +822,15 @@ body.photo-mode .amb-corner{ display:block; }
       <button role="tab" data-view="month" aria-selected="false">Month</button>
       <button role="tab" data-view="lists" aria-selected="false">Lists</button>
       <button role="tab" data-view="recipes" aria-selected="false">Recipes</button>
+      <button role="tab" data-view="photos" aria-selected="false">Photos</button>
       <button role="tab" data-view="bills" aria-selected="false">Bills</button>
     </nav>
     <div class="tools">
       <button id="talk" aria-label="Talk to Lamplight">🎙</button>
-      <button id="openGlance" aria-label="Today at a glance">Today</button>
-      <button id="openStars" hidden>⭐ Stars</button>
+      <button id="openGlance" aria-label="Today at a glance"><span class="full">Today</span><span class="short">☀</span></button>
+      <button id="openStars" hidden aria-label="Chore stars">⭐<span class="full"> Stars</span></button>
       <button id="openAdd" aria-label="Add an event, chore or shopping item">+ Add</button>
-      <button id="openTimers">Timers<span class="count" id="timerCount" hidden></span></button>
+      <button id="openTimers" aria-label="Timers"><span class="full">Timers</span><span class="short">⏱</span><span class="count" id="timerCount" hidden></span></button>
       <button id="openApps">Apps</button>
     </div>
     <div id="legend" style="display:contents"></div>
@@ -830,6 +860,12 @@ body.photo-mode .amb-corner{ display:block; }
 <div class="board-toast" id="boardToast" role="status"></div>
 <div class="party" id="party" hidden aria-live="polite"><div class="party-text" id="partyText"></div></div>
 <div class="voice-pill" id="voicePill" hidden role="status"><i></i><span id="voiceText">Listening…</span></div>
+<div class="pv" id="pv" hidden role="dialog" aria-label="Photo">
+  <img id="pvImg" alt="">
+  <button class="pv-nav prev" id="pvPrev" aria-label="Previous photo">‹</button>
+  <button class="pv-nav next" id="pvNext" aria-label="Next photo">›</button>
+  <div class="pv-bar"><span id="pvInfo"></span><span class="pv-sp"></span><button class="btn ghost" id="pvDel">Remove from the board</button><button class="btn" id="pvClose">Close</button></div>
+</div>
 <div class="sp-back" id="starBack" hidden></div>
 <aside class="spanel" id="starPanel" role="dialog" aria-label="Chore stars" aria-hidden="true">
   <header class="sp-head"><h2>⭐ Chore stars</h2><button class="btn ghost" id="starClose">Close</button></header>
@@ -2576,8 +2612,9 @@ function setStatus(text, warn = false){
 // Keep the bottom bar on one row: shrink the color key, then drop it, and only then drop "Updated…".
 function fitFoot(){
   const f = document.querySelector(".foot"); if (!f) return;
-  f.classList.remove("tight", "tighter", "tightest");
-  for (const c of ["tight", "tighter", "tightest"]) if (f.scrollWidth > f.clientWidth + 1) f.classList.add(c);
+  // Shrink the color key, then drop it, then switch a few buttons to icons, and only then drop "Updated…".
+  f.classList.remove("tight", "tighter", "icons", "tightest");
+  for (const c of ["tight", "tighter", "icons", "tightest"]) if (f.scrollWidth > f.clientWidth + 1) f.classList.add(c);
 }
 addEventListener("resize", () => requestAnimationFrame(fitFoot));
 function renderStatus(){
@@ -2586,6 +2623,75 @@ function renderStatus(){
   if (offline) return setStatus(lastGood ? `Offline. Showing ${fmtTime(lastGood)} data.` : "Offline. Can’t reach the calendar.", true);
   setStatus(`Updated ${fmtTime(lastGood || new Date())}`);
 }
+
+/* ===================== Photos tab: browse everything on the board, newest first ===================== */
+/* Tap a photo to see it big and swipe through. Removing one asks for the Settings PIN when the board has one. */
+let pgItems = [], pgCount = 0, pgBusy = false, pvIdx = 0, pgUnlocked = false;
+const pgFull = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1920`;
+async function loadPhotoPage(reset){
+  if (pgBusy) return;
+  if (reset){ pgItems = []; pgUnlocked = false; $("pgScroll").scrollTop = 0; }
+  if (DEMO){
+    if (!pgItems.length){ pgItems = ["#c55","#5a5","#55c","#cc5","#5cc","#c5c","#e94","#49e","#888","#a6c","#6ca","#ca6"].map((c, i) => ({ id: "d" + i,
+      t: Date.now() - i * 5 * 86400000, src: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="${c}"/></svg>`) })); pgCount = pgItems.length; }
+    return renderPhotoGrid();
+  }
+  pgBusy = true; $("pgMore").disabled = true;
+  try{
+    const d = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + `action=photoPage&from=${pgItems.length}&n=60&key=` + encodeURIComponent(API_KEY));
+    if (d.ok){ const have = new Set(pgItems.map(x => x.id)); pgItems.push(...(d.photos || []).filter(x => !have.has(x.id))); pgCount = d.count ?? pgItems.length; }
+  }catch(err){ $("pgCount").textContent = "Couldn’t load the photos. Check the connection."; }
+  pgBusy = false; $("pgMore").disabled = false;
+  renderPhotoGrid();
+}
+function renderPhotoGrid(){
+  const weekAgo = Date.now() - 7 * 86400000;
+  $("pgCount").textContent = pgCount ? `${pgCount} photo${pgCount === 1 ? "" : "s"}, newest first` : "";
+  $("pgGrid").innerHTML = pgItems.length ? pgItems.map((x, i) => `<button class="${x.t > weekAgo ? "new" : ""}" data-pg="${i}"><img src="${x.src}" alt="" loading="lazy"></button>`).join("")
+    : `<p class="pg-empty">No photos yet. Add some from a phone: the Photos tab in Lamplight.</p>`;
+  $("pgMore").hidden = pgItems.length >= pgCount;
+}
+$("pgMore").addEventListener("click", () => loadPhotoPage(false));
+$("pgScroll").addEventListener("scroll", () => { const el = $("pgScroll"); if (el.scrollTop + el.clientHeight > el.scrollHeight - 300 && pgItems.length < pgCount) loadPhotoPage(false); });
+$("pgPlay").addEventListener("click", () => { if (!photoPool.length) return boardToast("No photos for the slideshow yet."); goIdle(); });
+$("pgGrid").addEventListener("click", e => { const b = e.target.closest("[data-pg]"); if (b) openViewer(Number(b.dataset.pg)); });
+function openViewer(i){
+  if (!pgItems.length) return;
+  pvIdx = (i + pgItems.length) % pgItems.length;
+  const x = pgItems[pvIdx];
+  $("pvImg").src = DEMO ? x.src : pgFull(x.id);
+  const d = x.t ? new Date(x.t) : null;
+  $("pvInfo").textContent = `${pvIdx + 1} of ${pgCount || pgItems.length}${d ? ` · added ${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() !== new Date().getFullYear() ? ", " + d.getFullYear() : ""}` : ""}`;
+  $("pv").hidden = false;
+  if (pvIdx >= pgItems.length - 3 && pgItems.length < pgCount) loadPhotoPage(false);
+}
+function closeViewer(){ $("pv").hidden = true; $("pvImg").removeAttribute("src"); }
+$("pvPrev").addEventListener("click", () => openViewer(pvIdx - 1));
+$("pvNext").addEventListener("click", () => openViewer(pvIdx + 1));
+$("pvClose").addEventListener("click", closeViewer);
+(() => {                                   // swipe left and right
+  let x0 = null;
+  $("pv").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  $("pv").addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 60) openViewer(pvIdx + (dx < 0 ? 1 : -1)); });
+})();
+$("pvDel").addEventListener("click", () => {
+  const remove = async () => {
+    const x = pgItems[pvIdx]; if (!x) return;
+    if (!confirm("Take this photo off the board? It goes to the family Drive’s trash, where it can be restored for 30 days.")) return;
+    pgItems.splice(pvIdx, 1); pgCount = Math.max(0, pgCount - 1);
+    photoPool = photoPool.filter(p => !p.src.includes(encodeURIComponent(x.id)));
+    renderPhotoGrid();
+    if (pgItems.length) openViewer(Math.min(pvIdx, pgItems.length - 1)); else closeViewer();
+    boardToast("Photo removed.");
+    if (!DEMO) try{ await post({ action: "photoDelete", ids: [x.id] }); }catch(err){ boardToast("That didn’t remove. Try again."); loadPhotoPage(true); }
+  };
+  if (S.pin && !pgUnlocked){
+    return openMiniB({ title: "Parents only", focus: true, fields: [{ id: "pin", label: "Settings PIN", type: "password", mode: "numeric" }], saveLabel: "Unlock",
+      onSave: async v => { if (v.pin !== String(S.pin)) throw new Error("That’s not the PIN."); pgUnlocked = true; closeSheet("miniB"); setTimeout(remove, 50); return false; } });
+  }
+  remove();
+});
 
 /* ===================== Self-check: keep the board from getting stuck ===================== */
 /* Tablets sometimes drop a page that's been open for days (a white screen). If the board hasn't refreshed in
@@ -3213,6 +3319,7 @@ function setView(v){
   $("listsView").hidden = v !== "lists";
   $("recipesView").hidden = v !== "recipes";
   $("billsView").hidden = v !== "bills";
+  $("photosView").hidden = v !== "photos";
   $("legend").hidden = v !== "week" && v !== "month";
   requestAnimationFrame(fitFoot);
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
@@ -3221,6 +3328,7 @@ function setView(v){
   if (v === "lists"){ renderLists(); loadLists(); }
   if (v === "recipes"){ closeRecipe(); loadRecipes(true).then(renderRecipes); }
   if (v === "bills") renderBills();
+  if (v === "photos") loadPhotoPage(true);
 }
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-view]"); if (b) setView(b.dataset.view);
