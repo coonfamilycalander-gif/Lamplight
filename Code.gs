@@ -255,7 +255,7 @@ function doPost(e) {
         ids.forEach(function (id) {
           try { const f = DriveApp.getFileById(String(id)), par = f.getParents(); if (par.hasNext() && par.next().getId() === folderId) { f.setTrashed(true); removed++; } } catch (e) {}
         });
-        CacheService.getScriptCache().remove('photos');
+        CacheService.getScriptCache().removeAll(['photos', 'photos2']);
         return json_({ ok: true, removed: removed, count: getPhotos_().length });
       }
       case 'setReminder': return json_(setReminder_(b, who));
@@ -500,7 +500,7 @@ function doPost(e) {
         if (!bytes.length || bytes.length > 8 * 1024 * 1024) return json_({ ok: false, error: 'bad photo' });
         const name = 'From ' + who.name + ' ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH.mm.ss') + '.jpg';
         photoFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
-        CacheService.getScriptCache().remove('photos');
+        CacheService.getScriptCache().removeAll(['photos', 'photos2']);
         return json_({ ok: true });
       }
 
@@ -1689,7 +1689,7 @@ function photoFolder_() {
 }
 function getPhotos_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('photos');
+  const hit = cache.get('photos2');
   if (hit) return JSON.parse(hit);
   const files = photoFolder_().getFiles(), photos = [];
   while (files.hasNext() && photos.length < 500) {
@@ -1697,8 +1697,8 @@ function getPhotos_() {
     if (/^image\//.test(f.getMimeType())) photos.push({ id: f.getId(), t: f.getDateCreated().getTime() });
   }
   photos.sort(function (a, b) { return b.t - a.t; });
-  const out = photos.map(function (p) { return { id: p.id }; });
-  try { cache.put('photos', JSON.stringify(out), CONFIG.PHOTO_CACHE_SECONDS); } catch (e) {}
+  const out = photos.map(function (p) { return { id: p.id, t: p.t }; });     // t: when it was added, so newer photos show more often
+  try { cache.put('photos2', JSON.stringify(out), CONFIG.PHOTO_CACHE_SECONDS); } catch (e) {}
   return out;
 }
 function photoSummary_() {
