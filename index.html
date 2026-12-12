@@ -2587,6 +2587,35 @@ function renderStatus(){
   setStatus(`Updated ${fmtTime(lastGood || new Date())}`);
 }
 
+/* ===================== Self-check: keep the board from getting stuck ===================== */
+/* Tablets sometimes drop a page that's been open for days (a white screen). If the board hasn't refreshed in
+   45 minutes while online, comes back after being away an hour, or keeps hitting errors, it reloads itself.
+   It won't reload more than once every 10 minutes, so it can't get into a loop. */
+const boardStarted = Date.now();
+function selfReload(why){
+  if (DEMO) return;
+  let last = 0; try{ last = Number(sessionStorage.getItem("lamplightReload")) || 0; }catch(e){}
+  if (Date.now() - last < 10 * 60000 || Date.now() - boardStarted < 10 * 60000) return;
+  try{ sessionStorage.setItem("lamplightReload", String(Date.now())); }catch(e){}
+  console.warn("Lamplight reloading:", why);
+  location.reload();
+}
+setInterval(() => {
+  const since = Date.now() - (lastGood ? lastGood.getTime() : boardStarted);
+  if (navigator.onLine && since > 45 * 60000) selfReload("no refresh in " + Math.round(since / 60000) + " min");
+}, 5 * 60000);
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 60 * 60000) selfReload("back after " + Math.round((Date.now() - hiddenAt) / 60000) + " min");
+});
+let boardErrors = [];
+addEventListener("error", () => {
+  boardErrors = boardErrors.filter(t => Date.now() - t < 10 * 60000).concat(Date.now());
+  if (boardErrors.length >= 5) selfReload("repeated errors");
+});
+addEventListener("online", () => { if (offline) loadBoard(true); });
+
 /* ===================== Clock and screensaver ===================== */
 function clockHTML(d){
   if (S.clock24) return `${d.getHours()}:${pad(d.getMinutes())}`;
@@ -2716,7 +2745,7 @@ function renderStars(){
   el.innerHTML = (grabs ? `<button class="star-chip" data-grabs>🏃 ${grabs} up for grabs</button>` : "") + (waiting ? `<span class="star-chip wait">${waiting} waiting for OK</span>` : "") + st.kids.map(k => {
     const target = k.goal ? k.goal.stars : goal, have = k.available ?? k.total, pct = Math.min(100, Math.round(k.total / target * 100));
     const almost = k.total < target && target - k.total <= 3;
-    return `<button class="star-chip${almost ? " almost" : ""}" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.total >= target ? "🎉 " : ""}${k.goal ? `${k.total}/${target}` : have}</span></button>`;
+    return `<button class="star-chip${almost ? " almost" : ""}" data-kid="${esc(k.name)}">⭐ ${esc(k.name)}<span class="bar"><i style="width:${pct}%"></i></span><span class="n">${k.goal && k.total >= target ? "🎉 Goal!" : k.goal ? `${k.total}/${target}` : have}</span></button>`;
   }).join("");
   renderStrip();
   if ($("starPanel").classList.contains("open")) renderPanel();
