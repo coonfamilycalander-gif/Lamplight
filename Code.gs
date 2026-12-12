@@ -114,9 +114,9 @@ function doGet(e) {
     if (action === 'ping') return json_({ ok: true, me: who.name });
     if (action === 'recipes') return json_({ ok: true, recipes: recipesForDisplay_() });
     if (action === 'timers') return json_({ ok: true, timers: getTimers_() });
-    if (action === 'photoPage') {                    // the phone's Photos tab: more than the 30 newest
+    if (action === 'photoPage') {                    // the Photos tab on the phone and the board, a page at a time
       const all = getPhotos_(), from = Math.max(0, Number(p.from) || 0), n = Math.min(120, Number(p.n) || 60);
-      return json_({ ok: true, count: all.length, photos: all.slice(from, from + n).map(function (x) { return { id: x.id, src: 'https://drive.google.com/thumbnail?id=' + x.id + '&sz=w600' }; }) });
+      return json_({ ok: true, count: all.length, photos: all.slice(from, from + n).map(function (x) { return { id: x.id, t: x.t || 0, src: 'https://drive.google.com/thumbnail?id=' + x.id + '&sz=w600' }; }) });
     }
     if (action === 'events') {                       // phone calendar views; the student's never include Bills
       let d = eventsRange_(p.from, p.to);
@@ -153,7 +153,8 @@ const PERMS = {
   hwAdd: ['board', 'parent', 'student'], hwDone: ['board', 'parent', 'student'], hwClass: ['board', 'parent', 'student'], hwRemind: ['parent'],
   hwEdit: ['board', 'parent', 'student'], hwDelete: ['board', 'parent', 'student'],
   countdownUpdate: ['board', 'parent', 'student'], countdownDelete: ['board', 'parent', 'student'],
-  photoDelete: ['parent'], setReminder: ['board', 'parent', 'student'], mealSet: ['board', 'parent', 'student'],
+  photoDelete: ['parent', 'board'],   // the board asks for its Settings PIN first, when one is set
+  setReminder: ['board', 'parent', 'student'], mealSet: ['board', 'parent', 'student'],
   addEvent: ['board', 'parent', 'student'], addCountdown: ['board', 'parent', 'student'], addPhoto: ['parent', 'student'],
   eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['board', 'parent'],
   addChore: ['board', 'parent', 'student'],
