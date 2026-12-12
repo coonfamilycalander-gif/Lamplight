@@ -397,6 +397,9 @@ function doPost(e) {
         if (!r || (r.status !== 'pending' && r.status !== 'asked')) return json_({ ok: false, error: 'That one was already handled.' });
         update_('Stars', r._row, { status: b.approve ? 'approved' : 'declined', decided: nowIso_(), by: who.name });
         if (b.approve && r.status === 'asked') {
+          // A saving goal that's been cashed in is done: retire it, so the jar starts toward the next goal
+          const rid = String(r.taskId || '').replace(/^reward:/, ''), rw = find_('Rewards', rid);
+          if (rw && rw.kind === 'goal') { update_('Rewards', rw._row, { gone: 'true' }); PropertiesService.getScriptProperties().deleteProperty('GOALHIT_' + rid); }
           celebrate_('🎉 ' + r.who + ' got ' + String(r.chore).replace(/^Reward: /, '') + '!', { kind: 'reward', kid: r.who, title: String(r.chore).replace(/^Reward: /, '') });
           try { notifyTopic_(topicFor_(r.who), '🎉 Approved!', String(r.chore).replace(/^Reward: /, '') + ' is yours.', 'tada'); } catch (e) {}
         }
