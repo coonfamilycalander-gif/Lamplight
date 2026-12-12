@@ -1436,7 +1436,7 @@ const DEFAULTS = {
   place: "", lat: null, lon: null,
   units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
   showVerse: true, showCountdowns: true, showDinner: false, wakeWord: false,
-  screensaver: "both", photoSeconds: 20, clockEvery: 5, hideAmounts: false,
+  screensaver: "both", photoSeconds: 20, clockEvery: "rand", hideAmounts: false,
   pseId: "",
   apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
   people: {},            // { calendarId: { name, color, hidden } }
@@ -1444,6 +1444,7 @@ const DEFAULTS = {
 };
 let S = Object.assign({}, DEFAULTS, recall("settings", true) || {});
 S.people = S.people || {};
+if (!S.photoMix){ if (String(S.clockEvery) === "5") S.clockEvery = "rand"; S.photoMix = 1; store("settings", S); }   // the old default becomes the new random runs
 
 /* Optional: ?api=…&key=…&lat=…&lon=… in the address fills these in (handy for Fully Kiosk's Start URL). */
 const params = new URLSearchParams(location.search);
@@ -3773,25 +3774,47 @@ function openBillB(b){
 }
 
 /* ===================== Photo screensaver ===================== */
-let photoList = [], photoIdx = 0, slideFlip = 0, photoTimer = null;
+/* Photos come up at random, with newer ones more often: a photo added today is about ten times as likely
+   as an old one, easing back to even over a couple of months. Old photos don't repeat until most of the others
+   have had a turn; new ones can come back after a run or two.
+   In "both", the clock, weather and verse come up after a run of 5 or 6 photos (or the count set in Settings). */
+let photoPool = [], recentShown = [], slideFlip = 0, photoTimer = null, packSize = 6;
 const driveImage = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1920`;
 async function loadPhotos(){
   if (DEMO) return;
   try{
     const data = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=photos&key=" + encodeURIComponent(API_KEY));
     if (!data.ok) return;
-    const list = (data.photos || []).map(p => driveImage(p.id));
-    for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-    photoList = list;
+    photoPool = (data.photos || []).map(p => ({ src: driveImage(p.id), t: Number(p.t) || 0 }));
+    const have = new Set(photoPool.map(p => p.src));
+    recentShown = recentShown.filter(s => have.has(s));
   }catch(e){ /* keep what we had */ }
 }
-const usePhotos = () => (S.screensaver === "photos" || S.screensaver === "both") && photoList.length > 0;
+function photoWeight(p){
+  if (!p.t) return 1;
+  const days = Math.max(0, (Date.now() - p.t) / 86400000);
+  return 1 + 9 * Math.exp(-days / 21);
+}
+function pickPhoto(){
+  if (!photoPool.length) return null;
+  // An older photo waits until most of the others have had a turn; a brand-new one can come back after a run or two.
+  const memory = Math.min(60, Math.floor(photoPool.length * .6)), lastAt = {};
+  recentShown.forEach((src, i) => { lastAt[src] = i; });
+  const n = recentShown.length;
+  let pool = photoPool.filter(p => lastAt[p.src] == null || n - lastAt[p.src] > Math.max(8, Math.round(memory / photoWeight(p))));
+  if (!pool.length) pool = photoPool;
+  let r = Math.random() * pool.reduce((t, p) => t + photoWeight(p), 0);
+  for (const p of pool){ r -= photoWeight(p); if (r <= 0) return p; }
+  return pool[pool.length - 1];
+}
+const newPack = () => 5 + (Math.random() < .5 ? 1 : 0);
+const usePhotos = () => (S.screensaver === "photos" || S.screensaver === "both") && photoPool.length > 0;
 let photosSince = 0;
-/* Next turn of the screensaver: a photo, or (in "both") the clock, weather, sky and verse after every few photos. */
+/* Next turn of the screensaver: a photo, or (in "both") the clock, weather, sky and verse after a run of photos. */
 function nextTurn(){
-  const every = Number(S.clockEvery) || 5;
+  const every = S.clockEvery === "rand" || !Number(S.clockEvery) ? packSize : Number(S.clockEvery);
   if (S.screensaver === "both" && photosSince >= every){
-    photosSince = 0; renderNext(); document.body.classList.add("clock-turn");
+    photosSince = 0; packSize = newPack(); renderNext(); document.body.classList.add("clock-turn");
     return;
   }
   document.body.classList.remove("clock-turn");
@@ -3802,9 +3825,13 @@ function loadImg(src){
 }
 const isPortrait = im => im.naturalHeight > im.naturalWidth * 1.05;
 async function showNextPhoto(){
-  if (!photoList.length) return;
+  if (!photoPool.length) return;
   let a = null, tries = 0;
-  while (!a && tries++ < photoList.length){ a = await loadImg(photoList[photoIdx++ % photoList.length]); }
+  while (!a && tries++ < 6){
+    const p = pickPhoto(); if (!p) return;
+    recentShown.push(p.src); if (recentShown.length > 200) recentShown.splice(0, recentShown.length - 200);
+    a = await loadImg(p.src);
+  }
   if (!a) return;
   // Tall photos show whole, one at a time, over a soft blurred copy of themselves. Wide photos fill the screen.
   const html = isPortrait(a)
@@ -3819,7 +3846,7 @@ async function showNextPhoto(){
 function startPhotos(){
   if (!usePhotos()) return;
   document.body.classList.add("photo-mode");
-  document.body.classList.remove("clock-turn"); photosSince = 1;
+  document.body.classList.remove("clock-turn"); photosSince = 1; packSize = newPack();
   showNextPhoto();
   clearInterval(photoTimer);
   photoTimer = setInterval(nextTurn, (Number(S.photoSeconds) || 20) * 1000);
@@ -4174,7 +4201,7 @@ function renderDisplayOptions(){
     ["Hands-free “Hey Lamplight” (6 am to 10 pm)", "wakeWord", [["false","Off: tap 🎙 to talk"],["basic","Always listening"]]],
     ["Dinner on each day", "showDinner", [["false","Only when it’s planned"],["true","Always, with “Dinner?”"]]],
     ["Screensaver shows", "screensaver", [["both","Photos, with the clock now and then"],["photos","Photos only"],["clock","Clock and verse only"]]],
-    ["Clock and verse between photos", "clockEvery", [["3","After every 3 photos"],["5","Every 5"],["10","Every 10"]]],
+    ["Clock and verse between photos", "clockEvery", [["rand","After 5 or 6 photos, at random"],["3","After every 3"],["5","Every 5"],["10","Every 10"]]],
     ["Bill amounts on the board", "hideAmounts", [["false","Show"],["true","Hide"]]],
     ["Each photo for", "photoSeconds", [["10","10 sec"],["20","20 sec"],["45","45 sec"]]]
   ];
