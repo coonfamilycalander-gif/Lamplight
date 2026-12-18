@@ -165,7 +165,7 @@ those in the phone app (+ > Countdown) or in Google Calendar. Turn the automatic
 `AUTO_COUNTDOWNS: false`.
 
 **Birthdays and anniversaries:** any event with "birthday", "bday" or "anniversary" in the title becomes a
-yearly repeating event within 10 minutes, and gets 🎂 or 💍 on the board, plus a celebration card on the day.
+yearly repeating event by the next morning (it's checked at 5 am), and gets 🎂 or 💍 on the board, plus a celebration card on the day.
 
 ## 7. Try the board on a computer
 

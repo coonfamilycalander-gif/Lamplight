@@ -131,7 +131,6 @@ function doGet(e) {
     if (who.role !== 'board' && who.role !== 'parent') return json_({ ok: false, error: 'not allowed' });
     switch (action) {
       case 'board':  return json_(boardData_(p.nocache === '1'));
-      case 'events': return json_(eventsRange_(p.from, p.to));
       case 'lists':  return json_(cached_('blists', 120, function () { return { ok: true, lists: getLists_(), staples: getStaples_() }; }));
       case 'photos': return json_({ ok: true, photos: getPhotos_() });
       case 'timers': return json_({ ok: true, timers: getTimers_() });
@@ -174,8 +173,23 @@ function doPost(e) {
   if (!PERMS[b.action]) return json_({ ok: false, error: 'unknown action' });
   if (PERMS[b.action].indexOf(who.role) < 0) return json_({ ok: false, error: 'not allowed' });
 
+  // Reading a recipe link or a picture takes several seconds and changes nothing, so it doesn't wait in line
+  // or make anyone else wait.
+  try {
+    if (b.action === 'recipeRead') return json_({ ok: true, recipe: readRecipe_(b) });
+    if (b.action === 'hwRead') return json_({ ok: true, items: homeworkFromImage_(String(b.image || ''), kidFor_(who, b.kid)) });
+    if (b.action === 'importRead') {
+      // A screenshot of a schedule: send back the words; the phone finds the dates and shows them for review.
+      const bytes = Utilities.base64Decode(String(b.image || ''));
+      if (!bytes.length || bytes.length > 8 * 1024 * 1024) return json_({ ok: false, error: 'That picture didn’t come through. Try again.' });
+      return json_({ ok: true, text: ocrText_(Utilities.newBlob(bytes, 'image/jpeg', 'schedule.jpg')) });
+    }
+  } catch (err) {
+    return json_({ ok: false, error: String((err && err.message) || err) });
+  }
+
   const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  if (!lock.tryLock(15000)) return json_({ ok: false, error: 'Lamplight is busy for a moment. Try again.' });
   try {
     switch (b.action) {
       /* Lists */
@@ -195,7 +209,6 @@ function doPost(e) {
         if (before) { try { starOnToggle_(b.listId, before, !!b.done, doer); } catch (e) { /* stars are extra; the check-off still counts */ } }
         return json_({ ok: true, task: taskJson_(t) });
       }
-      case 'recipeRead': return json_({ ok: true, recipe: readRecipe_(b) });
       case 'recipeSave': {
         const r = b.recipe || {};
         const row = { id: id_(), title: clean_(r.title, 120), time: clean_(r.time, 40), serves: clean_(r.serves, 40),
@@ -339,7 +352,6 @@ function doPost(e) {
         append_('Classes', row);
         return json_({ ok: true, cls: row });
       }
-      case 'hwRead': return json_({ ok: true, items: homeworkFromImage_(String(b.image || ''), kidFor_(who, b.kid)) });
       case 'hwAdd': {
         const it = b.item || {};
         const row = { id: id_(), cls: clean_(it.cls, 40), title: clean_(it.title, 300), due: ymdOk_(it.due),
@@ -384,12 +396,6 @@ function doPost(e) {
         });
         clearDataCache_();
         return json_({ ok: true, added: added, skipped: skipped });
-      }
-      case 'importRead': {
-        // A screenshot of a schedule: send back the words; the phone finds the dates and shows them for review.
-        const bytes = Utilities.base64Decode(String(b.image || ''));
-        if (!bytes.length || bytes.length > 8 * 1024 * 1024) return json_({ ok: false, error: 'That picture didn’t come through. Try again.' });
-        return json_({ ok: true, text: ocrText_(Utilities.newBlob(bytes, 'image/jpeg', 'schedule.jpg')) });
       }
 
       /* Chore stars (a parent approves) */
@@ -972,8 +978,7 @@ function setReminder_(b, who) {
 }
 /** Every 5 minutes: send reminders that are due. The event's current time is checked, in case it moved. */
 function checkReminders() {
-  const props = PropertiesService.getScriptProperties(), all = getReminders_(), now = Date.now();
-  let changed = false;
+  const all = getReminders_(), now = Date.now(), due = [], expired = [];
   Object.keys(all).forEach(function (id) {
     const r = all[id]; if (r.sent) return;
     let start = new Date(r.start).getTime(), where = '';
@@ -982,14 +987,39 @@ function checkReminders() {
       const ev = cal && cal.getEventById(id.split('|')[0]);
       if (ev && !ev.isRecurringEvent()) { start = ev.getStartTime().getTime(); where = ev.getLocation() || ''; r.title = ev.getTitle(); }
     } catch (e) {}
-    if (now < start - r.minutes * 60000 || now > start + 30 * 60000) { if (now > start + 30 * 60000) { r.sent = true; changed = true; } return; }
-    const when = Utilities.formatDate(new Date(start), tz_(), 'h:mm a').replace(':00 ', ' ');
+    if (now < start - r.minutes * 60000 || now > start + 30 * 60000) { if (now > start + 30 * 60000) expired.push(id); return; }
+    due.push({ id: id, r: r, start: start, where: where });
+  });
+  if (!due.length && !expired.length) return;
+  // Mark them sent under the same lock the phones use, re-reading the list so a reminder set a moment ago isn't lost.
+  // Only the ones this run marked are sent, so a reminder never goes out twice.
+  const send = [];
+  const ran = withLock_(30000, function () {
+    const fresh = getReminders_();
+    expired.forEach(function (id) { if (fresh[id]) fresh[id].sent = true; });
+    due.forEach(function (x) {
+      const f = fresh[x.id];
+      if (!f || f.sent || f.minutes !== x.r.minutes) return;     // removed or changed since: the next run looks again
+      f.sent = true; f.title = x.r.title; send.push(x);
+    });
+    PropertiesService.getScriptProperties().setProperty('REMINDERS', JSON.stringify(fresh));
+  });
+  if (!ran) return;                                             // busy: the next run, in 5 minutes, tries again
+  send.forEach(function (x) {
+    const r = x.r;
+    const when = Utilities.formatDate(new Date(x.start), tz_(), 'h:mm a').replace(':00 ', ' ');
     const lead = r.minutes >= 1440 ? 'tomorrow' : r.minutes >= 60 ? 'in ' + Math.round(r.minutes / 60) + ' hour' + (r.minutes >= 120 ? 's' : '') : 'in ' + r.minutes + ' minutes';
     const people = (r.people && r.people.length) ? r.people : CONFIG.PEOPLE.filter(function (p) { return p.role === 'parent'; }).map(function (p) { return p.name; });
-    people.forEach(function (n) { notifyTopic_(topicFor_(n), '⏰ ' + r.title, 'Starts ' + lead + ', at ' + when + (where ? ' · ' + where : ''), 'alarm_clock'); });
-    r.sent = true; changed = true;
+    people.forEach(function (n) { notifyTopic_(topicFor_(n), '⏰ ' + r.title, 'Starts ' + lead + ', at ' + when + (x.where ? ' · ' + x.where : ''), 'alarm_clock'); });
   });
-  if (changed) props.setProperty('REMINDERS', JSON.stringify(all));
+}
+
+/** Scheduled jobs change the same saved lists and Sheet rows as the phones, so they take turns with the same lock.
+ *  Returns false, without running fn, if the lock stays busy for ms milliseconds. Never call it while holding the lock. */
+function withLock_(ms, fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(ms)) { Logger.log('Lamplight was busy; this job will try again next run.'); return false; }
+  try { fn(); return true; } finally { lock.releaseLock(); }
 }
 
 /* Speed: lists, bills and homework are kept ready for two minutes; any change clears them. */
@@ -1383,15 +1413,28 @@ function cleanEvery_(v) {
   return m[1] + n;
 }
 function everyOf_(b) { return cleanEvery_(b.every) || (bool_(b.repeats) ? 'm1' : ''); }
-function nextDue_(due, every) {
+function nextDue_(due, every, day) {
   const n = Number(every.slice(1));
   if (every[0] === 'w') { const d = dateFromYmd_(due); return ymd_(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * n)); }
-  let x = due; for (let i = 0; i < n; i++) x = addMonth_(x); return x;
+  // day: the day of the month it's really due, so a bill due the 31st goes back to the 31st after February
+  const p = due.split('-').map(Number), last = new Date(p[0], p[1] - 1 + n + 1, 0).getDate();
+  return ymd_(new Date(p[0], p[1] - 1 + n, Math.min(day || p[2], last)));
 }
 function nextMonthBill_(r) {
   const every = everyOf_(r); if (!every) return;
-  const nextDue = nextDue_(ymdCell_(r.due), every);
-  const exists = rows_('Bills').some(function (b) { return b.name === r.name && ymdCell_(b.due) === nextDue; });
+  const due = ymdCell_(r.due), all = rows_('Bills');
+  // A bill on the last day of a short month (Feb 28, Apr 30) may really be due later in the month:
+  // the earlier bills in the same series say which day.
+  let day = Number(due.slice(8, 10));
+  const p = due.split('-').map(Number);
+  if (every[0] === 'm' && day === new Date(p[0], p[1], 0).getDate()) {
+    all.forEach(function (b) {
+      const d = ymdCell_(b.due);
+      if (b.name === r.name && d < due) day = Math.max(day, Number(d.slice(8, 10)) || 0);
+    });
+  }
+  const nextDue = nextDue_(due, every, day);
+  const exists = all.some(function (b) { return b.name === r.name && ymdCell_(b.due) === nextDue; });
   if (!exists) addBill_({ name: r.name, amount: r.amount === '' ? null : r.amount, due: nextDue, autopay: bool_(r.autopay), repeats: true, every: every, grace: r.grace }, 'repeat');
 }
 function mirrorBill_(b) {
@@ -1523,7 +1566,7 @@ function morningSummary(dryRun) {
   } catch (e) {}
   const names = CONFIG.PEOPLE.map(function (x) { return x.name; });
   const ownerOf = function (title) {
-    for (let i = 0; i < names.length; i++) if (new RegExp('^\\s*' + names[i] + '\\b', 'i').test(title)) return names[i];
+    for (let i = 0; i < names.length; i++) if (new RegExp('^\\s*' + escRe_(names[i]) + '\\b', 'i').test(title)) return names[i];
     return '';
   };
 
@@ -1540,7 +1583,7 @@ function morningSummary(dryRun) {
       return x.due && x.due.slice(0, 10) <= todayStr;
     });
     if (myTodos.length) lines.push('✅ ' + myTodos.map(function (x) {
-      const t = x.title.replace(new RegExp('^\\s*' + p.name + '\\s*[:\\-–—]?\\s*', 'i'), '');
+      const t = x.title.replace(new RegExp('^\\s*' + escRe_(p.name) + '\\s*[:\\-–—]?\\s*', 'i'), '');
       return t.charAt(0).toUpperCase() + t.slice(1) + (x.due.slice(0, 10) < todayStr ? ' (overdue)' : '');
     }).join(' · '));
 
@@ -1695,12 +1738,10 @@ function getPhotos_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('photos2');
   if (hit) return JSON.parse(hit);
-  const files = photoFolder_().getFiles(), photos = [];
-  while (files.hasNext() && photos.length < 500) {
-    const f = files.next();
-    if (/^image\//.test(f.getMimeType())) photos.push({ id: f.getId(), t: f.getDateCreated().getTime() });
-  }
-  photos.sort(function (a, b) { return b.t - a.t; });
+  // Newest first, straight from Drive, so new photos always make the 500 shown.
+  const res = Drive.Files.list({ q: "'" + photoFolder_().getId() + "' in parents and trashed = false and mimeType contains 'image/'",
+    orderBy: 'createdTime desc', pageSize: 500, fields: 'files(id,createdTime)' });
+  const photos = (res.files || []).map(function (f) { return { id: f.id, t: new Date(f.createdTime).getTime() }; });
   const out = photos.map(function (p) { return { id: p.id, t: p.t }; });     // t: when it was added, so newer photos show more often
   try { cache.put('photos2', JSON.stringify(out), CONFIG.PHOTO_CACHE_SECONDS); } catch (e) {}
   return out;
@@ -1762,7 +1803,6 @@ function routeFamilyEvents() {
   });
   if (moved) CacheService.getScriptCache().remove('board');
   Logger.log('Moved ' + moved + ' event' + (moved === 1 ? '' : 's') + ' to a person\'s calendar.');
-  try { makeCelebrationsYearly(); } catch (e) { Logger.log('Yearly check skipped: ' + e); }
   return moved;
 }
 
@@ -1844,16 +1884,19 @@ function processForwardsLocked_() {
   const firstRun = !props.getProperty('FWD_SEEN');
   const seen = JSON.parse(props.getProperty('FWD_SEEN') || '{}');
   const threads = GmailApp.search('to:' + plus + ' newer_than:14d', 0, 30);
-  let added = 0;
+  let added = 0, unsaved = false;
+  // Saved after every email, so if Google stops a long run partway, the next run doesn't add those emails again.
+  const saveSeen = function () { if (unsaved) { props.setProperty('FWD_SEEN', JSON.stringify(seen)); unsaved = false; } };
 
   threads.forEach(function (th) {
     // Baseline: when this version first runs, anything already labeled was handled by the older version.
     const wasHandled = firstRun && th.getLabels().some(function (l) { return /^Lamplight\/(Added|Skipped)$/.test(l.getName()); });
     th.getMessages().forEach(function (raw) {
+      saveSeen();
       const id = raw.getId();
       if (seen[id]) return;
       if (String(raw.getTo() + ',' + raw.getCc()).toLowerCase().indexOf(plus) < 0) return;   // not one sent to +add
-      seen[id] = Date.now();
+      seen[id] = Date.now(); unsaved = true;
       if (wasHandled) return;
       const from = (raw.getFrom().match(/<([^>]+)>/) || [null, raw.getFrom()])[1].toLowerCase().trim();
       if (allowed.length && allowed.indexOf(from) < 0) { th.addLabel(skipped); return; }   // not one of us: ignore quietly
@@ -1889,6 +1932,7 @@ function processForwardsLocked_() {
         Logger.log('Could not add from "' + msg.getSubject() + '": ' + err);
       }
     });
+    saveSeen();
   });
 
   const cutoff = Date.now() - 30 * 86400000;
@@ -2292,21 +2336,29 @@ function undoAdd_(t) {
 /** Every 15 minutes: send reminders that were held for quiet hours. */
 function sendPending() {
   const props = PropertiesService.getScriptProperties();
-  const q = JSON.parse(props.getProperty('PENDING') || '[]');
-  if (!q.length) return;
-  const now = Date.now(), keep = [];
-  q.forEach(function (n) { if (n.at > now) return keep.push(n); if (n.topic) notifyTopic_(n.topic, n.title, n.body, 'books'); else notify_(n.title, n.body); });
-  props.setProperty('PENDING', JSON.stringify(keep));
+  if (!JSON.parse(props.getProperty('PENDING') || '[]').length) return;
+  // Take the due ones off the list under the lock (a phone may be adding one right now), then send them.
+  const due = [];
+  withLock_(30000, function () {
+    const q = JSON.parse(props.getProperty('PENDING') || '[]'), now = Date.now(), keep = [];
+    q.forEach(function (n) { (n.at > now ? keep : due).push(n); });
+    if (due.length) props.setProperty('PENDING', JSON.stringify(keep));
+  });
+  due.forEach(function (n) { if (n.topic) notifyTopic_(n.topic, n.title, n.body, 'books'); else notify_(n.title, n.body); });
 }
 
-/** Early each morning: autopay bills that came due are marked paid, and repeating bills roll to next month. */
+/** Early each morning: autopay bills that came due are marked paid, repeating bills roll to next month,
+ *  and new birthdays and anniversaries are made to repeat every year. */
 function dailyJobs() {
-  clearDataCache_();
   const today = ymd_(new Date());
-  rows_('Bills').forEach(function (b) {
-    if (!bool_(b.paid) && bool_(b.autopay) && ymdCell_(b.due) < today) setBillPaid_(b.id, true);
+  withLock_(120000, function () {
+    rows_('Bills').forEach(function (b) {
+      if (!bool_(b.paid) && bool_(b.autopay) && ymdCell_(b.due) < today) setBillPaid_(b.id, true);
+    });
+    saveTimers_(getTimers_());
   });
-  saveTimers_(getTimers_());
+  clearDataCache_();
+  try { makeCelebrationsYearly(); } catch (e) { Logger.log('Yearly check skipped: ' + e); }
 }
 
 /** 7 pm: one quiet nudge to the student about tomorrow's homework. */
@@ -2351,10 +2403,12 @@ const SHEETS = {
   Notes: ['id', 'text', 'by', 'created', 'pinned', 'gone'],
   Rewards: ['id', 'title', 'stars', 'kind', 'kid', 'gone', 'mystery']
 };
+let SS_ = null;                                                  // opened once per request or job
 function ss_() {
+  if (SS_) return SS_;
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw new Error('Run setup() first.');
-  return SpreadsheetApp.openById(id);
+  return (SS_ = SpreadsheetApp.openById(id));
 }
 function sheet_(name) {
   let sh = ss_().getSheetByName(name);
@@ -2372,9 +2426,9 @@ function sheet_(name) {
 function rows_(name) {
   const v = sheet_(name).getDataRange().getValues();
   const head = v.shift() || [];
-  return v.filter(function (r) { return r[0] !== ''; }).map(function (r, i) {
+  return v.map(function (r, i) {                              // numbered before blank rows are skipped, so _row is the real row
     const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o;
-  });
+  }).filter(function (o, i) { return v[i][0] !== ''; });
 }
 function find_(name, id) { return rows_(name).filter(function (r) { return String(r.id) === String(id); })[0] || null; }
 function append_(name, obj) {
@@ -2395,11 +2449,6 @@ function ymd_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-MM-dd'); }
 function ymdCell_(v) { return v instanceof Date ? ymd_(v) : String(v || '').slice(0, 10); }
 function ymdOk_(s) { s = String(s || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
 function dateFromYmd_(s) { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
-function addMonth_(s) {
-  const p = s.split('-').map(Number), d = new Date(p[0], p[1], p[2]);   // month index p[1] = next month
-  if (d.getDate() !== p[2]) d.setDate(0);                                // Jan 31 -> Feb 28
-  return ymd_(d);
-}
 function niceDue_(s) {
   const d = dateFromYmd_(s), diff = Math.round((d - startOfToday_()) / 86400000);
   if (diff === 0) return 'today';
