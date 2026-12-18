@@ -1,0 +1,65 @@
+# Lamplight — a family almanac
+
+A free family organizer: a kitchen board for a wall tablet (`index.html`) and a phone app for each person (`phone.html`), backed by a Google Apps Script web app on a dedicated family Google account. Site: **https://coonfamilycalander-gif.github.io/Lamplight/**. Built for our family first, then shared free with other families (each runs their own backend).
+
+## Non-negotiables
+- **Free only.** No subscriptions, paid APIs, or AI services. Notifications use ntfy; search is optional.
+- **The family's data stays in the family's Google account.** The GitHub repo is public.
+- **The repo's `Code.gs` is the blank template** (sample family: Dad, Mom, Sam). **Never commit a filled-in family section**: real calendar IDs, email addresses, the web app URL, keys or ntfy topics. Our real backend lives only in the Apps Script editor.
+- **Verse of the day stays KJV** (`verse-of-the-day.json`), for every family.
+- Chore stars and rewards are optional per family (`CHORE_STARS`). New family-specific features get a `CONFIG` switch.
+
+## Layout
+| Path | Where it runs | What it is |
+|---|---|---|
+| `index.html` | GitHub Pages | The kitchen board (~4,500 lines) |
+| `phone.html` | GitHub Pages | The phone app (~3,100 lines) |
+| `sw.js` | GitHub Pages | `CACHE = 'lamplight-vNN'`, network-first for own files, cache-first for fonts |
+| `manifest.json`, `phone-manifest.json`, icons | GitHub Pages | Two installable apps |
+| `recipes.json` | GitHub Pages | Starter recipes |
+| `verse-of-the-day.json` (+ `.txt`) | GitHub Pages | 365 KJV verses |
+| `Code.gs` | **Apps Script only** | Backend template (~2,800 lines) |
+| `appsscript.json` | **Apps Script only** | Time zone, advanced services (Tasks v1, Drive v3), web app settings |
+| `README.md` | — | The full setup guide for families. Keep it in step with the code |
+| tablet setup PDF | — | Cozyla + Fully Kiosk guide |
+
+Note: the README's file table says the backend files sit in `apps-script/`, but they're at the repo root. Fix one or the other when next touching the README.
+
+## Backend (Code.gs)
+- **Chris edits in the browser editor, not clasp.** Claude can't deploy Apps Script. When backend code changes:
+  1. Update `Code.gs` here (the template, family section blank).
+  2. Give Chris the **complete** `Code.gs` to paste, and remind him to **keep his family section** (`CONFIG`'s top part) when pasting.
+  3. List anything he must do by hand: run `authorize` (new scopes), run `updateTriggers` (new scheduled jobs), then **Deploy → Manage deployments → pencil → New version**. Saving alone doesn't take effect, and a new deployment changes the URL.
+- `CONFIG` at the top: `PEOPLE` (name + `parent`/`child`), `CALENDARS`, `FORWARD_FROM`, then optional settings (countdowns, bills calendar, photo folder, data sheet, quiet hours, morning summary, task lists, chore stars, star goal…). Add new options to the optional part with a safe default, so an existing family's pasted section keeps working.
+- **Auth is per-person keys**, not one shared token. Each link carries `api=` (the /exec URL) and `key=`; `whoIs_(key)` maps a key (stored in Script Properties `KEYS`) to a person with a role: `board`, `parent`, or `student`. `printLinks` prints everyone's links.
+- **`child` means `student`.** Families write `child` (or `kid`) in `PEOPLE`; a top-level line in Code.gs rewrites it to `student` when the script loads, and all permission checks use `student`. Keep that line, and always check for `student` in code.
+- **Permissions**: `doGet` serves reads; `doPost` actions are gated by the **`PERMS`** table (action → allowed roles). Every new action needs a `PERMS` entry. Bills are parent/board only, and students never see the Bills calendar. Keep it that way.
+- Responses are JSON via `json_()`: `{ ok: true, … }` or `{ ok: false, error }`. Errors are caught, never thrown to the page.
+- Reads are cached with `cached_()` (e.g. lists for 120 s); call `clearDataCache_()` after writes that change them.
+- Data lives in Google Calendar, Google Tasks, a Drive photo folder, the **Lamplight Data** sheet (bills, homework…) and Script Properties (reminders, task owners). Gmail labels `Lamplight/Added` and `Lamplight/Skipped` record forwarded-email handling.
+- Scheduled jobs: morning summary (7 am, one note per person, only when there's something), homework reminders (respect `QUIET`), reminders, birthday/anniversary repeats. Each one is installed by `updateTriggers`.
+- **Bills by paycheck**: `getPay_`, `payDatesIn_`, `payWeek_` plan bills payday to payday. Our two paychecks are biweekly on opposite weeks. Don't simplify the pay logic to one pay schedule.
+
+## Front end
+- `localStorage` keys start with `fb.` (board) and `fbp.` (phone), e.g. `fbp.api`, `fbp.key`. A board with no `api`/`key` shows the sample family on purpose.
+- The board runs all day on a wall tablet in Fully Kiosk: watch memory and timers, avoid anything that grows without bound, and keep it readable from across a kitchen.
+- On phones an update takes two opens (first fetches, second uses it). That's expected.
+
+## Releases
+1. Raise `CACHE` in `sw.js` whenever any site file changes, and add new site files to `SHELL`.
+2. If the backend changed, give Chris the full `Code.gs` and the hand steps above.
+3. Update the README's setup steps and troubleshooting table if behavior or setup changed.
+4. Check the board at tablet size and the phone page at phone size.
+
+## Lamplight Budget
+The bills feature is being spun off as **Lamplight Budget**, a standalone paycheck-week bill planner (family and friends first, maybe public later). Until it has its own repo, keep the bills code here self-contained (`billsForDisplay_`, `addBill_`, pay helpers) so it can be lifted out cleanly.
+
+## Chris's standing rules
+1. **Never make me splice code.** In Claude Code, edit the files in place yourself. When I have to paste code somewhere by hand (the Apps Script editor, a chat answer), give me the complete updated file. No snippets, no "find X and replace with Y". Hand-splicing causes syntax errors.
+2. **HTML lessons and decks are delivered as a single downloadable `.html` file**, not a hosted link.
+3. **KJV only.** Scripture text is always the King James Version, verbatim. Never paraphrase it, modernize it, or substitute another translation, and never "correct" its spelling or archaic forms.
+4. **No paid services or subscriptions** unless I ask for them. Prefer free tiers: GitHub Pages, Firebase free tier, Cloudflare R2, Google Apps Script.
+5. **Ask before anything destructive or public**: force pushes, deleting files or branches, overwriting a Firebase database, or changing a live domain.
+6. **Smallest change that fully solves it.** Don't refactor, rename, or restyle code I didn't ask about.
+7. **Never commit secrets.** API keys, service-account JSON, and tokens go in local, untracked config.
+8. **Ask before installing any skill or plugin.** When find-skills (or anything else) turns up a skill, show me its source, install count, and what its SKILL.md and any scripts do, then wait for my yes. Never install with `-y` on your own.
