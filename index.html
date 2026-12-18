@@ -1843,7 +1843,8 @@ const Sky = (() => {
 
   let timer = null;
   function loop(){
-    if (document.visibilityState === "visible") draw();
+    const covered = document.body.classList.contains("photo-mode") && !document.body.classList.contains("clock-turn");   // a photo fills the screen
+    if (document.visibilityState === "visible" && !covered) draw();
     timer = setTimeout(loop, reduce ? 60000 : 100);   // about 10 frames a second: smooth drift, light on the battery
   }
   addEventListener("resize", () => { resize(); draw(); });
@@ -2721,6 +2722,14 @@ addEventListener("error", () => {
   if (boardErrors.length >= 5) selfReload("repeated errors");
 });
 addEventListener("online", () => { if (offline) loadBoard(true); });
+/* After a day or two the tablet's web view can run out of graphics memory and show only white. A page reload
+   doesn't clear that, but restarting the Fully app does, so the board restarts Fully once a night, between
+   3 and 4 am, when it has been running at least 6 hours. Needs Fully's "Enable JavaScript Interface" (already
+   on for the Apps button). In a normal browser nothing happens. */
+setInterval(() => {
+  if (DEMO || new Date().getHours() !== 3 || Date.now() - boardStarted < 6 * 3600000) return;
+  try{ if (window.fully && typeof fully.restartApp === "function") fully.restartApp(); }catch(e){}
+}, 5 * 60000);
 
 /* ===================== Clock and screensaver ===================== */
 function clockHTML(d){
@@ -3979,6 +3988,8 @@ async function showNextPhoto(){
   next.innerHTML = html; void next.offsetWidth;
   next.classList.add("on"); prev.classList.remove("on");
   slideFlip = 1 - slideFlip;
+  // Once the old photo has faded out, let it go, so only one full-size photo is held in the tablet's memory.
+  setTimeout(() => { if (!prev.classList.contains("on")) prev.innerHTML = ""; }, 2500);
 }
 function startPhotos(){
   if (!usePhotos()) return;
@@ -3991,6 +4002,7 @@ function startPhotos(){
 function stopPhotos(){
   clearInterval(photoTimer); photoTimer = null;
   document.body.classList.remove("photo-mode", "clock-turn");
+  setTimeout(() => { if (!photoTimer) document.querySelectorAll(".slide").forEach(s => { s.classList.remove("on"); s.innerHTML = ""; }); }, 2000);
 }
 
 /* ===================== Month view ===================== */
