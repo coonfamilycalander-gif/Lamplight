@@ -716,7 +716,8 @@ body.photo-mode .photos{ display:block; position:absolute; inset:0; background:#
 body.photo-mode .amb-corner{ display:block; }
 .slide{ position:absolute; inset:0; opacity:0; transition:opacity 1.6s ease; }
 .slide.on{ opacity:1; }
-.slide .bg{ position:absolute; inset:-60px; background-size:cover; background-position:center; filter:blur(40px) brightness(.55) saturate(1.1); }
+/* Plain gradient behind tall photos: a blurred copy of the photo cost the tablet a lot of graphics memory */
+.slide .bg{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, #2B3548 0%, #151B27 55%, #0A0D14 100%); }
 .slide .fg{ position:absolute; inset:0; }
 .slide .fg.pair{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .slide img{ width:100%; height:100%; display:block; }
@@ -3989,9 +3990,9 @@ async function showNextPhoto(){
     a = await loadImg(p.src);
   }
   if (!a) return;
-  // Tall photos show whole, one at a time, over a soft blurred copy of themselves. Wide photos fill the screen.
+  // Tall photos show whole, one at a time, over a soft dark gradient. Wide photos fill the screen.
   const html = isPortrait(a)
-    ? `<div class="bg" style="background-image:url('${a.src}')"></div><div class="fg"><img class="contain" src="${a.src}" alt=""></div>`
+    ? `<div class="bg"></div><div class="fg"><img class="contain" src="${a.src}" alt=""></div>`
     : `<div class="fg"><img class="cover" src="${a.src}" alt=""></div>`;
   const slides = document.querySelectorAll(".slide");
   const next = slides[slideFlip], prev = slides[1 - slideFlip];
