@@ -1,0 +1,8 @@
+/* Lamplight's two fonts, kept with the site so the board never depends on
+   downloading them (SIL Open Font License; see the OFL files here).
+   Literata: serif for headings, clock and verse. Atkinson Hyperlegible: everything else. */
+@font-face{ font-family:'Literata'; font-style:normal; font-weight:400 700; font-display:swap; src:url(literata.woff2) format('woff2'); }
+@font-face{ font-family:'Literata'; font-style:italic; font-weight:400 600; font-display:swap; src:url(literata-italic.woff2) format('woff2'); }
+@font-face{ font-family:'Atkinson Hyperlegible'; font-style:normal; font-weight:400; font-display:swap; src:url(atkinson-400.woff2) format('woff2'); }
+@font-face{ font-family:'Atkinson Hyperlegible'; font-style:normal; font-weight:700; font-display:swap; src:url(atkinson-700.woff2) format('woff2'); }
+@font-face{ font-family:'Atkinson Hyperlegible'; font-style:italic; font-weight:400; font-display:swap; src:url(atkinson-400-italic.woff2) format('woff2'); }

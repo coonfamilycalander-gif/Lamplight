@@ -67,6 +67,7 @@ Setup takes about an hour.
 | `icon-*.png`, `apple-touch-icon.png` | GitHub Pages | App icons |
 | `recipes.json` | GitHub Pages | Starter recipes for the recipe box |
 | `verse-of-the-day.json` | GitHub Pages | The 365 verses of the day (KJV) |
+| `fonts/` | GitHub Pages | The board's two fonts (Literata, Atkinson Hyperlegible), kept with the site so they always load |
 | `apps-script/Code.gs` | **Apps Script only** | The backend, with a blank family section to fill in |
 | `apps-script/appsscript.json` | **Apps Script only** | The backend's settings (time zone, Google services) |
 
@@ -281,7 +282,7 @@ without adding anything. Run **processForwards** to handle them right away inste
    - Fully's own screensaver **off** (the board has its own)
 4. If you use Fully's **URL whitelist**, include all of these or parts of the board stop working: your
    GitHub Pages address, `script.google.com`, `script.googleusercontent.com`, `api.open-meteo.com`,
-   `geocoding-api.open-meteo.com`, `fonts.googleapis.com`, `fonts.gstatic.com`, `drive.google.com`,
+   `geocoding-api.open-meteo.com`, `drive.google.com`,
    `lh3.googleusercontent.com`, `youtube.com`, `youtube-nocookie.com`, `ytimg.com`, `googlevideo.com`,
    and `cse.google.com` and `google.com` if you use search on the board.
 5. Turn on the tablet's battery charge limit (80%) if it has one, and use a modest charger.
