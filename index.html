@@ -1477,7 +1477,7 @@ const DEFAULTS = {
   place: "", lat: null, lon: null,
   units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
   showVerse: true, showCountdowns: true, showDinner: false, wakeWord: false,
-  screensaver: "both", photoSeconds: 20, clockEvery: "rand", hideAmounts: false,
+  screensaver: "both", photoSeconds: 20, clockEvery: "rand", hideAmounts: false, fullScreen: false,
   pseId: "",
   apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
   people: {},            // { calendarId: { name, color, hidden } }
@@ -3287,6 +3287,12 @@ async function keepAwake(){
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible"){ keepAwake(); loadBoard(); }
 });
+/* Full screen in Chrome, which has no full-screen menu item on some tablets: a page may only go full screen
+   on a tap, so any tap on the board enters it again (after the back gesture or a reload leaves it). */
+document.addEventListener("pointerup", () => {
+  if (!S.fullScreen || window.fully || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+}, { passive: true });
 
 let resizeT;
 window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (view === "week") renderWeek(); }, 200); });
@@ -4359,7 +4365,8 @@ function renderDisplayOptions(){
     ["Screensaver shows", "screensaver", [["both","Photos, with the clock now and then"],["photos","Photos only"],["clock","Clock and verse only"]]],
     ["Clock and verse between photos", "clockEvery", [["rand","After 5 or 6 photos, at random"],["3","After every 3"],["5","Every 5"],["10","Every 10"]]],
     ["Bill amounts on the board", "hideAmounts", [["false","Show"],["true","Hide"]]],
-    ["Each photo for", "photoSeconds", [["10","10 sec"],["20","20 sec"],["45","45 sec"]]]
+    ["Each photo for", "photoSeconds", [["10","10 sec"],["20","20 sec"],["45","45 sec"]]],
+    ["Full screen in Chrome (Fully does this itself)", "fullScreen", [["false","Off"],["true","On: tap the board"]]]
   ];
   $("sDisplay").innerHTML = rows.map(([label, key, opts]) => `<div class="seg-row"><span>${label}</span>${seg(key, opts)}</div>`).join("");
 }
