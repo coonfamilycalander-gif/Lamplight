@@ -326,7 +326,8 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
   **+** sends an ingredient to Shopping, and steps with times get timer buttons.
 - **Timers:** on the board (presets or "pasta 9 minutes" by voice) or from a phone (+ > Timer). Finished
   timers chime and turn gold.
-- **Photos:** phone app **Photos > Add photos**. They rotate on the board's screensaver.
+- **Photos:** phone app **Photos > Add photos**. They rotate on the board's screensaver
+  (the newest 500). Tap a photo and choose **Crop** to save a cropped copy, or (parents) replace the original.
 - **Verse of the day:** 365 KJV verses, one per day of the year. Turn it off in board Settings.
 - **Android back button:** closes what's open, then returns to Calendar, then asks before closing the app.
 
@@ -354,6 +355,7 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 | No notification arrives | Section 9, step 3: notifications allowed, battery Unrestricted, Instant delivery on. Test with the ntfy app closed. |
 | A forwarded email wasn't handled | Check the sender is in `FORWARD_FROM`, then run **previewForwards**. Gmail labels **Lamplight/Added** and **Lamplight/Skipped** show what happened. |
 | A photo or screenshot reads badly | Use a flat, well-lit, close photo; a screenshot reads best of all. |
+| Some photos didn't upload | Keep the phone app open until it says how many were added, then tap **Try those again** if any are left. Many phones only let you pick about 100 at a time. |
 | Search opens a new tab | Add a Search engine ID (section 12). |
 
 ## 17. Privacy and security
