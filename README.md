@@ -326,7 +326,8 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
   **+** sends an ingredient to Shopping, and steps with times get timer buttons.
 - **Timers:** on the board (presets or "pasta 9 minutes" by voice) or from a phone (+ > Timer). Finished
   timers chime and turn gold.
-- **Photos:** phone app **Photos > Add photos**. They rotate on the board's screensaver.
+- **Photos:** phone app **Photos > Add photos**. They rotate on the board's screensaver
+  (the newest 500). Tap a photo and choose **Crop** to save a cropped copy, or (parents) replace the original.
 - **Verse of the day:** 365 KJV verses, one per day of the year. Turn it off in board Settings.
 - **Android back button:** closes what's open, then returns to Calendar, then asks before closing the app.
 
