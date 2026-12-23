@@ -3933,38 +3933,41 @@ function openBillB(b){
 }
 
 /* ===================== Photo screensaver ===================== */
-/* Photos come up at random, with newer ones more often: a photo added today is about ten times as likely
-   as an old one, easing back to even over a couple of months. Old photos don't repeat until most of the others
-   have had a turn; new ones can come back after a run or two.
+/* Photos go in rounds, like a shuffled deck: every photo gets one turn before any comes back. Newer ones tend to
+   come early in the round. The round is saved, so a reload or restart picks up where it left off.
    In "both", the clock, weather and verse come up after a run of 5 or 6 photos (or the count set in Settings). */
-let photoPool = [], recentShown = [], slideFlip = 0, photoTimer = null, packSize = 6;
+let photoPool = [], slideFlip = 0, photoTimer = null, packSize = 6;
+let photoRound = recall("photoRound", true);                  // seen: shown this round, in order; last: the end of the round before
+if (!photoRound || !Array.isArray(photoRound.seen) || !Array.isArray(photoRound.last)) photoRound = { seen: [], last: [] };
 const driveImage = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1920`;
 async function loadPhotos(){
   if (DEMO) return;
   try{
     const data = await fetchJson(API_URL + (API_URL.includes("?") ? "&" : "?") + "action=photos&key=" + encodeURIComponent(API_KEY));
     if (!data.ok) return;
-    photoPool = (data.photos || []).map(p => ({ src: driveImage(p.id), t: Number(p.t) || 0 }));
-    const have = new Set(photoPool.map(p => p.src));
-    recentShown = recentShown.filter(s => have.has(s));
+    photoPool = (data.photos || []).map(p => ({ id: p.id, src: driveImage(p.id), t: Number(p.t) || 0 }));
+    const have = new Set(photoPool.map(p => p.id));
+    photoRound.seen = photoRound.seen.filter(id => have.has(id));      // forget photos that were taken off the board
   }catch(e){ /* keep what we had */ }
 }
-function photoWeight(p){
+function photoWeight(p){                                      // 3 when just added, easing back to 1 over a couple of months
   if (!p.t) return 1;
   const days = Math.max(0, (Date.now() - p.t) / 86400000);
-  return 1 + 9 * Math.exp(-days / 21);
+  return 1 + 2 * Math.exp(-days / 21);
 }
 function pickPhoto(){
   if (!photoPool.length) return null;
-  // An older photo waits until most of the others have had a turn; a brand-new one can come back after a run or two.
-  const memory = Math.min(60, Math.floor(photoPool.length * .6)), lastAt = {};
-  recentShown.forEach((src, i) => { lastAt[src] = i; });
-  const n = recentShown.length;
-  let pool = photoPool.filter(p => lastAt[p.src] == null || n - lastAt[p.src] > Math.max(8, Math.round(memory / photoWeight(p))));
-  if (!pool.length) pool = photoPool;
-  let r = Math.random() * pool.reduce((t, p) => t + photoWeight(p), 0);
-  for (const p of pool){ r -= photoWeight(p); if (r <= 0) return p; }
-  return pool[pool.length - 1];
+  const R = photoRound;
+  let seen = new Set(R.seen), pool = photoPool.filter(p => !seen.has(p.id));
+  if (!pool.length){                                           // everyone has had a turn: start a new round
+    R.last = R.seen.slice(-Math.floor(photoPool.length * .4)); R.seen = []; pool = photoPool;
+  }
+  const resting = new Set(R.last.slice(R.seen.length));         // shown at the end of the last round, so not again just yet
+  const rested = pool.filter(p => !resting.has(p.id)); if (rested.length) pool = rested;
+  let r = Math.random() * pool.reduce((t, p) => t + photoWeight(p), 0), pick = pool[pool.length - 1];
+  for (const p of pool){ r -= photoWeight(p); if (r <= 0){ pick = p; break; } }
+  R.seen.push(pick.id); store("photoRound", R);
+  return pick;
 }
 const newPack = () => 5 + (Math.random() < .5 ? 1 : 0);
 const usePhotos = () => (S.screensaver === "photos" || S.screensaver === "both") && photoPool.length > 0;
@@ -3988,7 +3991,6 @@ async function showNextPhoto(){
   let a = null, tries = 0;
   while (!a && tries++ < 6){
     const p = pickPhoto(); if (!p) return;
-    recentShown.push(p.src); if (recentShown.length > 200) recentShown.splice(0, recentShown.length - 200);
     a = await loadImg(p.src);
   }
   if (!a) return;
