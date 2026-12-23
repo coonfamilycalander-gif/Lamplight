@@ -355,6 +355,7 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 | No notification arrives | Section 9, step 3: notifications allowed, battery Unrestricted, Instant delivery on. Test with the ntfy app closed. |
 | A forwarded email wasn't handled | Check the sender is in `FORWARD_FROM`, then run **previewForwards**. Gmail labels **Lamplight/Added** and **Lamplight/Skipped** show what happened. |
 | A photo or screenshot reads badly | Use a flat, well-lit, close photo; a screenshot reads best of all. |
+| Some photos didn't upload | Keep the phone app open until it says how many were added, then tap **Try those again** if any are left. Many phones only let you pick about 100 at a time. |
 | Search opens a new tab | Add a Search engine ID (section 12). |
 
 ## 17. Privacy and security

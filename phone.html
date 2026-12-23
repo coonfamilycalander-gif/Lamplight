@@ -625,6 +625,8 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <div style="margin:1rem 0">
     <label class="big file-btn">Add photos<input type="file" id="photoInput" accept="image/*" multiple></label>
   </div>
+  <p class="hint" id="upStatus" aria-live="polite" hidden></p>
+  <button class="big ghost" id="upRetry" hidden style="margin-top:.6rem">Try those again</button>
   <div class="photo-tools"><div class="group" id="photoHead">Recently added</div><button id="photoSelect" hidden>Select</button></div>
   <div class="photo-grid" id="photoGrid"></div>
   <button class="big" id="photoMore" hidden style="margin-top:.8rem">Show more</button>
@@ -2332,11 +2334,11 @@ function renderPhotos(){
   $("photoGrid").style.display = photos.recent.length ? "grid" : "block";
 }
 /* Shrinks each photo to 2048 px before sending, so uploads are quick on cell data. */
-function shrink(file){
+function shrink(file, max = 2048){
   return new Promise(res => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
-      const k = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
       const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", .85));
@@ -2345,23 +2347,53 @@ function shrink(file){
     im.src = url;
   });
 }
-$("photoInput").addEventListener("change", async e => {
-  const files = [...e.target.files]; e.target.value = "";
-  if (!files.length) return;
-  const items = [];
-  for (const f of files){ const data = await shrink(f); if (data){ const p = { src: data, state: "up" }; photos.recent.unshift(p); items.push(p); } }
-  renderPhotos();
-  let ok = 0;
-  for (const p of items){
-    try{
-      if (!DEMO) await api({ action: "addPhoto", data: p.src.split(",")[1] });
-      else await new Promise(r => setTimeout(r, 900));
-      p.state = "ok"; ok++; photos.count++;
-    }catch(err){ photos.recent = photos.recent.filter(x => x !== p); }
+/* Uploads go one at a time from a line. The screen stays awake, a failed photo gets two more tries, and the
+   result stays on the page, with a button to send any that didn't make it. */
+let upLine = [], upBusy = false, upFailed = [], upLock = null;
+const upWait = ms => new Promise(r => setTimeout(r, ms));
+async function upAwake(){ try{ if (upBusy && navigator.wakeLock && document.visibilityState === "visible"){ const l = await navigator.wakeLock.request("screen"); if (upBusy) upLock = l; else l.release(); } }catch(e){ /* not every phone has it */ } }
+document.addEventListener("visibilitychange", upAwake);
+window.addEventListener("beforeunload", e => { if (upBusy) e.preventDefault(); });
+function upSay(t, retry){ $("upStatus").textContent = t; $("upStatus").hidden = !t; $("upRetry").hidden = !retry; }
+const boardPhotoCount = async () => { const d = await fetchJsonP("photoPage&from=0&n=1"); if (!d.ok || d.count == null) throw new Error("no count"); return d.count; };
+async function sendPhoto(data, had){                          // had: how many photos the board held before this one
+  if (DEMO) return upWait(900);
+  for (let n = 1; ; n++){
+    try{ return await api({ action: "addPhoto", data }); }
+    catch(err){
+      await upWait(n * 2500);
+      // The photo may have arrived even though the answer didn't, so look before sending it twice.
+      try{ if (had != null && await boardPhotoCount() > had) return; }catch(e){ /* still no connection */ }
+      if (n >= 3) throw err;
+    }
+  }
+}
+async function uploadPhotos(files){
+  upLine.push(...files); if (upBusy || !upLine.length) return;
+  upBusy = true; upFailed = []; upAwake();
+  let done = 0, ok = 0, unread = 0, had = null;
+  try{ if (!DEMO) had = await boardPhotoCount(); }catch(e){ /* only used to avoid doubles */ }
+  while (upLine.length){
+    const f = upLine.shift(); done++;
+    upSay(`Adding ${done} of ${done + upLine.length}. Keep Lamplight open until it’s done.`);
+    const data = await shrink(f), small = data && await shrink(f, 400);      // the page keeps only a small copy
+    if (!data){ unread++; continue; }
+    const p = { src: small || data, state: "up" }; photos.recent.unshift(p); renderPhotos();
+    try{ await sendPhoto(data.split(",")[1], had); p.state = "ok"; ok++; photos.count++; if (had != null) had++; }
+    catch(err){ photos.recent = photos.recent.filter(x => x !== p); upFailed.push(f); }
     renderPhotos();
   }
-  toast(ok === items.length ? `${ok} photo${ok === 1 ? "" : "s"} added. They’ll show on the board soon.` : `${items.length - ok} photo${items.length - ok === 1 ? "" : "s"} didn’t upload. Try again.`);
-});
+  upBusy = false; if (upLock){ upLock.release().catch(() => {}); upLock = null; }
+  const many = n => `${n} photo${n === 1 ? "" : "s"}`;
+  upSay([`${ok} of ${many(done)} added.`, upFailed.length ? `${many(upFailed.length)} didn’t upload.` : "",
+    unread ? `This phone couldn’t open ${many(unread)}. Try a screenshot of ${unread === 1 ? "it" : "each one"}, or add ${unread === 1 ? "it" : "them"} from another device.` : ""].filter(Boolean).join(" "), upFailed.length);
+  if (!DEMO && ok) try{                                         // the board's own list, so new photos can be opened and cropped right away
+    const d = await fetchJsonP(`photoPage&from=0&n=${Math.min(120, Math.max(60, photos.recent.length))}`);
+    if (d.ok && !upBusy && d.count >= Math.min(500, photos.count)){ photos.recent = d.photos; photos.count = d.count; renderPhotos(); }
+  }catch(e){ /* the next refresh gets it */ }
+}
+$("photoInput").addEventListener("change", e => { const files = [...e.target.files]; e.target.value = ""; uploadPhotos(files); });
+$("upRetry").addEventListener("click", () => uploadPhotos(upFailed));
 
 /* ---------- Crop a photo: drag a corner or the box, then save a copy or replace the original ---------- */
 /* The box is kept as fractions of the photo (0 to 1), so it holds its place if the phone is turned. */
