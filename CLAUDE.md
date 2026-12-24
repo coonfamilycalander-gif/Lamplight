@@ -42,7 +42,7 @@ Note: the README's file table says the backend files sit in `apps-script/`, but 
 
 ## Front end
 - `localStorage` keys start with `fb.` (board) and `fbp.` (phone), e.g. `fbp.api`, `fbp.key`. A board with no `api`/`key` shows the sample family on purpose.
-- The board runs all day on a wall tablet in Fully Kiosk: watch memory and timers, avoid anything that grows without bound, and keep it readable from across a kitchen.
+- The board runs all day on a wall tablet, now in Chrome full screen (Settings > Full screen in Chrome; Fully Kiosk's web view went white after a few hours on our Cozyla, and squeezed text with hardware acceleration off): watch memory and timers, avoid anything that grows without bound, and keep it readable from across a kitchen.
 - On phones an update takes two opens (first fetches, second uses it). That's expected.
 
 ## Releases

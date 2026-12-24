@@ -145,6 +145,15 @@ input:focus{ outline:none; border-color:var(--gold); }
 .photo-tools{ display:flex; gap:.5rem; align-items:center; margin:.2rem 0 .5rem; }
 .photo-tools .group{ margin:0; flex:1; }
 .photo-tools button{ min-height:40px; padding:.3rem .9rem; border-radius:12px; font-weight:700; background:var(--card); color:var(--ink); }
+.crop-wrap{ text-align:center; margin:.6rem 0; }
+.crop-stage{ position:relative; display:inline-block; max-width:100%; overflow:hidden; border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; vertical-align:top; }
+.crop-stage img{ display:block; max-width:100%; max-height:calc(100vh - 21rem); pointer-events:none; }
+.crop-box{ position:absolute; border:2px solid #fff; box-shadow:0 0 0 9999px rgba(0,0,0,.58); cursor:move; }
+.crop-box i{ position:absolute; width:1.4rem; height:1.4rem; border:0 solid #fff; }
+.crop-box i:nth-child(1){ left:-2px; top:-2px; border-width:5px 0 0 5px; }
+.crop-box i:nth-child(2){ right:-2px; top:-2px; border-width:5px 5px 0 0; }
+.crop-box i:nth-child(3){ left:-2px; bottom:-2px; border-width:0 0 5px 5px; }
+.crop-box i:nth-child(4){ right:-2px; bottom:-2px; border-width:0 5px 5px 0; }
 .photo-del{ position:sticky; bottom:5.2rem; margin-top:.8rem; z-index:5; }
 .file-btn{ position:relative; overflow:hidden; display:grid; place-items:center; }
 .file-btn input{ position:absolute; inset:0; opacity:0; cursor:pointer; }
@@ -616,6 +625,8 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <div style="margin:1rem 0">
     <label class="big file-btn">Add photos<input type="file" id="photoInput" accept="image/*" multiple></label>
   </div>
+  <p class="hint" id="upStatus" aria-live="polite" hidden></p>
+  <button class="big ghost" id="upRetry" hidden style="margin-top:.6rem">Try those again</button>
   <div class="photo-tools"><div class="group" id="photoHead">Recently added</div><button id="photoSelect" hidden>Select</button></div>
   <div class="photo-grid" id="photoGrid"></div>
   <button class="big" id="photoMore" hidden style="margin-top:.8rem">Show more</button>
@@ -685,6 +696,20 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <p class="err" id="miniErr" aria-live="polite"></p>
   <div class="bar" id="miniBar"><button class="big dark" id="miniSave">Save</button></div>
   <button class="link danger" id="miniDelete" style="margin:.6rem auto 0;display:block">Delete</button>
+</section>
+
+<!-- Crop a photo -->
+<section class="sheet" id="cropSheet" hidden aria-labelledby="cropH">
+  <div class="sheet-top"><h2 id="cropH">Crop</h2><button class="link" id="cropClose">Cancel</button></div>
+  <div class="chips" id="cropShape">
+    <button type="button" data-r="0" aria-pressed="true">Any shape</button>
+    <button type="button" data-r="1.7778" aria-pressed="false">Wide</button>
+    <button type="button" data-r="1" aria-pressed="false">Square</button>
+  </div>
+  <div class="crop-wrap"><div class="crop-stage" id="cropStage" hidden><img id="cropImg" alt="Photo to crop"><div class="crop-box" id="cropBox"><i></i><i></i><i></i><i></i></div></div></div>
+  <p class="hint" id="cropHint" style="text-align:center"></p>
+  <p class="err" id="cropErr" aria-live="polite"></p>
+  <div class="bar"><button class="big dark" id="cropSave">Save as a new photo</button><button class="big ghost" id="cropReplace" style="margin-top:.5rem;background:var(--card)">Replace the original</button></div>
 </section>
 
 <section class="sheet" id="evSheet" hidden aria-labelledby="evH">
@@ -1597,6 +1622,7 @@ $("photoGrid").addEventListener("click", e => {
   if (photoPicking){ const id = c.dataset.photo; photoPicked.has(id) ? photoPicked.delete(id) : photoPicked.add(id); renderPhotos(); return; }
   const p = photos.recent.find(x => String(x.id) === c.dataset.photo); if (!p) return;
   openMini({ title: "Photo", fields: [{ type: "img", src: p.src }, isParent() ? null : { type: "note", html: "Ask a parent to remove a photo." }].filter(Boolean),
+    saveLabel: "Crop", onSave: async () => { openCrop(p); return false; },
     onDelete: isParent() ? async () => { photos.recent = photos.recent.filter(x => x !== p); photos.count--; renderPhotos();
       if (!DEMO) await api({ action: "photoDelete", id: p.id }); toast("Photo removed from the board."); } : null,
     deleteLabel: "Remove from the board", confirm: "Remove this photo from the board’s screensaver?" });
@@ -2308,11 +2334,11 @@ function renderPhotos(){
   $("photoGrid").style.display = photos.recent.length ? "grid" : "block";
 }
 /* Shrinks each photo to 2048 px before sending, so uploads are quick on cell data. */
-function shrink(file){
+function shrink(file, max = 2048){
   return new Promise(res => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
-      const k = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
       const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", .85));
@@ -2321,23 +2347,131 @@ function shrink(file){
     im.src = url;
   });
 }
-$("photoInput").addEventListener("change", async e => {
-  const files = [...e.target.files]; e.target.value = "";
-  if (!files.length) return;
-  const items = [];
-  for (const f of files){ const data = await shrink(f); if (data){ const p = { src: data, state: "up" }; photos.recent.unshift(p); items.push(p); } }
-  renderPhotos();
-  let ok = 0;
-  for (const p of items){
-    try{
-      if (!DEMO) await api({ action: "addPhoto", data: p.src.split(",")[1] });
-      else await new Promise(r => setTimeout(r, 900));
-      p.state = "ok"; ok++; photos.count++;
-    }catch(err){ photos.recent = photos.recent.filter(x => x !== p); }
+/* Uploads go one at a time from a line. The screen stays awake, a failed photo gets two more tries, and the
+   result stays on the page, with a button to send any that didn't make it. */
+let upLine = [], upBusy = false, upFailed = [], upLock = null;
+const upWait = ms => new Promise(r => setTimeout(r, ms));
+async function upAwake(){ try{ if (upBusy && navigator.wakeLock && document.visibilityState === "visible"){ const l = await navigator.wakeLock.request("screen"); if (upBusy) upLock = l; else l.release(); } }catch(e){ /* not every phone has it */ } }
+document.addEventListener("visibilitychange", upAwake);
+window.addEventListener("beforeunload", e => { if (upBusy) e.preventDefault(); });
+function upSay(t, retry){ $("upStatus").textContent = t; $("upStatus").hidden = !t; $("upRetry").hidden = !retry; }
+const boardPhotoCount = async () => { const d = await fetchJsonP("photoPage&from=0&n=1"); if (!d.ok || d.count == null) throw new Error("no count"); return d.count; };
+async function sendPhoto(data, had){                          // had: how many photos the board held before this one
+  if (DEMO) return upWait(900);
+  for (let n = 1; ; n++){
+    try{ return await api({ action: "addPhoto", data }); }
+    catch(err){
+      await upWait(n * 2500);
+      // The photo may have arrived even though the answer didn't, so look before sending it twice.
+      try{ if (had != null && await boardPhotoCount() > had) return; }catch(e){ /* still no connection */ }
+      if (n >= 3) throw err;
+    }
+  }
+}
+async function uploadPhotos(files){
+  upLine.push(...files); if (upBusy || !upLine.length) return;
+  upBusy = true; upFailed = []; upAwake();
+  let done = 0, ok = 0, unread = 0, had = null;
+  try{ if (!DEMO) had = await boardPhotoCount(); }catch(e){ /* only used to avoid doubles */ }
+  while (upLine.length){
+    const f = upLine.shift(); done++;
+    upSay(`Adding ${done} of ${done + upLine.length}. Keep Lamplight open until it’s done.`);
+    const data = await shrink(f), small = data && await shrink(f, 400);      // the page keeps only a small copy
+    if (!data){ unread++; continue; }
+    const p = { src: small || data, state: "up" }; photos.recent.unshift(p); renderPhotos();
+    try{ await sendPhoto(data.split(",")[1], had); p.state = "ok"; ok++; photos.count++; if (had != null) had++; }
+    catch(err){ photos.recent = photos.recent.filter(x => x !== p); upFailed.push(f); }
     renderPhotos();
   }
-  toast(ok === items.length ? `${ok} photo${ok === 1 ? "" : "s"} added. They’ll show on the board soon.` : `${items.length - ok} photo${items.length - ok === 1 ? "" : "s"} didn’t upload. Try again.`);
+  upBusy = false; if (upLock){ upLock.release().catch(() => {}); upLock = null; }
+  const many = n => `${n} photo${n === 1 ? "" : "s"}`;
+  upSay([`${ok} of ${many(done)} added.`, upFailed.length ? `${many(upFailed.length)} didn’t upload.` : "",
+    unread ? `This phone couldn’t open ${many(unread)}. Try a screenshot of ${unread === 1 ? "it" : "each one"}, or add ${unread === 1 ? "it" : "them"} from another device.` : ""].filter(Boolean).join(" "), upFailed.length);
+  if (!DEMO && ok) try{                                         // the board's own list, so new photos can be opened and cropped right away
+    const d = await fetchJsonP(`photoPage&from=0&n=${Math.min(120, Math.max(60, photos.recent.length))}`);
+    if (d.ok && !upBusy && d.count >= Math.min(500, photos.count)){ photos.recent = d.photos; photos.count = d.count; renderPhotos(); }
+  }catch(e){ /* the next refresh gets it */ }
+}
+$("photoInput").addEventListener("change", e => { const files = [...e.target.files]; e.target.value = ""; uploadPhotos(files); });
+$("upRetry").addEventListener("click", () => uploadPhotos(upFailed));
+
+/* ---------- Crop a photo: drag a corner or the box, then save a copy or replace the original ---------- */
+/* The box is kept as fractions of the photo (0 to 1), so it holds its place if the phone is turned. */
+let cropPhoto = null, cropR = 0, cropB = null, cropDrag = null;
+const cropButtons = on => { $("cropSave").disabled = $("cropReplace").disabled = !on; };
+function openCrop(p){
+  cropPhoto = p; cropR = 0; cropDrag = null; pressCropShape();
+  $("cropStage").hidden = true; $("cropErr").textContent = ""; $("cropHint").textContent = "Opening the photo…";
+  $("cropReplace").hidden = !isParent(); cropButtons(false);
+  const im = $("cropImg");
+  im.crossOrigin = "anonymous";                              // lets the page save what it draws from Google's copy
+  im.onload = () => { $("cropStage").hidden = false; $("cropHint").textContent = "Drag a corner to size it. Drag the middle to move it."; fitCrop(); cropButtons(true); };
+  im.onerror = () => { $("cropHint").textContent = ""; $("cropErr").textContent = "Couldn’t open that photo. Check the connection and try again."; };
+  im.src = DEMO ? p.src : `https://lh3.googleusercontent.com/d/${encodeURIComponent(p.id)}=s2048`;
+  $("cropSheet").hidden = false; $("cropSheet").scrollTop = 0;
+}
+function pressCropShape(){ $("cropShape").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.r) === cropR))); }
+/* A chosen shape, as height per width in fractions of this photo */
+const cropK = () => $("cropImg").naturalWidth / $("cropImg").naturalHeight / cropR;
+function fitCrop(){
+  let w = .9, h = .9;
+  if (cropR){ h = w * cropK(); if (h > .9){ h = .9; w = h / cropK(); } }
+  cropB = { x: (1 - w) / 2, y: (1 - h) / 2, w, h }; drawCrop();
+}
+function drawCrop(){ const s = $("cropBox").style; s.left = cropB.x * 100 + "%"; s.top = cropB.y * 100 + "%"; s.width = cropB.w * 100 + "%"; s.height = cropB.h * 100 + "%"; }
+$("cropShape").addEventListener("click", e => {
+  const b = e.target.closest("[data-r]"); if (!b) return;
+  cropR = Number(b.dataset.r); pressCropShape(); if (!$("cropStage").hidden) fitCrop();
 });
+$("cropStage").addEventListener("pointerdown", e => {
+  if (cropDrag || $("cropSave").disabled) return;
+  const r = $("cropStage").getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, b = cropB;
+  const near = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => ({ cx, cy, d: Math.hypot(px - (b.x + cx * b.w) * r.width, py - (b.y + cy * b.h) * r.height) })).sort((m, n) => m.d - n.d)[0];
+  const inside = px > b.x * r.width && px < (b.x + b.w) * r.width && py > b.y * r.height && py < (b.y + b.h) * r.height;
+  if (near.d > 40 && !inside) return;
+  cropDrag = { id: e.pointerId, corner: near.d <= 40 ? near : null, x: e.clientX, y: e.clientY, b: { ...b }, r };
+  $("cropStage").setPointerCapture(e.pointerId); e.preventDefault();
+});
+$("cropStage").addEventListener("pointermove", e => {
+  const g = cropDrag; if (!g || e.pointerId !== g.id) return;
+  const dx = (e.clientX - g.x) / g.r.width, dy = (e.clientY - g.y) / g.r.height, b = g.b, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (!g.corner) cropB = { ...b, x: clamp(b.x + dx, 0, 1 - b.w), y: clamp(b.y + dy, 0, 1 - b.h) };
+  else {
+    const { cx, cy } = g.corner, maxW = cx ? 1 - b.x : b.x + b.w, maxH = cy ? 1 - b.y : b.y + b.h;      // the opposite corner stays put
+    const minW = Math.min(maxW, 48 / g.r.width), minH = Math.min(maxH, 48 / g.r.height);
+    let w = clamp(b.w + (cx ? dx : -dx), minW, maxW), h = clamp(b.h + (cy ? dy : -dy), minH, maxH);
+    if (cropR){ const k = cropK(); w = Math.min(Math.max(w, h / k), maxW, maxH / k); h = w * k; }
+    cropB = { x: cx ? b.x : b.x + b.w - w, y: cy ? b.y : b.y + b.h - h, w, h };
+  }
+  drawCrop();
+});
+["pointerup", "pointercancel"].forEach(t => $("cropStage").addEventListener(t, e => { if (cropDrag && cropDrag.id === e.pointerId) cropDrag = null; }));
+$("cropClose").addEventListener("click", () => { $("cropSheet").hidden = true; });
+async function saveCrop(replace){
+  const p = cropPhoto, im = $("cropImg"), b = cropB, btn = $(replace ? "cropReplace" : "cropSave"), label = btn.textContent;
+  if (replace && !confirm("Replace the original with this crop? The original goes to the family Drive’s trash, where it can be restored for 30 days.")) return;
+  cropButtons(false); btn.textContent = "Saving…"; $("cropErr").textContent = "";
+  try{
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(b.w * im.naturalWidth)); c.height = Math.max(1, Math.round(b.h * im.naturalHeight));
+    c.getContext("2d").drawImage(im, b.x * im.naturalWidth, b.y * im.naturalHeight, b.w * im.naturalWidth, b.h * im.naturalHeight, 0, 0, c.width, c.height);
+    const data = c.toDataURL("image/jpeg", .9);
+    if (!DEMO) await api({ action: "addPhoto", data: data.split(",")[1] });
+    photos.recent.unshift({ src: data, state: "ok" }); photos.count++;
+    let msg = "Cropped photo saved. The original is still there too.";
+    if (replace){                                            // the original only goes once the crop is safely saved
+      try{
+        if (!DEMO){ const r = await api({ action: "photoDelete", id: p.id }); if (r.removed === 0) throw new Error("not removed"); }
+        photos.recent = photos.recent.filter(x => x !== p); photos.count--; msg = "Photo replaced with your crop.";
+      }catch(err){ msg = "The crop is saved, but the original didn’t come off. Remove it from the Photos tab."; }
+    }
+    renderPhotos(); toast(msg);
+    if (cropPhoto === p && !$("cropSheet").hidden){ $("cropSheet").hidden = true; setTimeout(() => { $("miniSheet").hidden = true; }, 150); }   // one at a time, so the back button stays in step
+  }catch(err){ $("cropErr").textContent = "That didn’t save. Try again."; }
+  btn.textContent = label; cropButtons(true);
+}
+$("cropSave").addEventListener("click", () => saveCrop(false));
+$("cropReplace").addEventListener("click", () => saveCrop(true));
 
 /* ===================== Homework ===================== */
 /* The student adds and checks off. Parents see everything and can send a reminder.
@@ -3011,7 +3145,7 @@ $("saveBill").addEventListener("click", async () => {
 /* Android's back button: close an open screen, then go back to Calendar, then ask before leaving the app. */
 history.replaceState({ root: true }, "");
 history.pushState({ guard: true }, "");                      // a spare step so back on Calendar asks first
-const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet", "miniSheet"];
+const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet", "cropSheet", "miniSheet"];   // Crop opens over the photo, so back closes it first
 let closingByBack = false;
 const sheetObserver = new MutationObserver(muts => {
   for (const m of muts){
