@@ -1,6 +1,6 @@
 // Lamplight service worker: keeps the page itself available offline.
 // Calendar and weather data are cached by the page, not here.
-const CACHE = 'lamplight-v59';
+const CACHE = 'lamplight-v60';
 const SHELL = ['./', './index.html', './phone.html', './phone-manifest.json', './recipes.json', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './fonts/fonts.css', './fonts/literata.woff2', './fonts/literata-italic.woff2', './fonts/atkinson-400.woff2', './fonts/atkinson-700.woff2', './fonts/atkinson-400-italic.woff2'];
 
 self.addEventListener('install', e => {
