@@ -714,6 +714,8 @@ body.photo-mode .amb-corner{ display:block; }
 .slide.on{ opacity:1; }
 /* Plain gradient behind tall photos: a blurred copy of the photo cost the tablet a lot of graphics memory */
 .slide .bg{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, #2B3548 0%, #151B27 55%, #0A0D14 100%); }
+/* Settings > Behind tall photos > Blurred: a soft blurred copy of the photo. Fine in Chrome; heavy for Fully Kiosk's web view */
+.slide .bg.blur{ inset:-60px; background-size:cover; background-position:center; filter:blur(40px) brightness(.55) saturate(1.1); }
 .slide .fg{ position:absolute; inset:0; }
 .slide .fg.pair{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .slide img{ width:100%; height:100%; display:block; }
@@ -1477,7 +1479,7 @@ const DEFAULTS = {
   place: "", lat: null, lon: null,
   units: "f", clock24: false, days: 7, idleMinutes: 5, theme: "auto",
   showVerse: true, showCountdowns: true, showDinner: false, wakeWord: false,
-  screensaver: "both", photoSeconds: 20, clockEvery: "rand", hideAmounts: false, fullScreen: false,
+  screensaver: "both", photoSeconds: 20, clockEvery: "rand", hideAmounts: false, fullScreen: false, photoBackdrop: "gradient",
   pseId: "",
   apps: "YouTube = com.google.android.youtube\nYouTube Music = com.google.android.apps.youtube.music\nSpotify = com.spotify.music\nGoogle Home = com.google.android.apps.chromecast.app",
   people: {},            // { calendarId: { name, color, hidden } }
@@ -3996,7 +3998,7 @@ async function showNextPhoto(){
   if (!a) return;
   // Tall photos show whole, one at a time, over a soft dark gradient. Wide photos fill the screen.
   const html = isPortrait(a)
-    ? `<div class="bg"></div><div class="fg"><img class="contain" src="${a.src}" alt=""></div>`
+    ? (S.photoBackdrop === "blur" ? `<div class="bg blur" style="background-image:url('${a.src}')"></div>` : `<div class="bg"></div>`) + `<div class="fg"><img class="contain" src="${a.src}" alt=""></div>`
     : `<div class="fg"><img class="cover" src="${a.src}" alt=""></div>`;
   const slides = document.querySelectorAll(".slide");
   const next = slides[slideFlip], prev = slides[1 - slideFlip];
@@ -4368,6 +4370,7 @@ function renderDisplayOptions(){
     ["Clock and verse between photos", "clockEvery", [["rand","After 5 or 6 photos, at random"],["3","After every 3"],["5","Every 5"],["10","Every 10"]]],
     ["Bill amounts on the board", "hideAmounts", [["false","Show"],["true","Hide"]]],
     ["Each photo for", "photoSeconds", [["10","10 sec"],["20","20 sec"],["45","45 sec"]]],
+    ["Behind tall photos", "photoBackdrop", [["gradient","Dark gradient"],["blur","Blurred photo (best in Chrome)"]]],
     ["Full screen in Chrome (Fully does this itself)", "fullScreen", [["false","Off"],["true","On: tap the board"]]]
   ];
   $("sDisplay").innerHTML = rows.map(([label, key, opts]) => `<div class="seg-row"><span>${label}</span>${seg(key, opts)}</div>`).join("");
