@@ -51,8 +51,8 @@ their own. Each person gets one 7 am note on days that have something in them.
 - **A free GitHub account** to host the site.
 - **A computer** for setup (Chrome works best).
 - **Each person's phone** (Android or iPhone).
-- **Optional: a wall tablet.** It was designed on a 14" matte Android tablet running Fully Kiosk Browser,
-  but any tablet or old laptop with a browser works.
+- **Optional: a wall tablet.** It was designed on a 14" matte Android tablet running Chrome full screen,
+  but any tablet or old laptop with a browser works (section 13).
 
 Setup takes about an hour.
 
@@ -270,16 +270,41 @@ without adding anything. Run **processForwards** to handle them right away inste
 
 ## 13. The wall tablet
 
-1. Install **Fully Kiosk Browser** and buy the PLUS license (about $11, one time).
+Chrome is the simplest choice and costs nothing. Fully Kiosk adds a few extras, but on some tablets
+(ours, a Cozyla) its built-in web view runs out of graphics memory and the board goes white after a few
+hours. Start with Chrome; try Fully only if you want its extras.
+
+### Chrome (recommended, free)
+
+1. Open the **board link** in Chrome on the tablet (the one from printLinks, with `api=` and `key=`).
+2. On the board, **Settings > Full screen in Chrome > On: tap the board**, then Save.
+3. Tap a blank spot on the board (not the clock, which starts the screensaver). Chrome goes full screen,
+   and goes back to it on the next tap if anything takes it out.
+4. Leave the tab open. The board keeps the screen on by itself while it's showing.
+5. If the tablet has a nightly power-off schedule, open Chrome again each morning: Chrome doesn't start
+   on its own after a restart.
+6. If Fully was set up before, set the tablet's **home app** back to its own launcher
+   (Settings > Apps > Default apps > Home app) and turn off Fully's **Launch on Boot**, so it doesn't take
+   over after a restart.
+7. Turn on the tablet's battery charge limit (80%) if it has one, and use a modest charger.
+
+What Chrome can't do: wake the screen when a timer finishes, restart itself at night, or lock the tablet
+to the board. The Apps button usually still works.
+
+### Fully Kiosk (optional, about $11 one time)
+
+1. Install **Fully Kiosk Browser** and buy the PLUS license.
 2. **Start URL:** the board link.
 3. Turn on:
    - Keep screen on
    - Motion detection (front camera) to wake the screen
    - Screen off on a night schedule
    - Reload on network reconnect
-   - **Enable JavaScript Interface** (Advanced Web Settings), so the Apps buttons and timer wake-ups work
+   - **Enable JavaScript Interface** (Advanced Web Settings), so the Apps buttons, timer wake-ups and the
+     nightly restart work
    - Autoplay audio, so finished timers can chime
    - Fully's own screensaver **off** (the board has its own)
+   - Keep **hardware acceleration on**: with it off, the text draws squeezed and the screen can flash black
 4. If you use Fully's **URL whitelist**, include all of these or parts of the board stop working: your
    GitHub Pages address, `script.google.com`, `script.googleusercontent.com`, `api.open-meteo.com`,
    `geocoding-api.open-meteo.com`, `drive.google.com`,
@@ -287,6 +312,7 @@ without adding anything. Run **processForwards** to handle them right away inste
    and `cse.google.com` and `google.com` if you use search on the board.
 5. Turn on the tablet's battery charge limit (80%) if it has one, and use a modest charger.
 6. Once everything works, turn on kiosk mode.
+7. If the board goes white after some hours, switch to Chrome (above).
 
 On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can open, as
 `Name = android.package.name` (YouTube, Spotify and Google Home are there to start).
@@ -357,6 +383,7 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 | A photo or screenshot reads badly | Use a flat, well-lit, close photo; a screenshot reads best of all. |
 | Some photos didn't upload | Keep the phone app open until it says how many were added, then tap **Try those again** if any are left. Many phones only let you pick about 100 at a time. |
 | Search opens a new tab | Add a Search engine ID (section 12). |
+| The board goes white after some hours in Fully Kiosk (or flashes black, or the text looks squeezed with hardware acceleration off) | Some tablets' built-in web view, which Fully uses, runs out of graphics memory. Run the board in Chrome instead: open your board link, turn on **Settings > Full screen in Chrome**, and tap a blank spot. Set the tablet's home app back to its own launcher and turn off Fully's Launch on Boot. Chrome doesn't start on its own after a restart, so open it each morning. |
 
 ## 17. Privacy and security
 
