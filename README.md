@@ -355,6 +355,7 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 | A forwarded email wasn't handled | Check the sender is in `FORWARD_FROM`, then run **previewForwards**. Gmail labels **Lamplight/Added** and **Lamplight/Skipped** show what happened. |
 | A photo or screenshot reads badly | Use a flat, well-lit, close photo; a screenshot reads best of all. |
 | Search opens a new tab | Add a Search engine ID (section 12). |
+| The board goes white after some hours in Fully Kiosk (or flashes black, or the text looks squeezed with hardware acceleration off) | Some tablets' built-in web view, which Fully uses, runs out of graphics memory. Run the board in Chrome instead: open your board link, turn on **Settings > Full screen in Chrome**, and tap a blank spot. Set the tablet's home app back to its own launcher and turn off Fully's Launch on Boot. Chrome doesn't start on its own after a restart, so open it each morning. |
 
 ## 17. Privacy and security
 
