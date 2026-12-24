@@ -21,7 +21,7 @@ A free family organizer: a kitchen board for a wall tablet (`index.html`) and a 
 | `Code.gs` | **Apps Script only** | Backend template (~2,800 lines) |
 | `appsscript.json` | **Apps Script only** | Time zone, advanced services (Tasks v1, Drive v3), web app settings |
 | `README.md` | — | The full setup guide for families. Keep it in step with the code |
-| tablet setup PDF | — | Cozyla + Fully Kiosk guide |
+| tablet setup PDFs | — | Cozyla + Chrome guide (current); Cozyla + Fully Kiosk guide (old) |
 
 Note: the README's file table says the backend files sit in `apps-script/`, but they're at the repo root. Fix one or the other when next touching the README.
 
