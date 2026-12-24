@@ -3190,7 +3190,7 @@ function startWake(){
     }
   };
   r.onerror = e => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed"){ S.wakeWord = false; boardToast("“Hey Lamplight” needs the microphone. In Fully’s settings, allow microphone access, then turn it on again."); }
+    if (e.error === "not-allowed" || e.error === "service-not-allowed"){ S.wakeWord = false; boardToast("“Hey Lamplight” needs the microphone. Allow the microphone for this site (in Chrome: ⋮ > Settings > Site settings > Microphone; in Fully: its settings), then turn it on again."); }
     wakeBackoff = Math.min(wakeBackoff * 2, 30000);
   };
   r.onend = () => { wakeRec = null; $("wakeDot").classList.remove("on"); if (!wakePaused) wakeTimer = setTimeout(startWake, wakeBackoff); };
