@@ -95,6 +95,23 @@ Setup takes about an hour.
 
 ## 5. Set up the Apps Script backend
 
+### The easy way: the setup page (no code to edit)
+On a computer, in the family account's Chrome profile. You can use the shared Lamplight site, so skip section 4.
+
+1. Go to **script.google.com > New project**. In **Project Settings** (gear), pick your **Time zone** and check
+   **Show "appsscript.json" manifest file in editor**.
+2. Replace everything in `Code.gs` with this repository's `Code.gs`, and everything in `appsscript.json` with this
+   repository's `appsscript.json` (if you're not in US Eastern, set the time zone again afterward). Save both.
+3. **Deploy > New deployment >** gear > **Web app**, **Execute as: Me**, **Who has access: Anyone > Deploy**. Google
+   asks for permission: choose the family account, then **Advanced > Go to … (unsafe) > Allow**.
+4. Open the **Web app URL** it shows. That's the setup page. It asks who's in the family, lets each person use a Google
+   calendar they already have, builds everything, shows each link with a code to scan, and offers the budget.
+
+When setup is finished, that plain address stops working as a setup page. To add people or see the links again, use the
+setup link in the "Your Lamplight links" email, or run **setupLink** in the script. Keep it private.
+
+### The by-hand way
+
 All in the family account's Chrome profile.
 
 1. Go to **script.google.com > New project**, and name it **Lamplight**.
