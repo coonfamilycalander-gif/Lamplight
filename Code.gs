@@ -156,6 +156,7 @@ const PERMS = {
   setReminder: ['board', 'parent', 'student'], mealSet: ['board', 'parent', 'student'],
   addEvent: ['board', 'parent', 'student'], addCountdown: ['board', 'parent', 'student'], addPhoto: ['parent', 'student'],
   eventUpdate: ['board', 'parent', 'student'], eventDelete: ['board', 'parent', 'student'], billDelete: ['board', 'parent'],
+  budgetGet: ['parent'], budgetPut: ['parent'], budgetLink: ['parent'], budgetUnlink: ['parent'],
   addChore: ['board', 'parent', 'student'],
   addTimer: ['board', 'parent', 'student'], timerStop: ['board', 'parent', 'student'],
   starDecide: ['parent', 'board'],   // the board only shows approvals after its Settings PIN is entered
@@ -176,6 +177,10 @@ function doPost(e) {
   // Reading a recipe link or a picture takes several seconds and changes nothing, so it doesn't wait in line
   // or make anyone else wait.
   try {
+    if (b.action === 'budgetGet') {
+      if (!budgetOn_()) return json_({ ok: false, error: 'The full budget is turned off in Lamplight.' });
+      const f = budgetRead_(); return json_({ ok: true, rev: f.rev, data: f.text });
+    }
     if (b.action === 'recipeRead') return json_({ ok: true, recipe: readRecipe_(b) });
     if (b.action === 'hwRead') return json_({ ok: true, items: homeworkFromImage_(String(b.image || ''), kidFor_(who, b.kid)) });
     if (b.action === 'importRead') {
@@ -298,7 +303,11 @@ function doPost(e) {
       /* Bills */
       case 'addBill': return json_({ ok: true, bill: addBill_(b.bill || {}, 'manual') });
       case 'billPaid': setBillPaid_(b.id, !!b.paid); return json_({ ok: true });
+      case 'budgetLink': budgetLink_(); return json_({ ok: true });
+      case 'budgetUnlink': budgetUnlink_(); return json_({ ok: true });
+      case 'budgetPut': return json_(budgetOn_() ? budgetPut_(b) : { ok: false, error: 'The full budget is turned off in Lamplight.' });
       case 'billUpdate': {
+        if (budgetOn_()) { budgetChange_(function (st) { budgetEdit_(st, b.id, b); }); return json_({ ok: true }); }
         const r = find_('Bills', b.id);
         if (!r) return json_({ ok: false, error: 'not found' });
         const ch = {};
@@ -318,11 +327,13 @@ function doPost(e) {
         return json_({ ok: true });
       }
       case 'billDelete': {
+        if (budgetOn_()) { budgetChange_(function (st) { st.bills = st.bills.filter(function (x) { return x.id !== String(b.id); }); }); return json_({ ok: true }); }
         const r = find_('Bills', b.id);
         if (r) { removeBillEvent_(r.eventId); sheet_('Bills').deleteRow(r._row); }
         return json_({ ok: true });
       }
       case 'setPay': {
+        if (budgetOn_()) return json_({ ok: false, error: 'Paychecks are changed in the budget now. Close and reopen Lamplight.' });
         const pay = b.pay || {};
         const clean = {
           paydays: (pay.paydays || []).slice(0, 6).map(function (p) {
@@ -978,6 +989,7 @@ function setReminder_(b, who) {
 }
 /** Every 5 minutes: send reminders that are due. The event's current time is checked, in case it moved. */
 function checkReminders() {
+  budgetCheck_();
   const all = getReminders_(), now = Date.now(), due = [], expired = [];
   Object.keys(all).forEach(function (id) {
     const r = all[id]; if (r.sent) return;
@@ -1298,6 +1310,7 @@ function phoneData_(who) {
     staples: listData.staples,
     bills: isParent ? cached_('bills', 120, billsForDisplay_) : [],
     pay: isParent ? getPay_() : null,
+    budget: isParent ? { on: budgetOn_() } : undefined,
     homework: homeworkFor_(who),
     photos: photoSummary_(),
     stars: starsForPhone_(who),
@@ -1380,6 +1393,7 @@ function billsForDisplay_() {
   });
 }
 function addBill_(bill, source) {
+  if (budgetOn_()) return budgetAdd_(bill);
   const row = {
     id: id_(), name: clean_(bill.name, 80), amount: bill.amount === null || bill.amount === '' || bill.amount === undefined ? '' : String(Math.round(Number(bill.amount) * 100) / 100),
     due: ymdOk_(bill.due), autopay: !!bill.autopay, repeats: !!(bill.repeats || cleanEvery_(bill.every)), every: cleanEvery_(bill.every) || (bill.repeats ? 'm1' : ''),
@@ -1393,6 +1407,7 @@ function addBill_(bill, source) {
   return { id: row.id };
 }
 function setBillPaid_(id, paid) {
+  if (budgetOn_()) return budgetChange_(function (st) { budgetPay_(st, id, paid); });
   const r = find_('Bills', id);
   if (!r) throw new Error('Bill not found.');
   const changes = { paid: paid, paidOn: paid ? ymd_(new Date()) : '' };
@@ -1437,13 +1452,16 @@ function nextMonthBill_(r) {
   const exists = all.some(function (b) { return b.name === r.name && ymdCell_(b.due) === nextDue; });
   if (!exists) addBill_({ name: r.name, amount: r.amount === '' ? null : r.amount, due: nextDue, autopay: bool_(r.autopay), repeats: true, every: every, grace: r.grace }, 'repeat');
 }
+function billTitle_(b) {
+  const paid = bool_(b.paid);
+  return (paid ? '✓ ' : '') + b.name + (b.amount !== '' && b.amount !== null ? ' $' + Number(b.amount).toFixed(2) : '') +
+    (paid ? ' paid' : bool_(b.autopay) ? ' (autopay)' : '');
+}
 function mirrorBill_(b) {
   const cal = CalendarApp.getCalendarsByName(CONFIG.BILLS_CALENDAR_NAME)[0];
   if (!cal) return '';
   const paid = bool_(b.paid);
-  const title = (paid ? '✓ ' : '') + b.name + (b.amount !== '' && b.amount !== null ? ' $' + Number(b.amount).toFixed(2) : '') +
-    (paid ? ' paid' : bool_(b.autopay) ? ' (autopay)' : '');
-  const ev = cal.createAllDayEvent(title, dateFromYmd_(ymdCell_(b.due)));
+  const ev = cal.createAllDayEvent(billTitle_(b), dateFromYmd_(ymdCell_(b.due)));
   if (!paid) { try { ev.addPopupReminder(3 * 24 * 60); } catch (e) {} } else { try { ev.removeAllReminders(); } catch (e) {} }
   CacheService.getScriptCache().remove('board');
   return ev.getId();
@@ -1454,6 +1472,269 @@ function removeBillEvent_(eventId) {
   if (!cal) return;
   try { const ev = cal.getEventById(eventId); if (ev) ev.deleteEvent(); } catch (e) {}
   CacheService.getScriptCache().remove('board');
+}
+
+/* ======================================================================
+   Lamplight Budget: the shared budget takes the place of the Bills sheet
+   ====================================================================== */
+
+/* The Lamplight Budget app keeps one file in this account's Google Drive. Once a parent taps "Use the full
+   budget here" on the phone's Bills page, bills and paychecks are read from that file and changes go into it,
+   so the phones, the board and the budget app all show the same thing. The Bills sheet is left as it was, and
+   "Go back to the old Bills page" returns to it. The file keeps money in whole cents; the rest of Lamplight
+   uses dollars. The paying rules here match payBill and unpayBill in the budget app's core.js. */
+const BUDGET_NAME = 'Lamplight Budget (do not edit).json';
+function props_() { return PropertiesService.getScriptProperties(); }
+function budgetOn_() { return !!props_().getProperty('BUDGET_FILE'); }
+
+function findBudget_() {
+  const r = Drive.Files.list({ q: "name = '" + BUDGET_NAME + "' and trashed = false and 'me' in owners", orderBy: 'createdTime', pageSize: 5, fields: 'files(id,headRevisionId)' });
+  return (r.files || [])[0] || null;
+}
+/** The file's id and version. If it was deleted and started over, the new one is used. */
+function budgetFile_() {
+  const id = props_().getProperty('BUDGET_FILE');
+  let f = null;
+  try { f = Drive.Files.get(id, { fields: 'id,trashed,headRevisionId' }); } catch (e) { if (!/not found/i.test(String(e))) throw e; }
+  if (f && !f.trashed) return f;
+  f = findBudget_();
+  if (!f) throw new Error('The shared budget isn’t in Google Drive anymore. Open Lamplight Budget and sign in, or go back to the old Bills page.');
+  props_().setProperty('BUDGET_FILE', f.id);
+  return f;
+}
+function budgetParse_(text) {
+  let st = null;
+  try { st = JSON.parse(text); } catch (e) {}
+  if (!st || st.app !== 'lamplight-budget' || !Array.isArray(st.bills)) throw new Error('The shared budget file couldn’t be read.');
+  if (st.v > 1) throw new Error('The budget app is newer than this copy of Code.gs. Update Code.gs.');
+  ['paychecks', 'income', 'debts', 'dlog'].forEach(function (k) { if (!Array.isArray(st[k])) st[k] = []; });
+  return st;
+}
+function budgetRead_() {
+  const f = budgetFile_(), text = DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8');
+  return { id: f.id, rev: f.headRevisionId, text: text, st: budgetParse_(text) };
+}
+function budgetWrite_(id, text) {
+  return Drive.Files.update({}, id, Utilities.newBlob(text, 'application/json', BUDGET_NAME), { fields: 'id,headRevisionId' }).headRevisionId;
+}
+/** Makes one change to the shared budget. fn must be safe to run twice: if a phone saved at the same moment,
+ *  it's done again on top of what the phone saved. */
+function budgetChange_(fn) {
+  BUDGET_VIEW_ = null;
+  for (let i = 0; i < 4; i++) {
+    const f = budgetRead_(), before = JSON.stringify(f.st);
+    fn(f.st);
+    const text = JSON.stringify(f.st);
+    if (text === before) { if (i) break; return; }
+    if (budgetFile_().headRevisionId !== f.rev) continue;          // changed while we were reading
+    const rev = budgetWrite_(f.id, text);
+    Utilities.sleep(1200);
+    if (budgetFile_().headRevisionId === rev) break;
+  }
+  CacheService.getScriptCache().remove('bills');
+  try { mirrorBudget_(); } catch (e) { Logger.log('Bills calendar: ' + e); }   // checkReminders tries again in a few minutes
+}
+
+/* ---------- Paying, the same way the budget app does it ---------- */
+function budgetTie_(id, k, date) { return id.replace(/x[a-z]\d{8}$/, '').slice(0, 28) + 'x' + k + date.replace(/-/g, ''); }
+function budgetOwed_(st, d) {
+  return st.dlog.reduce(function (t, l) { return l.debt === d.id ? t + (l.interest || 0) + (l.adj || 0) - (l.amount || 0) : t; }, d.start);
+}
+function budgetBill_(st, id) { return st.bills.filter(function (b) { return b.id === String(id); })[0] || null; }
+function budgetPay_(st, id, paid) {
+  const b = budgetBill_(st, id), today = ymd_(new Date());
+  if (!b) throw new Error('Bill not found.');
+  if (!!b.paid === paid) return;
+  if (!paid) {
+    b.paid = false; b.paidOn = '';
+    st.dlog = st.dlog.filter(function (l) { return l.bill !== b.id; });
+    st.bills = st.bills.filter(function (x) { return !(x.from === b.id && !x.paid && !x.edited); });   // the next one it had added
+    return;
+  }
+  if (b.amount == null) throw new Error('Enter the amount first, then mark it paid.');
+  b.paid = true; b.paidOn = today;
+  const debt = b.debt ? st.debts.filter(function (d) { return d.id === b.debt; })[0] : null;
+  if (debt) {
+    const n = b.every ? Number(b.every.slice(1)) : 0, days = !b.every ? 0 : b.every[0] === 'w' ? n * 7 : n * 365 / 12;
+    st.dlog.push({ id: budgetTie_(b.id, 'p', b.due), debt: debt.id, date: today, amount: b.amount,
+                   interest: Math.round(Math.max(0, budgetOwed_(st, debt)) * (debt.rate / 100 * days / 365)), bill: b.id });
+  }
+  if (!b.every || (debt && budgetOwed_(st, debt) <= 0)) return;
+  const due = nextDue_(b.due, b.every, b.day), next = budgetTie_(b.id, 'n', due);
+  if (st.bills.some(function (x) { return x.from === b.id || x.id === next || (x.name === b.name && x.due === due); })) return;
+  st.bills.push(Object.assign({}, b, { id: next, due: due, payOn: '', paid: false, paidOn: '', amount: b.varies ? null : b.amount, from: b.id, edited: false }));
+}
+function budgetCents_(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.round(Number(v) * 100);
+  return isFinite(n) ? Math.max(0, Math.min(1e9, n)) : null;
+}
+/** Changes from Lamplight's own forms (dollars, and payOn the same as due when it isn't moved). */
+function budgetEdit_(st, id, ch) {
+  const b = budgetBill_(st, id);
+  if (!b) throw new Error('Bill not found.');
+  const moved = b.payOn;
+  if ('amount' in ch) b.amount = budgetCents_(ch.amount);
+  if ('name' in ch && clean_(ch.name, 60)) b.name = clean_(ch.name, 60);
+  if ('due' in ch && ymdOk_(ch.due) && ymdOk_(ch.due) !== b.due) { b.due = ymdOk_(ch.due); b.day = Number(b.due.slice(8)); }
+  if ('payOn' in ch) b.payOn = ymdOk_(ch.payOn) && ymdOk_(ch.payOn) !== b.due ? ymdOk_(ch.payOn) : '';
+  else if (moved === b.due) b.payOn = '';
+  if ('grace' in ch) b.grace = Math.max(0, Math.min(60, Math.round(Number(ch.grace) || 0)));
+  if ('autopay' in ch) b.autopay = !!ch.autopay;
+  if ('every' in ch) b.every = cleanEvery_(ch.every); else if ('repeats' in ch && !!ch.repeats !== !!b.every) b.every = ch.repeats ? 'm1' : '';
+  b.edited = true;
+}
+function budgetAdd_(bill) {
+  const due = ymdOk_(bill.due), name = clean_(bill.name, 80), id = id_();
+  if (!name || !due) throw new Error('A bill needs a name and a due date.');
+  const payOn = ymdOk_(bill.payOn);
+  budgetChange_(function (st) {
+    if (budgetBill_(st, id)) return;
+    st.bills.push({ id: id, name: name, amount: budgetCents_(bill.amount), due: due, payOn: payOn && payOn !== due ? payOn : '',
+      grace: Math.max(0, Math.min(60, Math.round(Number(bill.grace) || 0))), every: cleanEvery_(bill.every) || (bill.repeats ? 'm1' : ''), day: Number(due.slice(8)),
+      varies: false, autopay: !!bill.autopay, note: '', paid: false, paidOn: '', debt: '', from: '', edited: false });
+  });
+  return { id: id };
+}
+
+/* ---------- The budget, in the shape the rest of Lamplight reads ---------- */
+/** Read once per request or job. If Drive doesn't answer, the last good copy is shown (up to six hours old). */
+let BUDGET_VIEW_ = null;
+function budgetView_() {
+  if (BUDGET_VIEW_) return BUDGET_VIEW_;
+  const cache = CacheService.getScriptCache();
+  try {
+    const st = budgetRead_().st, since = ymd_(new Date(Date.now() - 400 * 86400000));
+    const v = { bills: st.bills.filter(function (b) { return !b.paid || b.due >= since; }).map(budgetRow_), pay: budgetPaychecks_(st) };
+    try { cache.put('budgetView', JSON.stringify(v), 21600); } catch (e) { /* over 100 KB: not kept */ }
+    return (BUDGET_VIEW_ = v);
+  } catch (err) {
+    Logger.log('Shared budget: ' + err);
+    const hit = cache.get('budgetView');
+    return (BUDGET_VIEW_ = hit ? JSON.parse(hit) : { bills: [], pay: { paydays: [], overrides: {} } });
+  }
+}
+function budgetRow_(b) {
+  return { _row: 0, id: b.id, name: b.name, amount: b.amount == null ? '' : String(b.amount / 100), due: b.due, autopay: !!b.autopay, repeats: !!b.every, every: b.every || '',
+           paid: !!b.paid, source: 'manual', paidOn: b.paidOn || '', eventId: '', created: '', payOn: b.payOn || b.due, grace: String(b.grace || 0) };
+}
+/** Paychecks as { paydays, overrides }. What a check really came to, gig money and one-time money all go in as that week's total. */
+function budgetPaychecks_(st) {
+  const gigOnly = st.paychecks.length > 0 && st.paychecks.every(function (p) { return p.freq === 'gig'; });
+  const regular = st.paychecks.filter(function (p) { return gigOnly || p.freq !== 'gig'; });
+  const paydays = regular.map(function (p) {
+    const o = { name: p.name, freq: p.freq === 'gig' ? 'weekly' : p.freq === 'twice' ? 'semimonthly' : p.freq, amount: p.amount / 100 };
+    if (o.freq === 'weekly') o.dow = p.dow; else if (o.freq === 'biweekly') o.next = p.next; else if (o.freq === 'monthly') o.day = p.day; else o.days = p.days;
+    return o;
+  });
+  const pay = { paydays: paydays, overrides: {} };
+  if (!paydays.length) return pay;
+  let day = startOfToday_(); day = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 14);
+  for (let i = 0; i < 16; i++) {
+    const w = payWeek_({ paydays: paydays, overrides: {} }, day);
+    const real = st.income.filter(function (x) { return x.date >= w.start && x.date < w.end && !x.carry; });
+    let total = 0;
+    regular.forEach(function (p, k) {
+      if (p.freq === 'gig') return;
+      payDatesIn_(paydays[k], w.start, w.end).forEach(function (on) {
+        if (!st.income.some(function (x) { return x.pay === p.id && x.on === on; })) total += p.amount;
+      });
+    });
+    st.paychecks.forEach(function (p) {
+      if (p.freq !== 'gig') return;
+      const got = real.reduce(function (t, x) { return x.pay === p.id ? t + x.amount : t; }, 0);
+      total += Math.max(0, p.amount - got);                         // still expected, going by a slow week
+    });
+    total = (total + real.reduce(function (t, x) { return t + x.amount; }, 0)) / 100;
+    if (Math.abs(total - w.income) >= 0.005) pay.overrides[w.start] = total;
+    day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 7);
+  }
+  return pay;
+}
+
+/* ---------- The Bills calendar ---------- */
+/** Brings the Bills calendar in step with the shared budget, changing only what's different. The BillEvents
+ *  sheet remembers which calendar event belongs to which bill. */
+function mirrorBudget_() {
+  const f = budgetRead_(), since = ymd_(new Date(Date.now() - 60 * 86400000));
+  if (!f.st.bills.length && rows_('BillEvents').length > 3) throw new Error('The shared budget came back with no bills, so the calendar was left alone.');
+  const byId = {}; f.st.bills.forEach(function (b) { byId[b.id] = budgetRow_(b); });
+  const sh = sheet_('BillEvents'), have = {}, gone = [];
+  let left = 60;                                                    // a big change is finished on the next runs
+  rows_('BillEvents').forEach(function (r) {
+    const b = byId[r.id];
+    if (!b || have[r.id]) { if (left > 0) { removeBillEvent_(r.eventId); gone.push(r._row); left--; } return; }
+    have[r.id] = true;
+    if (billSig_(b) === String(r.sig) || (b.paid && b.due < since) || left <= 0) return;
+    removeBillEvent_(r.eventId); left--;
+    update_('BillEvents', r._row, { sig: billSig_(b), eventId: mirrorBill_(b) });
+  });
+  gone.reverse().forEach(function (n) { sh.deleteRow(n); });
+  Object.keys(byId).forEach(function (id) {
+    const b = byId[id];
+    if (have[id] || left <= 0 || (b.paid && b.due < since)) return;
+    left--;
+    append_('BillEvents', { id: id, sig: billSig_(b), eventId: mirrorBill_(b) });
+  });
+  if (left > 0) props_().setProperty('BUDGET_REV', f.rev);
+}
+function billSig_(b) { return ymdCell_(b.due) + '|' + billTitle_(b); }
+/** Every few minutes: picks up bills changed in the budget app itself. Does nothing when the file hasn't changed. */
+function budgetCheck_() {
+  if (!budgetOn_()) return;
+  try {
+    if (budgetFile_().headRevisionId === props_().getProperty('BUDGET_REV')) return;
+    withLock_(20000, function () { mirrorBudget_(); CacheService.getScriptCache().removeAll(['bills', 'board']); });
+  } catch (e) { Logger.log('Shared budget: ' + e); }
+}
+
+/* ---------- Turning it on and off ---------- */
+function budgetLink_() {
+  if (budgetOn_()) return;
+  const f = findBudget_();
+  if (!f) throw new Error('No budget found yet. Open Lamplight Budget, sign in with this family’s Google account, and set it up first.');
+  const st = budgetParse_(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'));
+  if (!st.bills.length) throw new Error('The shared budget has no bills in it yet. Add them there first.');
+  // Bills already on the calendar that match one in the budget keep their event. The rest come off the calendar,
+  // but stay in the Bills sheet.
+  const free = {}; st.bills.forEach(function (b) { free[b.name.toLowerCase() + '|' + b.due] = b.id; });
+  const old = rows_('Bills');
+  rows_('BillEvents').reverse().forEach(function (r) { sheet_('BillEvents').deleteRow(r._row); });
+  old.forEach(function (r) {
+    if (!r.eventId) return;
+    const k = String(r.name).toLowerCase() + '|' + ymdCell_(r.due), id = free[k];
+    if (id) { append_('BillEvents', { id: id, sig: billSig_(r), eventId: r.eventId }); delete free[k]; }
+    else if (!bool_(r.paid)) removeBillEvent_(r.eventId);
+    else return;                                                    // an old paid bill stays on the calendar as history
+    update_('Bills', r._row, { eventId: '' });
+  });
+  props_().deleteProperty('BUDGET_REV');
+  props_().setProperty('BUDGET_FILE', f.id);
+  BUDGET_VIEW_ = null;
+  try { mirrorBudget_(); } catch (e) { Logger.log('Bills calendar: ' + e); }   // checkReminders finishes it
+}
+function budgetUnlink_() {
+  if (!budgetOn_()) return;
+  props_().deleteProperty('BUDGET_FILE');                           // from here on, 'Bills' means the sheet again
+  const since = ymd_(new Date(Date.now() - 60 * 86400000));
+  rows_('BillEvents').reverse().forEach(function (r) { removeBillEvent_(r.eventId); sheet_('BillEvents').deleteRow(r._row); });
+  rows_('Bills').forEach(function (r) {
+    if (!r.eventId && (!bool_(r.paid) || ymdCell_(r.due) >= since)) update_('Bills', r._row, { eventId: mirrorBill_(r) });
+  });
+}
+/** What the phone's budget page asks for. rev is the version it started from: if someone else saved since, nothing
+ *  is written and the page combines the two first. */
+function budgetPut_(b) {
+  const text = String(b.data || '');
+  if (text.length > 5e6) throw new Error('That budget is too big to save.');
+  const next = budgetParse_(text), f = budgetFile_();
+  BUDGET_VIEW_ = null;
+  if (f.headRevisionId !== b.rev) return { ok: true, changed: true };
+  const cur = budgetRead_().st;
+  if (!next.bills.length && !next.paychecks.length && cur.bills.length + cur.paychecks.length > 1) throw new Error('That would empty the shared budget, so it wasn’t saved.');
+  const rev = budgetWrite_(f.id, text);
+  if (JSON.stringify(next.bills) !== JSON.stringify(cur.bills)) { try { mirrorBudget_(); } catch (e) { Logger.log('Bills calendar: ' + e); } }
+  return { ok: true, rev: rev };
 }
 
 /* ======================================================================
@@ -1623,6 +1904,7 @@ function previewMorningSummary() { morningSummary(true); }
  * Bills are planned week by week; each week counts whatever paychecks land in it.
  */
 function getPay_() {
+  if (budgetOn_()) return budgetView_().pay;
   return JSON.parse(PropertiesService.getScriptProperties().getProperty('PAY') || '{"paydays":[],"overrides":{}}');
 }
 function dowOf_(d) { return Number(Utilities.formatDate(d, tz_(), 'u')) % 7; }   // 0 = Sunday
@@ -2219,7 +2501,8 @@ function billFromEmail_(msg, dryRun) {
     const ch = { due: dueStr };
     if (amount != null) ch.amount = String(amount);
     if (!near.payOn || ymdCell_(near.payOn) === ymdCell_(near.due)) ch.payOn = dueStr;
-    update_('Bills', near._row, ch);
+    if (budgetOn_()) budgetChange_(function (st) { budgetEdit_(st, near.id, ch); });
+    else update_('Bills', near._row, ch);
     if (near.eventId) { removeBillEvent_(near.eventId); update_('Bills', near._row, { eventId: mirrorBill_(Object.assign({}, near, ch)) }); }
     return { ok: true, text: 'Updated the ' + name + ' bill: ' + amt + ', due ' + nice + '.' + from +
       (near.amount !== '' && amount != null && Number(near.amount) !== amount ? '\n(It was ' + money_(Number(near.amount)) + '.)' : '') };
@@ -2353,7 +2636,7 @@ function dailyJobs() {
   const today = ymd_(new Date());
   withLock_(120000, function () {
     rows_('Bills').forEach(function (b) {
-      if (!bool_(b.paid) && bool_(b.autopay) && ymdCell_(b.due) < today) setBillPaid_(b.id, true);
+      if (!bool_(b.paid) && bool_(b.autopay) && ymdCell_(b.due) < today && !(budgetOn_() && b.amount === '')) setBillPaid_(b.id, true);   // the budget needs an amount first
     });
     saveTimers_(getTimers_());
   });
@@ -2395,6 +2678,7 @@ function installTriggers_() {
 
 const SHEETS = {
   Bills: ['id', 'name', 'amount', 'due', 'autopay', 'repeats', 'paid', 'source', 'paidOn', 'eventId', 'created', 'payOn', 'grace', 'every'],
+  BillEvents: ['id', 'sig', 'eventId'],                          // only used with the shared budget
   Homework: ['id', 'cls', 'title', 'due', 'done', 'missing', 'source', 'created', 'reminders', 'kid'],
   Classes: ['id', 'name', 'color', 'kid'],
   Recipes: ['id', 'title', 'time', 'serves', 'tags', 'ingredients', 'steps', 'video', 'source', 'by', 'created'],
@@ -2424,6 +2708,7 @@ function sheet_(name) {
   return sh;
 }
 function rows_(name) {
+  if (name === 'Bills' && budgetOn_()) return budgetView_().bills;
   const v = sheet_(name).getDataRange().getValues();
   const head = v.shift() || [];
   return v.map(function (r, i) {                              // numbered before blank rows are skipped, so _row is the real row

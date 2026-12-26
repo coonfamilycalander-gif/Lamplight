@@ -235,6 +235,16 @@ every biller with what's next and when it was last paid; **History** shows a yea
 **Copy to Budget** (at the bottom of Bills) copies your bills and paychecks so you can paste them into the separate
 Lamplight Budget app. Nothing in Lamplight changes.
 
+**Use the full budget here** (also at the bottom of Bills) puts Lamplight Budget itself in the Bills tab, using the
+same shared budget as the app. It needs Lamplight Budget to be signed in with this family's Google account first.
+From then on:
+- Bills on the calendar, the board, the morning note, alerts and forwarded bills all use the shared budget. Marking a
+  bill paid anywhere marks it everywhere. A change made in the budget app reaches the calendar in about five minutes.
+- Autopay bills are marked paid the morning after they're due. A bill with no amount is left for you to fill in.
+- The old Bills sheet isn't changed. **Go back to the old Bills page** (Budget > settings) returns to it, but bills paid
+  or added since the switch stay only in the budget.
+- Each parent's phone uses its own Lamplight link, so there's no Google sign-in inside Lamplight.
+
 Paid bills stay on the calendar, faded, marked ✓.
 
 ## 11. Forwarding emails

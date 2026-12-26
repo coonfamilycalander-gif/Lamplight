@@ -428,6 +428,11 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 .every-other input{ width:4.2rem; text-align:center; }
 
 /* Tab bar */
+/* The shared budget, filling the Bills tab down to the tab bar */
+#p-bills.full{ position:fixed; inset:0; padding:env(safe-area-inset-top,0px) 0 0; z-index:1; }
+#p-bills.full > :not(iframe){ display:none; }
+#budgetFrame{ display:block; width:100%; height:100%; border:0; }
+#budgetFrame[hidden]{ display:none; }
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
   padding:.4rem .4rem calc(env(safe-area-inset-bottom,0px) + .5rem); background:var(--card); border-top:1px solid var(--line);
@@ -678,6 +683,7 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 
 <!-- Bills -->
 <section class="page" id="p-bills" hidden>
+  <iframe id="budgetFrame" title="Lamplight Budget" allow="web-share" hidden></iframe>
   <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1>Bills</h1><div class="sub" id="dueLine"></div></header>
   <div class="seg" id="billSeg" role="group" aria-label="Bills view">
     <button type="button" data-bv="plan" aria-pressed="true">Plan</button>
@@ -688,6 +694,8 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   </div>
   <div id="billList"></div>
   <div class="two-btn"><button class="big" id="openAddBill">Add a bill</button><button class="big ghost" id="openPay">Paychecks</button></div>
+  <div id="useBudget" hidden style="margin-top:1rem"><button class="big ghost" id="budgetOn" style="width:100%">Use the full budget here</button>
+  <p class="hint" style="margin:.5rem .3rem 0">Puts your Lamplight Budget in this spot. Bills on the calendar and the board come from it too. You can switch back.</p></div>
   <button class="big ghost" id="copyBudget" style="width:100%;margin-top:.6rem">Copy to Budget</button>
 </section>
 
@@ -911,6 +919,7 @@ let me = DEMO ? (SAMPLE_PEOPLE[(params.get("who") || "mom").toLowerCase()] || SA
 let events = DEMO ? sampleEvents() : [];
 let lists = DEMO ? sampleLists() : [];
 let bills = DEMO ? sampleBills() : [];
+let budget = null;                       // { on } once the family's Code.gs knows about the shared budget
 let pay = DEMO ? samplePay() : { paydays: [], overrides: {} };
 let countdowns = DEMO ? [{ title: "Thanksgiving", date: ymd(addDays(today(), 5)) }, { title: "Christmas", date: ymd(new Date(today().getFullYear(), 11, 25)) }] : [];
 let photos = DEMO ? { count: 128, recent: Array.from({ length: 9 }, (_, i) => ({ id: "p" + i, src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='hsl(${i * 40},45%,60%)'/></svg>`)}` })) } : { count: 0, recent: [] };
@@ -951,6 +960,7 @@ function sampleHomework(){
 function applyPhoneData(d){
   me = d.me || me; lists = d.lists || []; bills = d.bills || []; countdowns = d.countdowns || [];
   pay = d.pay || pay;
+  budget = d.budget || null;
   staples = d.staples || null;
   meals = d.meals || meals;
   homework = d.homework || homework;
@@ -999,7 +1009,7 @@ function buildTabs(){
   $("tabbar").classList.toggle("many", shown.length > 6);
   $("tabbar").innerHTML = shown.map(t =>
     t === "add" ? `<button class="plus" role="tab" data-tab="add" aria-selected="${tab === "add"}" aria-label="Add to the calendar">${ICONS.add}</button>`
-    : `<button role="tab" data-tab="${t}" aria-selected="${tab === t}">${ICONS[t]}${LABELS[t]}</button>`).join("");
+    : `<button role="tab" data-tab="${t}" aria-selected="${tab === t}">${ICONS[t]}${t === "bills" && budget && budget.on ? "Budget" : LABELS[t]}</button>`).join("");
 }
 let fromBack = false;
 function show(t){
@@ -1015,6 +1025,7 @@ function show(t){
   document.querySelectorAll("#tabbar button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   window.scrollTo(0, 0);
   if (t === "add") renderAdd();
+  if (t === "bills") showBudget();
 }
 $("tabbar").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); });
 
@@ -2820,7 +2831,43 @@ function movedRow(b){
     <span class="amt">${b.amount == null ? "—" : money(b.amount)}</span><span></span></div>`;
 }
 let billView = "plan";
+/* ---------- The shared budget (Lamplight Budget) in the Bills tab ----------
+   The budget app runs in a frame. It has no keys: it asks this page for the budget file, and this page asks the
+   family's own script with this person's key. Only the budget app's address is answered. */
+const BUDGET_URL = "https://fbckjv.app/Lamplight-Budget/", BUDGET_ORIGIN = new URL(BUDGET_URL).origin;
+function showBudget(){
+  const on = !!(budget && budget.on), f = $("budgetFrame");
+  $("p-bills").classList.toggle("full", on); f.hidden = !on; $("useBudget").hidden = !budget || on;
+  if (!on){ if (f.src) f.removeAttribute("src"); return; }
+  const h = Math.round($("tabbar").getBoundingClientRect().height); if (h) $("p-bills").style.bottom = h + "px";
+  if (tab !== "bills") return;
+  if (!f.getAttribute("src")) f.src = BUDGET_URL + "?lamplight";
+  else f.contentWindow.postMessage({ lamplightBudget: 1, wake: true }, BUDGET_ORIGIN);
+}
+let budgetSoon;
+window.addEventListener("message", async e => {
+  const f = $("budgetFrame"), q = e.data;
+  if (!f.contentWindow || e.source !== f.contentWindow || e.origin !== BUDGET_ORIGIN || !q || q.lamplightBudget !== 1) return;
+  const say = m => f.contentWindow && f.contentWindow.postMessage({ lamplightBudget: 1, ...m }, BUDGET_ORIGIN);
+  if (q.ready) return say({ hello: true });
+  try{
+    if (q.op === "get"){ const r = await api({ action: "budgetGet" }); say({ id: q.id, ok: true, rev: r.rev, data: r.data }); }
+    else if (q.op === "put"){
+      const r = await api({ action: "budgetPut", rev: q.rev, data: q.data }); say({ id: q.id, ok: true, rev: r.rev, changed: r.changed });
+      clearTimeout(budgetSoon); budgetSoon = setTimeout(load, 4000);                 // the calendar page catches up
+    }
+    else if (q.op === "leave"){ await api({ action: "budgetUnlink" }); say({ id: q.id, ok: true }); budget = { on: false }; await load(); toast("Back to the old Bills page."); }
+  }catch(err){ say({ id: q.id, ok: false, error: /fetch|network|load failed|json/i.test(err.message) ? "" : err.message }); }
+});
+$("budgetOn").addEventListener("click", async () => {
+  const b = $("budgetOn"); b.disabled = true; b.textContent = "Switching. This can take a minute…";
+  try{ await api({ action: "budgetLink" }); budget = { on: true }; await load(); toast("Your full budget is here now."); }
+  catch(err){ $("useBudget").querySelector(".hint").textContent = err.message; toast("That didn’t work. See the note under the button."); }
+  b.disabled = false; b.textContent = "Use the full budget here";
+});
 function renderBills(){
+  showBudget();
+  if (budget && budget.on) return;
   if (!me.can.includes("bills")) return;
   if (billView === "all") return renderAllBills();
   if (billView === "history") return renderBillHistory();
