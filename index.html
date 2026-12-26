@@ -408,7 +408,15 @@ button.day-head{ min-height:44px; width:100%; text-align:left; color:inherit; cu
 .foot.tight .status, .foot.tight .foot-btn{ font-size:max(.82rem, 13px); }
 .foot.tighter .who{ display:none; }
 .foot.tightest .status{ display:none; }
-.foot.tightest .foot-btn{ margin-left:auto; }
+.foot.tightest #openTips{ margin-left:auto; }
+.tip{ border-bottom:1px solid var(--line); }
+.tip:last-child{ border-bottom:0; }
+.tip summary{ display:flex; align-items:center; gap:1rem; min-height:60px; padding:.6rem 0; font-weight:700; font-size:1.15rem; cursor:pointer; list-style:none; }
+.tip summary::-webkit-details-marker{ display:none; }
+.tip summary::after{ content:"+"; margin-left:auto; font-size:1.6rem; line-height:1; color:var(--ink-2); }
+.tip[open] summary::after{ content:"–"; }
+.tip p{ margin:0 0 .7rem; font-size:1.05rem; line-height:1.45; }
+.tip .btn{ margin:.1rem 0 1rem; }
 .foot .who i{ width:.7rem; height:.7rem; }
 
 /* Timers */
@@ -842,6 +850,7 @@ body.photo-mode .amb-corner{ display:block; }
     <div id="legend" style="display:contents"></div>
     <button class="status" id="status" aria-label="Refresh now"></button>
     <span class="wake-dot" id="wakeDot" title="Listening for “Hey Lamplight”">Hey Lamplight</span>
+    <button class="foot-btn" id="openTips">Tips</button>
     <button class="foot-btn" id="openSetup">Settings</button>
   </footer>
 </main>
@@ -991,6 +1000,13 @@ body.photo-mode .amb-corner{ display:block; }
   </div>
 </div>
 
+<div class="setup" id="tipsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="tipsTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="tipsTitle">Tips</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body"><div id="tipsList"></div><p class="hint" style="margin-top:1rem">There are more in the phone app: tap the button at the top right of Calendar, then Tips and how-tos.</p></div>
+  </div>
+</div>
+
 <div class="setup" id="glanceSheet" hidden role="dialog" aria-modal="true" aria-labelledby="glanceTitle">
   <div class="setup-card glance-card">
     <header class="setup-head"><h2 id="glanceTitle">Today at a glance</h2><button class="btn ghost" data-close>Close</button></header>
@@ -1065,6 +1081,7 @@ body.photo-mode .amb-corner{ display:block; }
   </div>
 </div>
 
+<script src="tips.js"></script>
 <script>
 /* ===================== Settings =====================
    Everything the family changes lives in the Settings screen (tap "Settings" in the
@@ -4098,6 +4115,17 @@ function closeSheet(id){
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheet(b.closest(".setup").id)));
 let boardToastT;
 function boardToast(t){ const el = $("boardToast"); el.textContent = t; el.classList.add("on"); clearTimeout(boardToastT); boardToastT = setTimeout(() => el.classList.remove("on"), 5000); }
+
+/* ===================== Tips (the words are in tips.js) ===================== */
+$("openTips").addEventListener("click", () => {
+  $("tipsList").innerHTML = BOARD_TIPS.map((t, i) => t.show && $(t.show).hidden ? "" : `<details class="tip" name="tip"><summary>${esc(t.q)}</summary>${t.a.map(x => `<p>${esc(x)}</p>`).join("")}${t.go ? `<button type="button" class="btn primary" data-tip="${i}">${esc(t.b || "Take me there")}</button>` : ""}</details>`).join("");
+  openSheet("tipsSheet");
+});
+$("tipsList").addEventListener("click", e => {
+  const b = e.target.closest("[data-tip]"); if (!b) return;
+  const go = BOARD_TIPS[b.dataset.tip].go; closeSheet("tipsSheet");
+  if (go.startsWith("view:")) setView(go.slice(5)); else $(go).click();
+});
 
 /* ===================== Kitchen timers ===================== */
 /* Saved with their end times, so a reload or a trip to another app doesn't lose them. */

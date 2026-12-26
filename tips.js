@@ -45,3 +45,18 @@ const TIPS = [
     { q: "It says “Connect this phone”", a: ["Paste your own Lamplight link into the box once.", "If you don’t have it, ask whoever set up Lamplight."] }
   ]]
 ];
+
+/* The kitchen board's own short list. go: the id of the board button to press, or view:x for a tab. show: only when that button is on the board. */
+const BOARD_TIPS = [
+  { q: "Just say it", a: ["Tap 🎙 and talk. Try “Add milk and eggs to the shopping list”, “Dinner is tacos Friday”, “Set a timer for 10 minutes” or “What’s today?”", "For an event, like “Sam dentist Tuesday at 3”, check what it heard and tap Add."], go: "talk", b: "Try it" },
+  { q: "Add an event, chore, meal or note", a: ["Tap + Add and choose what it is.", "Type it the way you’d say it, or tap the microphone."], go: "openAdd" },
+  { q: "Change or delete something", a: ["Tap an event, then Edit or Delete. If it repeats, change it in Google Calendar.", "On a list, tap the ✎ beside the item."] },
+  { q: "See the whole day at once", a: ["Tap Today (☀ on smaller screens) for everything happening today.", "For another day, open Month and tap that day."], go: "openGlance" },
+  { q: "Cook from the board", a: ["Open Recipes and pick one. Tap + beside an ingredient to put it on the shopping list.", "Steps with a time have their own timer button.", "Tap Search the web to look for something new."], go: "view:recipes" },
+  { q: "Set a timer", a: ["Tap Timers (⏱ on smaller screens). Pick a time or type the minutes.", "You can run more than one. Give each a name."], go: "openTimers" },
+  { q: "Approve chore stars", show: "openStars", a: ["Tap ⭐ to see stars waiting for a parent’s OK."], go: "openStars" },
+  { q: "Start the screensaver", a: ["Tap the clock. Tap the screen to come back.", "Add photos from the phone app: Photos, then Add photos."] },
+  { q: "Keep bill amounts private", a: ["In Settings, set Bill amounts on the board to Hide.", "Set a Settings PIN too, so nobody can switch it back."], go: "openSetup" },
+  { q: "Fill the whole screen", a: ["In Settings, turn on Full screen in Chrome and tap Save.", "Then tap a blank spot on the board."], go: "openSetup" },
+  { q: "Something looks old or stuck", a: ["Tap “Updated” at the bottom to check for changes.", "If that doesn’t help, close Lamplight and open it twice."] }
+];
