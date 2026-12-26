@@ -57,6 +57,7 @@ const BOARD_TIPS = [
   { q: "Approve chore stars", show: "openStars", a: ["Tap ⭐ to see stars waiting for a parent’s OK."], go: "openStars" },
   { q: "Start the screensaver", a: ["Tap the clock. Tap the screen to come back.", "Add photos from the phone app: Photos, then Add photos."] },
   { q: "Keep bill amounts private", a: ["In Settings, set Bill amounts on the board to Hide.", "Set a Settings PIN too, so nobody can switch it back."], go: "openSetup" },
+  { q: "Put Lamplight on the home screen", a: ["Lamplight can check this tablet or computer and show you the steps."], go: "openInstall", b: "Show me" },
   { q: "Fill the whole screen", a: ["In Settings, turn on Full screen in Chrome and tap Save.", "Then tap a blank spot on the board."], go: "openSetup" },
   { q: "Something looks old or stuck", a: ["Tap “Updated” at the bottom to check for changes.", "If that doesn’t help, close Lamplight and open it twice."] }
 ];

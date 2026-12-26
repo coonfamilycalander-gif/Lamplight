@@ -17,6 +17,7 @@ A free family organizer: a kitchen board for a wall tablet (`index.html`) and a 
 | `sw.js` | GitHub Pages | `CACHE = 'lamplight-vNN'`, network-first for own files, cache-first for fonts |
 | `manifest.json`, `phone-manifest.json`, icons | GitHub Pages | Two installable apps |
 | `tips.js` | GitHub Pages | Phone tips and the board's short list (`BOARD_TIPS`); add or fix a tip when a feature changes (`node tools/check-settings.js`) |
+| `install.js` | GitHub Pages | Home screen install help for the board. Keep it free of anything about Lamplight so other apps can copy it |
 | `recipes.json` | GitHub Pages | Starter recipes |
 | `verse-of-the-day.json` (+ `.txt`) | GitHub Pages | 365 KJV verses |
 | `Code.gs` | **Apps Script only** | Backend template (~2,800 lines) |

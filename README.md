@@ -66,6 +66,7 @@ Setup takes about an hour.
 | `manifest.json`, `phone-manifest.json` | GitHub Pages | Lets the board and phone app install like apps |
 | `icon-*.png`, `apple-touch-icon.png` | GitHub Pages | App icons |
 | `tips.js` | GitHub Pages | The tips on the phone app and the board; one line per tip |
+| `install.js` | GitHub Pages | Works out whether this browser can install the board; reusable in other apps |
 | `recipes.json` | GitHub Pages | Starter recipes for the recipe box |
 | `verse-of-the-day.json` | GitHub Pages | The 365 verses of the day (KJV) |
 | `fonts/` | GitHub Pages | The board's two fonts (Literata, Atkinson Hyperlegible), kept with the site so they always load |
@@ -324,7 +325,9 @@ hours. Start with Chrome; try Fully only if you want its extras.
 What Chrome can't do: wake the screen when a timer finishes, restart itself at night, or lock the tablet
 to the board. The Apps button usually still works.
 
-**An icon on the tablet's home screen:** with the board open in Chrome (its own window, not one opened inside Gmail,
+**An icon on the tablet's home screen:** the board offers this the first time it's opened in a tablet's browser, and
+**Tips > Put Lamplight on the home screen** brings it back. It shows an Install button when Chrome allows one (Chrome
+waits until the page has been open about 30 seconds), and the right steps when it doesn't. By hand: with the board open in Chrome (its own window, not one opened inside Gmail,
 and not Incognito), tap **⋮ > Add to Home screen** or **Install app**. If neither is there, let the board finish loading,
 update Chrome in the Play Store, and look again. The installed board opens full screen. Android can't make it the
 tablet's startup app, so after a restart someone taps the icon once.

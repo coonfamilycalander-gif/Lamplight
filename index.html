@@ -10,6 +10,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link href="fonts/fonts.css" rel="stylesheet">
+<script src="install.js"></script>
 <style>
 /* ============ Tokens ============ */
 :root{
@@ -490,6 +491,12 @@ button.day-head{ min-height:44px; width:100%; text-align:left; color:inherit; cu
 .setup input:focus{ outline:3px solid var(--gold); outline-offset:1px; }
 .setup .row{ display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
 .setup .row input{ flex:1; margin:0; min-width:10rem; }
+.install-card{ position:fixed; left:50%; bottom:6.2rem; transform:translateX(-50%); z-index:8; display:flex; align-items:center; gap:.6rem 1rem; max-width:calc(100% - 2rem); padding:.8rem 1rem .8rem 1.3rem; border-radius:16px; background:var(--today); color:var(--ink); box-shadow:0 10px 34px rgba(10,17,32,.32); font-weight:700; font-size:1.05rem; }
+.idle .install-card{ display:none; }
+.in-steps{ margin:.2rem 0 1rem; padding-left:1.5rem; font-size:1.1rem; line-height:1.45; }
+.in-steps li{ margin:.55rem 0; }
+#installBody p{ font-size:1.1rem; line-height:1.45; margin:1rem 0; }
+#installBody h3{ margin-top:1.2rem; }
 .btn{ min-height:48px; padding:.65rem 1.15rem; border-radius:10px; font-weight:700; background:color-mix(in srgb, var(--ink) 9%, transparent); }
 .btn.primary{ background:var(--ink); color:var(--today); }
 .btn.ghost{ background:transparent; color:var(--ink-2); }
@@ -997,6 +1004,14 @@ body.photo-mode .amb-corner{ display:block; }
   <div class="setup-card">
     <header class="setup-head"><h2 id="dayTitle">Day</h2><button class="btn ghost" data-close>Close</button></header>
     <div class="setup-body"><div class="day-list" id="dayList"></div></div>
+  </div>
+</div>
+
+<div class="install-card" id="installCard" hidden><span>Put Lamplight on this tablet’s home screen</span><button class="btn primary" id="openInstall">Show me</button><button class="btn ghost" id="installNo">Not now</button></div>
+<div class="setup" id="installSheet" hidden role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="setup-card">
+    <header class="setup-head"><h2 id="installTitle">Put Lamplight on the home screen</h2><button class="btn ghost" data-close>Close</button></header>
+    <div class="setup-body"><div id="installBody" aria-live="polite"></div></div>
   </div>
 </div>
 
@@ -3311,6 +3326,7 @@ document.addEventListener("visibilitychange", () => {
 /* Full screen in Chrome, which has no full-screen menu item on some tablets: a page may only go full screen
    on a tap, so any tap on the board enters it again (after the back gesture or a reload leaves it). */
 document.addEventListener("pointerup", () => {
+  if (!$("installSheet").hidden) return;                      // the install steps need Chrome's own menu
   if (!S.fullScreen || window.fully || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
   document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
 }, { passive: true });
@@ -4115,6 +4131,36 @@ function closeSheet(id){
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheet(b.closest(".setup").id)));
 let boardToastT;
 function boardToast(t){ const el = $("boardToast"); el.textContent = t; el.classList.add("on"); clearTimeout(boardToastT); boardToastT = setTimeout(() => el.classList.remove("on"), 5000); }
+
+/* ===================== Install help (install.js works out what this browser can do) ===================== */
+let installShown = "";
+const boardLink = () => location.origin + location.pathname + (S.apiUrl ? `?api=${encodeURIComponent(S.apiUrl)}&key=${encodeURIComponent(S.apiKey)}` : "");
+function renderInstall(){
+  const st = Install.state(); if (st === "installed" || window.fully) $("installCard").hidden = true;
+  if ($("installSheet").hidden) return;
+  const now = st + (st === "waiting" ? Install.wait() : ""); if (now === installShown) return; installShown = now;
+  $("installBody").innerHTML = {
+    installed: `<p><b>Lamplight is installed.</b></p><p>From now on, open it from its icon. If you’re still in a Chrome tab, you can close the tab.</p>`,
+    ready: `<p>Chrome is ready. Tap the button, then tap <b>Install</b> in the box that opens.</p><button class="btn primary" id="installGo">Install Lamplight</button><p class="hint"></p>`,
+    elsewhere: `<p>This page isn’t open in Chrome itself, so it can’t be installed from here. That happens when a link opens inside Gmail or another app.</p><button class="btn primary" id="installChrome">Open in Chrome</button><p>Nothing happened? Copy the link, open Chrome from its own icon, and paste it at the top.</p><button class="btn" id="installCopy">Copy this board’s link</button><p class="hint">The link is a key to your family’s board, so don’t post it anywhere.</p>`,
+    waiting: `<p><b>Checking with Chrome… ${Install.wait()}</b></p><p>Chrome only offers to install a page after it’s been open for half a minute. Leave this open and a button should show up here.</p>`,
+    menu: `<p>Chrome didn’t offer a button, so use its menu:</p><ol class="in-steps"><li>Tap the <b>three dots</b> at the top right of Chrome. If you can’t see them, swipe down from the top of the screen.</li><li>Scroll down to <b>Add to Home screen</b> or <b>Install app</b>. It may be inside <b>Cast, save, and share</b>.</li><li>If it asks, choose <b>Install</b>.</li></ol><h3>It isn’t there?</h3><ol class="in-steps"><li>Look for a Lamplight icon already on the home screen or in the app list.</li><li>Make sure this isn’t an Incognito tab.</li><li>Update Chrome in the Play Store, restart the tablet, and come back to this page.</li></ol>`
+  }[st];
+}
+$("openInstall").addEventListener("click", () => {
+  installShown = ""; openSheet("installSheet"); renderInstall();
+  setTimeout(() => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }, 400);     // so Chrome's three dots show
+});
+$("installNo").addEventListener("click", () => { $("installCard").hidden = true; store("noInstall", "1"); boardToast("It’s in Tips if you want it later."); });
+$("installBody").addEventListener("click", async e => {
+  const id = e.target.id;
+  if (id === "installGo"){ if (!await Install.now() && Install.state() !== "installed"){ installShown = ""; renderInstall(); } }
+  if (id === "installChrome") location.href = Install.chromeLink(boardLink());
+  if (id === "installCopy") try{ await navigator.clipboard.writeText(boardLink()); e.target.textContent = "Copied"; }catch(err){ e.target.textContent = "That didn’t copy. Use the link in your email"; }
+});
+Install.onChange(renderInstall);
+setInterval(renderInstall, 1000);
+if (!DEMO && Install.android && !window.fully && Install.state() !== "installed" && !recall("noInstall")) setTimeout(() => { if (Install.state() !== "installed") $("installCard").hidden = false; }, 3000);
 
 /* ===================== Tips (the words are in tips.js) ===================== */
 $("openTips").addEventListener("click", () => {
