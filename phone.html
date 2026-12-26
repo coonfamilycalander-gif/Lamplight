@@ -433,17 +433,37 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 #p-bills.full > :not(iframe){ display:none; }
 #budgetFrame{ display:block; width:100%; height:100%; border:0; }
 #budgetFrame[hidden]{ display:none; }
+/* Settings and tips */
+#p-today > header{ position:relative; padding-right:3.4rem; }
+.gear{ position:absolute; right:0; top:0; width:48px; height:48px; border-radius:14px; background:var(--card); color:var(--ink-2); display:grid; place-items:center; }
+.gear svg{ width:1.5rem; height:1.5rem; }
+.set-row{ width:100%; display:flex; align-items:center; gap:.8rem; min-height:56px; padding:.5rem 1rem; border-bottom:1px solid var(--line); text-align:left; font-weight:700; }
+.set-row:last-child{ border-bottom:0; }
+.set-row i{ width:.8rem; height:.8rem; border-radius:50%; background:var(--c); flex:none; }
+.set-row .switch{ margin-left:auto; }
+.set-row[aria-checked="true"] .switch{ background:var(--green); }
+.set-row[aria-checked="true"] .switch::after{ transform:translateX(1.3rem); }
+.tip{ border-bottom:1px solid var(--line); }
+.tip:last-child{ border-bottom:0; }
+.tip summary{ min-height:56px; padding:.7rem 1rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:.7rem; list-style:none; }
+.tip summary::-webkit-details-marker{ display:none; }
+.tip summary::after{ content:"+"; margin-left:auto; font-size:1.4rem; line-height:1; color:var(--ink-3); }
+.tip[open] summary::after{ content:"–"; }
+.tip ol{ margin:0; padding:0 1rem .9rem 2.3rem; line-height:1.45; }
+.tip li + li{ margin-top:.4rem; }
+.tip .big{ width:auto; min-height:48px; padding:0 1.2rem; margin:0 1rem 1rem; font-size:1rem; }
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:space-around; align-items:center;
   padding:.4rem .4rem calc(env(safe-area-inset-bottom,0px) + .5rem); background:var(--card); border-top:1px solid var(--line);
 }
-.tabbar button{ flex:1; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; font-size:.78rem; font-weight:700; color:var(--ink-3); }
+.tabbar button{ flex:1; min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; font-size:13.3px; font-weight:700; color:var(--ink-3); }
 .tabbar svg{ width:1.55rem; height:1.55rem; }
-.tabbar.many button{ font-size:.66rem; letter-spacing:-.01em; min-width:0; }
+.tabbar.many button{ font-size:11.2px; letter-spacing:-.01em; min-width:0; }
 .tabbar.many svg{ width:1.4rem; height:1.4rem; }
 .tabbar button[aria-selected="true"]{ color:var(--ink); }
-.tabbar .plus{ flex:none; width:3.6rem; height:3.6rem; min-height:0; border-radius:50%; background:var(--gold); color:#1D2B3A; margin:0 .3rem; }
+.tabbar .plus{ flex:none; width:61px; height:61px; min-height:0; border-radius:50%; background:var(--gold); color:#1D2B3A; margin:0 .3rem; }
 .tabbar .plus svg{ width:1.8rem; height:1.8rem; }
+@media (max-width:370px){ .tabbar.many button{ font-size:10.2px; } .tabbar.many .plus{ width:52px; height:52px; margin:0; } }
 .tabbar .plus[aria-selected="true"]{ box-shadow:0 0 0 4px color-mix(in srgb, var(--gold) 35%, transparent); }
 
 .toast{
@@ -454,12 +474,24 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
 .toast.on{ opacity:1; transform:none; }
 @media (prefers-reduced-motion: reduce){ .toast, .switch, .switch::after{ transition:none; } }
 </style>
+<script>
+/* This phone's own choices (Settings): colors, text size, first view, hidden calendars. Applied before anything shows. */
+let prefs = {};
+try{ prefs = JSON.parse(localStorage.getItem("fbp.prefs") || "{}") || {}; }catch(e){}
+const darkRule = [...document.styleSheets].flatMap(sh => { try{ return [...sh.cssRules]; }catch(e){ return []; } }).find(x => x.media && /prefers-color-scheme/.test(x.media.mediaText));
+function applyPrefs(){
+  if (darkRule) darkRule.media.mediaText = prefs.theme === "dark" ? "all" : prefs.theme === "light" ? "not all" : "(prefers-color-scheme: dark)";
+  document.documentElement.style.fontSize = { big: "19px", bigger: "21px" }[prefs.size] || "";
+}
+applyPrefs();
+</script>
 </head>
 <body>
 
 <!-- Today -->
 <section class="page" id="p-today">
-  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hello"></h1><div class="sub" id="todayDate"></div></header>
+  <header><img class="brand" src="icon-maskable-192.png" alt="" aria-hidden="true"><h1 id="hello"></h1><div class="sub" id="todayDate"></div>
+    <button class="gear" id="openSet" aria-label="Settings and tips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
   <div id="notesBox"></div>
   <button class="stars-tile" id="starsTile" hidden></button>
   <div class="seg cal-seg" id="calSeg" role="group" aria-label="Calendar view">
@@ -810,6 +842,26 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   <div class="bar"><button class="big dark" id="connectSave">Connect</button></div>
 </section>
 
+<!-- Settings and tips -->
+<section class="sheet" id="setSheet" hidden aria-labelledby="setH">
+  <div class="sheet-top"><h2 id="setH">Settings</h2><button class="link" id="setClose">Done</button></div>
+  <button class="big" id="openTips" style="margin-top:.6rem">Tips and how-tos</button>
+  <p class="hint">These choices are only for this phone.</p>
+  <div class="field"><span class="lbl">Colors</span><div class="chips" data-pref="theme"><button type="button" data-v="">Match my phone</button><button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button></div></div>
+  <div class="field"><span class="lbl">Text size</span><div class="chips" data-pref="size"><button type="button" data-v="">Regular</button><button type="button" data-v="big">Big</button><button type="button" data-v="bigger">Bigger</button></div></div>
+  <div class="field"><span class="lbl">Open the calendar to</span><div class="chips" data-pref="view"><button type="button" data-v="">Day</button><button type="button" data-v="week">Week</button><button type="button" data-v="month">Month</button></div></div>
+  <div class="field"><span class="lbl">Calendars I see</span><div class="card" id="setCals"></div><p class="hint">Turning one off hides it here only. Nothing is deleted.</p></div>
+  <div class="field"><span class="lbl">This phone</span>
+    <button class="big ghost" id="setFresh" style="background:var(--card)">Get the newest version</button>
+    <button class="big ghost" id="setOff" style="background:var(--card);margin-top:.6rem">Disconnect this phone</button>
+    <p class="hint" id="setWho"></p></div>
+</section>
+<section class="sheet" id="tipsSheet" hidden aria-labelledby="tipsH">
+  <div class="sheet-top"><h2 id="tipsH">Tips and how-tos</h2><button class="link" id="tipsClose">Back</button></div>
+  <input type="text" id="tipsFind" placeholder="Search, like recipe or photos" autocomplete="off" aria-label="Search the tips">
+  <div id="tipsList"></div>
+</section>
+
 <nav class="tabbar" id="tabbar" role="tablist" aria-label="Sections"></nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="updating" id="updating" aria-hidden="true">Updating…</div>
@@ -821,6 +873,7 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   </div>
 </div>
 
+<script src="tips.js"></script>
 <script>
 /* Lamplight phone app.
    Each person opens it once with their own link: phone.html?api=<web app link>&key=<their key>
@@ -1054,7 +1107,7 @@ const isCelebration = title => /\b(birthday|bday|b-day|anniversary)\b/i.test(tit
 
 /* ===================== Today ===================== */
 /* ---------- Calendar: Day, Week and Month, with arrows or a swipe to move ---------- */
-let calMode = "day", calDate = today(), meals = [];
+let calMode = prefs.view || "day", calDate = today(), meals = [];
 /* Meals: one lunch and one dinner a day; a day shows only the ones that are planned (+ › Meal to plan one). */
 const mealKind = m => m.meal === "lunch" ? "lunch" : "dinner";
 function mealOn(d, which = "dinner"){ return meals.find(m => m.date === ymd(d) && mealKind(m) === which); }
@@ -1110,6 +1163,8 @@ function evRow(e, now){
 }
 const calShown = new Map();
 function drawCalendar(list){
+  const off = CALS.filter(c => (prefs.hide || []).includes(c.name)).map(c => c.id);      // turned off in Settings
+  if (off.length) list = list.filter(e => !off.includes(e.cal));
   calShown.clear();
   const now = new Date(), r = viewRange(), body = $("calBody");
   const isToday = sameDay(calDate, today());
@@ -3203,10 +3258,67 @@ $("saveBill").addEventListener("click", async () => {
   catch(err){ bills = bills.filter(b => b !== bill); renderBills(); toast("That bill didn’t save. Try again."); }
 });
 
+/* ===================== Settings and tips ===================== */
+function savePrefs(){ try{ localStorage.setItem("fbp.prefs", JSON.stringify(prefs)); }catch(e){} applyPrefs(); }
+function renderSet(){
+  document.querySelectorAll("#setSheet [data-pref] button").forEach(b => b.setAttribute("aria-pressed", String((prefs[b.parentElement.dataset.pref] || "") === b.dataset.v)));
+  $("setCals").innerHTML = CALS.map(c => `<button type="button" class="set-row" role="switch" data-cal="${esc(c.name)}" aria-checked="${!(prefs.hide || []).includes(c.name)}"><i style="--c:${c.color}"></i>${esc(c.name)}<span class="switch"></span></button>`).join("");
+}
+function markMode(){ document.querySelectorAll("#calSeg button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === calMode))); }
+markMode();
+$("openSet").addEventListener("click", async () => {
+  renderSet(); $("setOff").hidden = DEMO; $("setOff").textContent = "Disconnect this phone"; $("setSheet").scrollTop = 0; $("setSheet").hidden = false;
+  let v = ""; try{ v = ((await caches.keys()).find(k => /^lamplight-v\d+$/.test(k)) || "").replace("lamplight-v", ""); }catch(e){}
+  $("setWho").textContent = (DEMO ? "Sample family" : `Connected as ${me.name}`) + (v ? `. Version ${v}.` : ".");
+});
+$("setClose").addEventListener("click", () => $("setSheet").hidden = true);
+$("setSheet").addEventListener("click", e => {
+  const b = e.target.closest("[data-pref] button"), c = e.target.closest("[data-cal]");
+  if (b){
+    const k = b.parentElement.dataset.pref; prefs[k] = b.dataset.v; savePrefs(); renderSet();
+    if (k === "view"){ calMode = prefs.view || "day"; calDate = today(); markMode(); renderCalendar(); }
+  } else if (c){
+    const n = c.dataset.cal, h = prefs.hide || []; prefs.hide = h.includes(n) ? h.filter(x => x !== n) : h.concat(n);
+    savePrefs(); c.setAttribute("aria-checked", String(!prefs.hide.includes(n))); renderCalendar();
+  }
+});
+$("setFresh").addEventListener("click", async () => {
+  $("setFresh").textContent = "Checking…";
+  try{ const g = await navigator.serviceWorker.getRegistration(); if (g) await Promise.race([g.update(), new Promise(r => setTimeout(r, 5000))]); }catch(e){}
+  location.reload();
+});
+$("setOff").addEventListener("click", () => {
+  const b = $("setOff"), sure = "Tap again to disconnect. You’ll need your link to come back";
+  if (b.textContent !== sure) return b.textContent = sure;
+  try{ ["fbp.api", "fbp.key", CACHE_KEY].forEach(k => localStorage.removeItem(k)); }catch(e){}
+  location.replace(location.pathname);
+});
+function renderTips(){
+  const find = $("tipsFind").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const ok = t => (t.for !== "parent" || me.role === "parent") && (t.for !== "stars" || canTab("stars")) && find.every(w => (t.q + " " + t.a.join(" ")).toLowerCase().includes(w));
+  $("tipsList").innerHTML = TIPS.map(([name, list], g) => {
+    const rows = list.map((t, i) => ok(t) ? `<details class="tip"><summary>${esc(t.q)}</summary><ol>${t.a.map(x => `<li>${esc(x)}</li>`).join("")}</ol>${t.go && canTab(t.go[0]) ? `<button type="button" class="big" data-tip="${g}.${i}">Take me there</button>` : ""}</details>` : "").join("");
+    return rows ? `<div class="group">${esc(name)}</div><div class="card">${rows}</div>` : "";
+  }).join("") || `<p class="empty">Nothing matches. Try one word, like recipe.</p>`;
+}
+$("openTips").addEventListener("click", () => { $("tipsFind").value = ""; renderTips(); $("tipsSheet").scrollTop = 0; $("tipsSheet").hidden = false; });
+$("tipsClose").addEventListener("click", () => $("tipsSheet").hidden = true);
+$("tipsFind").addEventListener("input", renderTips);
+$("tipsList").addEventListener("click", async e => {
+  const b = e.target.closest("[data-tip]"); if (!b) return;
+  const [g, i] = b.dataset.tip.split("."), [t, kind] = TIPS[g][1][i].go;
+  for (const id of ["tipsSheet", "setSheet"]){                 // close one at a time, so the Back button stays in step
+    const stepped = new Promise(r => { addEventListener("popstate", r, { once: true }); setTimeout(r, 500); });
+    $(id).hidden = true; await stepped;
+  }
+  show(t);
+  if (kind) document.querySelector(`#p-add [data-kind="${kind}"]`).click();
+});
+
 /* Android's back button: close an open screen, then go back to Calendar, then ask before leaving the app. */
 history.replaceState({ root: true }, "");
 history.pushState({ guard: true }, "");                      // a spare step so back on Calendar asks first
-const sheetIds = ["billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet", "cropSheet", "miniSheet"];   // Crop opens over the photo, so back closes it first
+const sheetIds = ["tipsSheet", "setSheet", "billSheet", "billDetail", "paySheet", "hwSheet", "remindSheet", "evSheet", "cropSheet", "miniSheet"];   // Crop opens over the photo, so back closes it first
 let closingByBack = false;
 const sheetObserver = new MutationObserver(muts => {
   for (const m of muts){

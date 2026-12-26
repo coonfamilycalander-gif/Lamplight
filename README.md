@@ -65,6 +65,7 @@ Setup takes about an hour.
 | `sw.js` | GitHub Pages | Lets the board and phones open quickly and work through short outages |
 | `manifest.json`, `phone-manifest.json` | GitHub Pages | Lets the board and phone app install like apps |
 | `icon-*.png`, `apple-touch-icon.png` | GitHub Pages | App icons |
+| `tips.js` | GitHub Pages | The phone app's tips and how-tos; one line per tip |
 | `recipes.json` | GitHub Pages | Starter recipes for the recipe box |
 | `verse-of-the-day.json` | GitHub Pages | The 365 verses of the day (KJV) |
 | `fonts/` | GitHub Pages | The board's two fonts (Literata, Atkinson Hyperlegible), kept with the site so they always load |
@@ -392,6 +393,9 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 - **Photos:** phone app **Photos > Add photos**. They rotate on the board's screensaver
   (the newest 500), each one once before any repeats. Tap a photo and choose **Crop** to save a cropped copy, or (parents) replace the original.
 - **Verse of the day:** 365 KJV verses, one per day of the year. Turn it off in board Settings.
+- **Phone settings and tips:** tap the button at the top right of Calendar for colors, text size, which view opens
+  first, which calendars this phone shows, and **Tips and how-tos**, which has step-by-step answers with a button
+  to the right screen. These choices are only for that phone.
 - **Android back button:** closes what's open, then returns to Calendar, then asks before closing the app.
 
 ## 15. Updating Lamplight

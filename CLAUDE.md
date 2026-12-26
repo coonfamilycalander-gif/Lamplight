@@ -16,6 +16,7 @@ A free family organizer: a kitchen board for a wall tablet (`index.html`) and a 
 | `phone.html` | GitHub Pages | The phone app (~3,100 lines) |
 | `sw.js` | GitHub Pages | `CACHE = 'lamplight-vNN'`, network-first for own files, cache-first for fonts |
 | `manifest.json`, `phone-manifest.json`, icons | GitHub Pages | Two installable apps |
+| `tips.js` | GitHub Pages | Phone tips; add or fix a tip when a feature changes (`node tools/check-settings.js`) |
 | `recipes.json` | GitHub Pages | Starter recipes |
 | `verse-of-the-day.json` (+ `.txt`) | GitHub Pages | 365 KJV verses |
 | `Code.gs` | **Apps Script only** | Backend template (~2,800 lines) |
