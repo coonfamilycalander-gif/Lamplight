@@ -637,7 +637,7 @@ button.day-head{ min-height:44px; width:100%; text-align:left; color:inherit; cu
 .bill-sum .k{ font-size:1rem; color:var(--ink-2); font-weight:700; }
 .bill-sum .v{ font-family:var(--font-display); font-weight:600; font-size:2.6rem; line-height:1.05; font-variant-numeric:lining-nums tabular-nums; }
 .bill-sum .s{ font-size:.95rem; color:var(--ink-2); }
-.bill-sum .reveal{ margin-left:auto; align-self:center; }
+.bill-sum .peek{ margin-left:auto; align-self:center; }
 .bill-scroll{ flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .bill-group{ margin:1.1rem .3rem .3rem; font-weight:700; color:var(--ink-2); }
 .bill{
@@ -3849,9 +3849,9 @@ function renderBills(){
     <div><div class="k">Paid so far</div><div class="v">${amt(cur.paid)}</div><div class="s">${cur.paidBills.length} bill${cur.paidBills.length === 1 ? "" : "s"}</div></div>
     <div><div class="k">Still to pay</div><div class="v">${amt(cur.total)}</div><div class="s">${cur.bills.length} bill${cur.bills.length === 1 ? "" : "s"}</div></div>
     <div><div class="k">${cur.left < 0 ? "Short" : "Left"}</div><div class="v" style="color:${cur.left < 0 ? "#C2402A" : "#178A62"}">${amt(Math.abs(cur.left))}</div><div class="s">${cur.left < 0 ? "move a bill to next week" : "after bills"}</div></div>
-    ${S.hideAmounts ? `<button class="btn reveal" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`
+    ${S.hideAmounts ? `<button class="btn peek" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`
     : `<div><div class="k">Bills in the next 7 days</div><div class="v">${amt(cur.total)}</div><div class="s">Add paychecks in the phone app to see what’s left each week.</div></div>
-    ${S.hideAmounts ? `<button class="btn reveal" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`;
+    ${S.hideAmounts ? `<button class="btn peek" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`;
 
   const row = b => {
     const on = b.payOn || b.due, dt = ymdDate(b.paid ? (b.paidOn || b.due) : on), n = daysBetween(t, on), ge = graceEnd(b);
