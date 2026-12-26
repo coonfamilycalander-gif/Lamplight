@@ -688,6 +688,7 @@ input[type=time]{ width:100%; border-radius:14px; border:2px solid var(--line); 
   </div>
   <div id="billList"></div>
   <div class="two-btn"><button class="big" id="openAddBill">Add a bill</button><button class="big ghost" id="openPay">Paychecks</button></div>
+  <button class="big ghost" id="copyBudget" style="width:100%;margin-top:.6rem">Copy to Budget</button>
 </section>
 
 <section class="sheet" id="miniSheet" hidden aria-labelledby="miniH">
@@ -3056,6 +3057,19 @@ function renderPayRows(){
     </div>`;
   }).join("");
 }
+/* Copies the bills and paychecks as one code to paste into Lamplight Budget ("Bring in from Lamplight"). */
+$("copyBudget").addEventListener("click", async () => {
+  const data = { bills: bills.map(({ id, name, amount, due, payOn, grace, every, repeats, autopay, paid, paidOn }) => ({ id, name, amount, due, payOn, grace, every, repeats, autopay, paid, paidOn })), pay };
+  let bin = ""; new TextEncoder().encode(JSON.stringify(data)).forEach(b => { bin += String.fromCharCode(b); });
+  const code = "LAMPLIGHT1." + btoa(bin);
+  let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; }
+  catch {
+    const t = document.createElement("textarea"); t.value = code; t.style.cssText = "position:fixed;opacity:0"; document.body.append(t); t.select();
+    try { ok = document.execCommand("copy"); } catch {} t.remove();
+  }
+  toast(ok ? "Copied. Now open Lamplight Budget, tap Bring in from Lamplight, and paste." : "Your phone didn’t allow the copy. Try again.");
+});
 $("openPay").addEventListener("click", () => {
   payDraft = JSON.parse(JSON.stringify(pay && pay.paydays && pay.paydays.length ? pay : { paydays: [{ name: me.name, dow: 5, amount: 0 }], overrides: {} }));
   payDraft.overrides = payDraft.overrides || {};

@@ -232,6 +232,9 @@ choose a later paycheck under **Pay it with** to defer it; the plan warns if tha
 Next month's repeating bills appear faded as **estimates** until the real bill exists. **All bills** shows
 every biller with what's next and when it was last paid; **History** shows a year of paid bills by month.
 
+**Copy to Budget** (at the bottom of Bills) copies your bills and paychecks so you can paste them into the separate
+Lamplight Budget app. Nothing in Lamplight changes.
+
 Paid bills stay on the calendar, faded, marked ✓.
 
 ## 11. Forwarding emails
