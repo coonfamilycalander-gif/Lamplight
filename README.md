@@ -321,6 +321,11 @@ hours. Start with Chrome; try Fully only if you want its extras.
 What Chrome can't do: wake the screen when a timer finishes, restart itself at night, or lock the tablet
 to the board. The Apps button usually still works.
 
+**An icon on the tablet's home screen:** with the board open in Chrome (its own window, not one opened inside Gmail,
+and not Incognito), tap **⋮ > Add to Home screen** or **Install app**. If neither is there, let the board finish loading,
+update Chrome in the Play Store, and look again. The installed board opens full screen. Android can't make it the
+tablet's startup app, so after a restart someone taps the icon once.
+
 ### Fully Kiosk (optional, about $11 one time)
 
 1. Install **Fully Kiosk Browser** and buy the PLUS license.
