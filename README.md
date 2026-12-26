@@ -288,7 +288,8 @@ without adding anything. Run **processForwards** to handle them right away inste
 
 ## 12. Search on the board (optional)
 
-**Recipes > Search the web** opens Google results in a new tab until you give the board its own search engine:
+**Recipes > Search the web** shows Google results on the board, using a search engine that's built in. To pick your
+own sites instead, make your own:
 
 1. In the family account, go to **programmablesearchengine.google.com > Add**. Name it Lamplight.
 2. Add the sites to search, **one at a time** (Google no longer allows "the entire web" for new engines). For
@@ -418,7 +419,7 @@ On the board, **Settings > Tablet extras > Apps** lists apps the Apps button can
 | A forwarded email wasn't handled | Check the sender is in `FORWARD_FROM`, then run **previewForwards**. Gmail labels **Lamplight/Added** and **Lamplight/Skipped** show what happened. |
 | A photo or screenshot reads badly | Use a flat, well-lit, close photo; a screenshot reads best of all. |
 | Some photos didn't upload | Keep the phone app open until it says how many were added, then tap **Try those again** if any are left. Many phones only let you pick about 100 at a time. |
-| Search opens a new tab | Add a Search engine ID (section 12). |
+| Search opens a new tab | The board has an old version saved. Reload it once or twice. |
 | The board goes white after some hours in Fully Kiosk (or flashes black, or the text looks squeezed with hardware acceleration off) | Some tablets' built-in web view, which Fully uses, runs out of graphics memory. Run the board in Chrome instead: open your board link, turn on **Settings > Full screen in Chrome**, and tap a blank spot. Set the tablet's home app back to its own launcher and turn off Fully's Launch on Boot. Chrome doesn't start on its own after a restart, so open it each morning. |
 
 ## 17. Privacy and security

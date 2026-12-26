@@ -1052,8 +1052,8 @@ body.photo-mode .amb-corner{ display:block; }
       </section>
       <section>
         <h3>Tablet extras</h3>
-        <p class="hint">Optional. With a Programmable Search Engine ID, “Search the web” shows Google results right on the board.</p>
-        <label>Search engine ID<input id="sPse" type="text" autocomplete="off" spellcheck="false" placeholder="Leave blank to open Google in the browser"></label>
+        <p class="hint">“Search the web” shows Google results right on the board. To choose your own sites, put your own Programmable Search Engine ID here.</p>
+        <label>Search engine ID<input id="sPse" type="text" autocomplete="off" spellcheck="false" placeholder="Leave blank to use the built-in one"></label>
         <label>Apps on the Apps screen<textarea id="sApps" rows="5" spellcheck="false"></textarea></label>
         <p class="hint">One per line, written as name = Android package name.</p>
       </section>
@@ -4313,14 +4313,16 @@ function realHref(a){
   }
 }, true));
 
-/* With a Programmable Search Engine ID in Settings, results show in a pop-up; without one, Google opens in the browser. */
+/* Google results show in a pop-up, from the engine in Settings or the built-in one. */
+const PSE_DEFAULT = "545e7804314ab4336";   // the search engine every board uses unless Settings has its own (not a secret)
+const pseId = () => S.pseId || PSE_DEFAULT;
 let cseLoad = null, cseRendered = false;
 function loadCSE(){
   if (cseLoad) return cseLoad;
   cseLoad = new Promise(res => {
     window.__gcse = { parsetags: "explicit", callback: () => res(true) };
     const sc = document.createElement("script");
-    sc.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(S.pseId); sc.async = true;
+    sc.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(pseId()); sc.async = true;
     sc.onerror = () => res(false);
     document.head.appendChild(sc);
     setTimeout(() => res(false), 12000);
@@ -4328,7 +4330,7 @@ function loadCSE(){
   return cseLoad;
 }
 async function webSearch(q){
-  if (!S.pseId){ window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank"); return; }
+  if (!pseId()){ window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank"); return; }
   openSheet("searchSheet"); $("cseMsg").textContent = "Loading Google search…";
   const ok = await loadCSE();
   if (!ok || !window.google?.search?.cse){ $("cseMsg").textContent = "Google search didn’t load. Check the search engine ID in Settings and the internet connection."; return; }
