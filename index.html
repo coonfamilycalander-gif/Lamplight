@@ -637,7 +637,6 @@ button.day-head{ min-height:44px; width:100%; text-align:left; color:inherit; cu
 .bill-sum .k{ font-size:1rem; color:var(--ink-2); font-weight:700; }
 .bill-sum .v{ font-family:var(--font-display); font-weight:600; font-size:2.6rem; line-height:1.05; font-variant-numeric:lining-nums tabular-nums; }
 .bill-sum .s{ font-size:.95rem; color:var(--ink-2); }
-.bill-sum .peek{ margin-left:auto; align-self:center; }
 .bill-scroll{ flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .bill-group{ margin:1.1rem .3rem .3rem; font-weight:700; color:var(--ink-2); }
 .bill{
@@ -1976,7 +1975,7 @@ function openBoardEvent(e){
   $("evbCard").innerHTML = `<div class="t" style="--c:${c.color}"><i></i><span>${esc(decorate(maskTitle(e.title)))}</span></div>
     <div class="r">${when}</div><div class="r">${esc(c.name)}’s calendar</div>
     ${e.location ? `<div class="r">📍 ${esc(e.location)}</div>` : ""}
-    ${e.notes ? `<div class="r" style="white-space:pre-wrap">${esc(e.notes)}</div>` : ""}`;
+    ${e.notes ? `<div class="r" style="white-space:pre-wrap">${esc(/^bills$/i.test(c.name) ? maskTitle(e.notes) : e.notes)}</div>` : ""}`;
   let why = "";
   if (e.recurring) why = "This one repeats, so change it in Google Calendar.";
   else if (/^bills$/i.test(c.name)) why = "Bills are changed in the Bills tab.";
@@ -3736,8 +3735,7 @@ document.addEventListener("click", e => {
 
 /* ===================== Bills ===================== */
 /* Each bill: { id, name, amount (number or null), due "yyyy-mm-dd", autopay, repeats, paid, source "email" | "manual" } */
-let revealUntil = 0;
-const amountsShown = () => !S.hideAmounts || Date.now() < revealUntil;
+const amountsShown = () => !S.hideAmounts;      // only Settings changes this: hidden means hidden
 function maskTitle(t){ return amountsShown() ? t : t.replace(/\s*\$\s?[\d,]+(?:\.\d{2})?/g, "").replace(/\s{2,}/g, " ").trim(); }
 const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -3848,10 +3846,8 @@ function renderBills(){
     <div><div class="k">This week, ${shortDay(cur.start)}</div><div class="v">${amt(cur.income)}</div><div class="s">${cur.who.length ? "coming in · " + esc(cur.who.join(" and ")) : "no paycheck this week"}</div></div>
     <div><div class="k">Paid so far</div><div class="v">${amt(cur.paid)}</div><div class="s">${cur.paidBills.length} bill${cur.paidBills.length === 1 ? "" : "s"}</div></div>
     <div><div class="k">Still to pay</div><div class="v">${amt(cur.total)}</div><div class="s">${cur.bills.length} bill${cur.bills.length === 1 ? "" : "s"}</div></div>
-    <div><div class="k">${cur.left < 0 ? "Short" : "Left"}</div><div class="v" style="color:${cur.left < 0 ? "#C2402A" : "#178A62"}">${amt(Math.abs(cur.left))}</div><div class="s">${cur.left < 0 ? "move a bill to next week" : "after bills"}</div></div>
-    ${S.hideAmounts ? `<button class="btn peek" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`
-    : `<div><div class="k">Bills in the next 7 days</div><div class="v">${amt(cur.total)}</div><div class="s">Add paychecks in the phone app to see what’s left each week.</div></div>
-    ${S.hideAmounts ? `<button class="btn peek" id="revealBtn">${shown ? "Hide amounts" : "Show amounts"}</button>` : ""}`;
+    <div><div class="k">${cur.left < 0 ? "Short" : "Left"}</div><div class="v" style="color:${cur.left < 0 ? "#C2402A" : "#178A62"}">${amt(Math.abs(cur.left))}</div><div class="s">${cur.left < 0 ? "move a bill to next week" : "after bills"}</div></div>`
+    : `<div><div class="k">Bills in the next 7 days</div><div class="v">${amt(cur.total)}</div><div class="s">Add paychecks in the phone app to see what’s left each week.</div></div>`;
 
   const row = b => {
     const on = b.payOn || b.due, dt = ymdDate(b.paid ? (b.paidOn || b.due) : on), n = daysBetween(t, on), ge = graceEnd(b);
@@ -3886,12 +3882,6 @@ function renderBills(){
   $("billList").innerHTML = html;
 }
 $("billsView").addEventListener("click", async e => {
-  if (e.target.closest("#revealBtn")){
-    revealUntil = amountsShown() ? 0 : Date.now() + 30000;
-    renderBills(); renderWeek();
-    if (revealUntil) setTimeout(() => { if (view === "bills") renderBills(); renderWeek(); }, 30500);
-    return;
-  }
   const btn = e.target.closest(".pay");
   if (!btn){
     const row = e.target.closest(".bill[data-id]"); if (!row || String(row.dataset.id).startsWith("est-")) return;
@@ -3918,13 +3908,13 @@ function openBillB(b){
   const on = b.payOn || b.due; if (!choices.some(c => c.v === on)) choices.push({ v: on, l: shortDay(on) });
   openMiniB({ title: b.name, fields: [
       { id: "n", label: "Name", value: b.name }, { id: "d", label: "Due date", type: "date", value: b.due },
-      { id: "a", label: "Amount", value: b.amount == null ? "" : Number(b.amount).toFixed(2), mode: "decimal", placeholder: "Leave blank if you don’t know yet" },
+      { id: "a", label: "Amount", value: b.amount == null || !amountsShown() ? "" : Number(b.amount).toFixed(2), mode: "decimal", placeholder: b.amount != null && !amountsShown() ? "Hidden. Type a new amount to change it" : "Leave blank if you don’t know yet" },
       { id: "p", label: "Pay it with", type: "chips", value: on, options: choices },
       { id: "g", label: "Grace period", type: "chips", value: String(b.grace || 0), options: [0, 5, 10, 15, 30].map(g => ({ v: String(g), l: g ? g + " days" : "None" })) },
       { id: "au", label: "Autopay", type: "chips", value: b.autopay ? "1" : "", options: [{ v: "", l: "No" }, { v: "1", l: "Yes" }] },
       { id: "r", label: "Repeats", type: "chips", value: everyOfBillB(b), options: everyOptionsB(everyOfBillB(b)) }],
     onSave: async v => {
-      const raw = v.a.replace(/[$,\s]/g, ""), amount = raw === "" ? null : Math.round(Number(raw) * 100) / 100;
+      const raw = v.a.replace(/[$,\s]/g, ""), amount = raw === "" ? (amountsShown() ? null : b.amount) : Math.round(Number(raw) * 100) / 100;
       if (raw !== "" && !(amount >= 0)) throw new Error("The amount should be a number, like 61.25.");
       const due = v.d || b.due, payOn = v.p === b.due && due !== b.due ? due : (v.p || due);
       const before = { ...b };

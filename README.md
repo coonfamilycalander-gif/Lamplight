@@ -190,7 +190,8 @@ yearly repeating event by the next morning (it's checked at 5 am), and gets 🎂
 1. Open the **board link** from printLinks in Chrome.
 2. **Settings** (bottom right): choose your town for the weather, and look through the display options
    (°F/°C, 12/24-hour, 5 or 7 days, screensaver, colors following the sky, verse, countdowns, hiding bill
-   amounts).
+   amounts). With amounts hidden, nothing on the board shows them; set a Settings PIN so only parents can turn
+   them back on.
 3. Add something on each calendar in Google Calendar and watch it appear within a minute or two.
 
 If Chrome offers to **save a password** on the Settings key box, choose **Never**.
