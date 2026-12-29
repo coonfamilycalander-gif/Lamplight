@@ -326,6 +326,7 @@ function doPost(e) {
           removeBillEvent_(r.eventId);                          // redraw its calendar copy with the new details
           update_('Bills', r._row, { eventId: mirrorBill_(Object.assign({}, r, ch)) });
         }
+        if (ch.every && bool_(r.paid)) nextMonthBill_(Object.assign({}, r, ch), ymd_(new Date()));    // already paid, so nothing else would add the next one
         return json_({ ok: true });
       }
       case 'billDelete': {
@@ -1437,7 +1438,8 @@ function nextDue_(due, every, day) {
   const p = due.split('-').map(Number), last = new Date(p[0], p[1] - 1 + n + 1, 0).getDate();
   return ymd_(new Date(p[0], p[1] - 1 + n, Math.min(day || p[2], last)));
 }
-function nextMonthBill_(r) {
+/** Adds the next of a repeating bill. from: see budgetNext_. */
+function nextMonthBill_(r, from) {
   const every = everyOf_(r); if (!every) return;
   const due = ymdCell_(r.due), all = rows_('Bills');
   // A bill on the last day of a short month (Feb 28, Apr 30) may really be due later in the month:
@@ -1450,7 +1452,9 @@ function nextMonthBill_(r) {
       if (b.name === r.name && d < due) day = Math.max(day, Number(d.slice(8, 10)) || 0);
     });
   }
-  const nextDue = nextDue_(due, every, day);
+  if (from && all.some(function (b) { return String(b.name).toLowerCase() === String(r.name).toLowerCase() && ymdCell_(b.due) > due; })) return;
+  let nextDue = nextDue_(due, every, day);
+  while (from && nextDue < from) nextDue = nextDue_(nextDue, every, day);
   const exists = all.some(function (b) { return b.name === r.name && ymdCell_(b.due) === nextDue; });
   if (!exists) addBill_({ name: r.name, amount: r.amount === '' ? null : r.amount, due: nextDue, autopay: bool_(r.autopay), repeats: true, every: every, grace: r.grace }, 'repeat');
 }
@@ -1561,8 +1565,17 @@ function budgetPay_(st, id, paid) {
     st.dlog.push({ id: budgetTie_(b.id, 'p', b.due), debt: debt.id, date: today, amount: b.amount,
                    interest: Math.round(Math.max(0, budgetOwed_(st, debt)) * (debt.rate / 100 * days / 365)), bill: b.id });
   }
-  if (!b.every || (debt && budgetOwed_(st, debt) <= 0)) return;
-  const due = nextDue_(b.due, b.every, b.day), next = budgetTie_(b.id, 'n', due);
+  if (b.every) budgetNext_(st, b);
+}
+/** Adds the next of a repeating bill. With from (repeat was turned on after it was paid): the first one due on or after
+ *  that day, and only if no later bill has the same name. */
+function budgetNext_(st, b, from) {
+  const debt = b.debt ? st.debts.filter(function (d) { return d.id === b.debt; })[0] : null;
+  if (debt && budgetOwed_(st, debt) <= 0) return;
+  if (from && st.bills.some(function (x) { return x.name.toLowerCase() === b.name.toLowerCase() && x.due > b.due; })) return;
+  let due = nextDue_(b.due, b.every, b.day);
+  while (from && due < from) due = nextDue_(due, b.every, b.day);
+  const next = budgetTie_(b.id, 'n', due);
   if (st.bills.some(function (x) { return x.from === b.id || x.id === next || (x.name === b.name && x.due === due); })) return;
   st.bills.push(Object.assign({}, b, { id: next, due: due, payOn: '', paid: false, paidOn: '', amount: b.varies ? null : b.amount, from: b.id, edited: false }));
 }
@@ -1585,6 +1598,7 @@ function budgetEdit_(st, id, ch) {
   if ('autopay' in ch) b.autopay = !!ch.autopay;
   if ('every' in ch) b.every = cleanEvery_(ch.every); else if ('repeats' in ch && !!ch.repeats !== !!b.every) b.every = ch.repeats ? 'm1' : '';
   b.edited = true;
+  if ('every' in ch && b.every && b.paid) budgetNext_(st, b, ymd_(new Date()));    // already paid, so nothing else would add the next one
 }
 function budgetAdd_(bill) {
   const due = ymdOk_(bill.due), name = clean_(bill.name, 80), id = id_();

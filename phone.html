@@ -1025,11 +1025,11 @@ function applyPhoneData(d){
 }
 const CACHE_KEY = "fbp.data:" + KEY.slice(0, 12);
 function updating(on){ $("updating").classList.toggle("on", on); }
-async function load(){
+async function load(fresh){                 // fresh: skip the saved copy, which is older than what's on the screen
   if (!DEMO){
     let saved = null;
     try{ saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); }catch(e){}
-    if (saved){ applyPhoneData(saved); buildTabs(); renderAll(); }
+    if (saved && !fresh){ applyPhoneData(saved); buildTabs(); renderAll(); }
     updating(true);
     try{
       const r = await fetch(API + (API.includes("?") ? "&" : "?") + "action=phone&key=" + encodeURIComponent(KEY), { cache: "no-store" });
@@ -2777,6 +2777,10 @@ function nextDueJS(due, e){
   let x = due; for (let i = 0; i < n; i++) x = addMonthYmd(x); return x;
 }
 const everyState = {};
+const newerBill = b => bills.find(x => x.name.toLowerCase() === b.name.toLowerCase() && x.due > b.due);
+/* After a bill is paid or changed, fetch the list so the next one it added shows up. Waits for the last tap to save. */
+let billSaves = 0;
+async function saveBill(body){ billSaves++; try{ await api(body); }finally{ billSaves--; } if (!billSaves) load(true); }
 function renderEvery(pre, value){
   const custom = value && !EVERY.some(x => x[0] === value);
   everyState[pre] = { value: value || "", other: custom, n: custom ? Number(value.slice(1)) : (everyState[pre]?.n || 2), u: custom ? value[0] : (everyState[pre]?.u || "w") };
@@ -2789,7 +2793,7 @@ function drawEvery(pre){
   $(pre + "EveryN").value = st.n;
   document.querySelectorAll(`#${pre}EveryUnit button`).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.u === st.u)));
   const e = readEvery(pre);
-  $(pre + "EveryHint").textContent = e ? `The next one is added when this one is paid.` : "";
+  $(pre + "EveryHint").textContent = !e || (pre === "bd" && bd.paid && newerBill(bd)) ? "" : pre === "bd" && bd.paid ? "This one is paid, so the next one is added when you save." : "The next one is added when this one is paid.";
 }
 function readEvery(pre){
   const st = everyState[pre]; if (!st) return "";
@@ -3061,12 +3065,17 @@ $("billSeg").addEventListener("click", e => {
 $("billList").addEventListener("click", async e => {
   const row = e.target.closest(".bill"); if (!row) return;
   const b = bills.find(x => String(x.id) === row.dataset.id);
-  if (!b){ if (String(row.dataset.id).startsWith("est-")) toast("That’s an estimate from last month. It becomes a real bill when the current one is paid."); return; }
+  if (!b){
+    const last = estimatedBills().find(x => x.id === row.dataset.id), from = last && bills.filter(x => x.name === last.name).sort((a, c) => c.due.localeCompare(a.due))[0];
+    if (from && from.paid){ openBill(from); return toast("Tap Save to add the next one."); }
+    if (last) toast("That’s an estimate from last month. It becomes a real bill when the current one is paid.");
+    return; }
   if (!e.target.closest(".pay")) return openBill(b);
   b.paid = !b.paid; b.paidOn = b.paid ? ymd(today()) : ""; renderBills(); renderToday();
   if (b.paid) toast(`${b.name} marked paid.`);
   if (DEMO) return;
-  try{ await api({ action: "billPaid", id: b.id, paid: b.paid }); }catch(err){ b.paid = !b.paid; renderBills(); toast("That didn’t save. Try again."); }
+  try{ await saveBill({ action: "billPaid", id: b.id, paid: b.paid }); }
+  catch(err){ b.paid = !b.paid; renderBills(); toast("That didn’t save. Try again."); }
 });
 
 /* One bill: amount, which paycheck pays it, grace period */
@@ -3131,7 +3140,7 @@ $("bdSave").addEventListener("click", async () => {
   $("billDetail").hidden = true; renderBills(); renderToday();
   toast(bdPayOn !== before.payOn ? `${b.name} moved to ${shortDate(bdPayOn)}.` : `${b.name} saved.`);
   if (DEMO) return;
-  try{ await api({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, every }); }
+  try{ await saveBill({ action: "billUpdate", id: b.id, amount, payOn: bdPayOn, grace: bdGrace, name, due: bdDraft.due, autopay: bdDraft.autopay, every }); }
   catch(err){ Object.assign(b, before); renderBills(); toast("That didn’t save. Try again."); }
 });
 

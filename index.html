@@ -3924,8 +3924,8 @@ $("billsView").addEventListener("click", async e => {
   const b = getBills().find(x => String(x.id) === btn.closest(".bill").dataset.id); if (!b) return;
   b.paid = !b.paid; b.paidOn = b.paid ? ymd(new Date()) : ""; renderBills();
   if (DEMO) return;
-  try{ await post({ action: "billPaid", id: b.id, paid: b.paid }); }
-  catch(err){ b.paid = !b.paid; renderBills(); }
+  try{ await post({ action: "billPaid", id: b.id, paid: b.paid }); setTimeout(() => loadBoard(true), 1200); }      // brings in the next one it added
+  catch(err){ b.paid = !b.paid; renderBills(); if (/amount first/.test(err.message)){ openBillB(b); boardToast("Put in the amount and save, then tick it paid."); } }
 });
 
 const EVERY_B = [["", "Once"], ["w1", "Weekly"], ["w2", "Every 2 weeks"], ["m1", "Monthly"], ["m3", "Every 3 months"], ["m6", "Every 6 months"], ["m12", "Yearly"]];
