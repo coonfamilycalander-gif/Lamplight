@@ -57,7 +57,8 @@ Note: the README's file table says the backend files sit in `apps-script/`, but 
 
 ## Lamplight Budget
 **Lamplight Budget** is its own app (repo `FBCKJV/Lamplight-Budget`, live at fbckjv.app/Lamplight-Budget/). It keeps one JSON file in the family's Google Drive.
-- When a parent taps **Use the full budget here**, `budgetLink_` stores the file's ID in Script Property `BUDGET_FILE`. `budgetOn_()` then sends every bill and paycheck read (`rows_('Bills')`, `getPay_`) and write to that file. The Bills sheet is never changed by it, so `budgetUnlink_` can go back.
+- A new family gets it from `setup()` (unless `BUDGET: false`): `budgetLink_` uses the budget file in Drive, or makes one with `budgetNew_`, which brings the old bills and paychecks along (must match `fromLamplight` and `blank` in the budget app's `core.js`). The separate app can't see a file made here (Google's `drive.file` limit).
+- When a parent of an older family taps **Use the full budget here**, `budgetLink_` stores the file's ID in Script Property `BUDGET_FILE`. `budgetOn_()` then sends every bill and paycheck read (`rows_('Bills')`, `getPay_`) and write to that file. The Bills sheet is never changed by it, so `budgetUnlink_` can go back.
 - `budgetPay_` must match `payBill` / `unpayBill` in the budget app's `core.js`. **After changing either, or anything else in that section, run `node tools/check-lamplight.js <path to this repo>` in the budget repo.**
 - `mirrorBudget_` keeps the Bills calendar in step (event IDs in the `BillEvents` sheet). `checkReminders` runs it when the file has changed.
 - On the phone the app runs in a frame in the Bills tab and talks to `phone.html` with `postMessage`; only its own address is answered. If the app's address ever changes, change `BUDGET_URL` in `phone.html`.

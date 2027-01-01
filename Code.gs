@@ -79,6 +79,10 @@ const CONFIG = {
   CHORE_STARS: true,
   STAR_GOAL: 20,                           // the goal bar on the board; a parent taps "Start over" when it's reached
 
+  // The full budget (paychecks, spending, savings) in the parents' Bills tab. New families start with it on;
+  // false starts a new family with the simple Bills page. It doesn't change a family that's already set up.
+  BUDGET: true,
+
   // Family notes ("Took the dog out", "Pick up milk"): show on the board, ping everyone's phone,
   // and clear after this many hours unless pinned.
   NOTE_HOURS: 24,
@@ -1484,9 +1488,10 @@ function removeBillEvent_(eventId) {
    Lamplight Budget: the shared budget takes the place of the Bills sheet
    ====================================================================== */
 
-/* The Lamplight Budget app keeps one file in this account's Google Drive. Once a parent taps "Use the full
-   budget here" on the phone's Bills page, bills and paychecks are read from that file and changes go into it,
-   so the phones, the board and the budget app all show the same thing. The Bills sheet is left as it was, and
+/* The budget is one file in this account's Google Drive. setup() makes it for a new family. A family on the old
+   Bills page gets it when a parent taps "Use the full budget here". From then on bills and paychecks are read
+   from that file and changes go into it, so the phones and the board all show the same thing. If the separate
+   Lamplight Budget app made the file, that app shows it too; Google doesn't let it see a file made here. The Bills sheet is left as it was, and
    "Go back to the old Bills page" returns to it. The file keeps money in whole cents; the rest of Lamplight
    uses dollars. The paying rules here match payBill and unpayBill in the budget app's core.js. */
 const BUDGET_NAME = 'Lamplight Budget (do not edit).json';
@@ -1705,10 +1710,47 @@ function budgetCheck_() {
 }
 
 /* ---------- Turning it on and off ---------- */
+/** Makes the budget file, with whatever bills and paychecks the old Bills page has. The rules match fromLamplight in
+ *  the budget app's core.js, and the empty file matches blank there. */
+function budgetNew_() {
+  const today = ymd_(new Date()), low = function (v) { return String(v || '').trim().toLowerCase(); };
+  const known = function (v) { return v !== '' && v != null && isFinite(Number(v)); }, cents = function (v) { return Math.round(Number(v) * 100) || 0; };
+  const st = { app: 'lamplight-budget', v: 1, created: today, lastBackup: '', method: 'small', debtExtra: 0,
+               paychecks: [], income: [], periods: [], bills: [], envelopes: [], spends: [], goals: [], glog: [], debts: [], dlog: [] };
+  const list = rows_('Bills').filter(function (b) { return b.name && ymdOk_(ymdCell_(b.due)); });
+  list.forEach(function (b) {
+    const due = ymdCell_(b.due), id = 'lm' + String(b.id || b.name + due).replace(/[^a-z0-9]/gi, '').slice(0, 24);
+    if (st.bills.some(function (x) { return x.id === id || (low(x.name) === low(b.name) && x.due === due); })) return;
+    const mates = list.filter(function (x) { return low(x.name) === low(b.name); }), every = everyOf_(b), d = Number(due.slice(8)), p = due.split('-').map(Number);
+    const amounts = {}; mates.forEach(function (x) { amounts[known(x.amount) ? Number(x.amount) : 'none'] = true; });
+    // Due on a short month's last day: the other months show which day it's really due
+    const day = d === new Date(p[0], p[1], 0).getDate() ? Math.max.apply(null, mates.map(function (x) { return Number(ymdCell_(x.due).slice(8)); })) : d;
+    const paid = bool_(b.paid), payOn = ymdOk_(ymdCell_(b.payOn));
+    st.bills.push({ id: id, name: clean_(b.name, 80), amount: known(b.amount) ? cents(b.amount) : null, due: due, payOn: !paid && payOn !== due ? payOn : '',
+                    grace: Number(b.grace) || 0, every: every, day: day, varies: !!every && (!!amounts.none || Object.keys(amounts).length > 1), autopay: bool_(b.autopay), note: '',
+                    paid: paid, paidOn: paid ? ymdOk_(ymdCell_(b.paidOn)) || due : '', debt: '', from: '', edited: true });
+  });
+  const pay = getPay_(), over = pay.overrides || {};
+  (pay.paydays || []).forEach(function (p, i) {
+    const freq = p.freq || 'weekly';
+    if (st.paychecks.some(function (x) { return low(x.name) === low(p.name); }) || (freq === 'biweekly' && !ymdOk_(p.next))) return;
+    st.paychecks.push({ id: 'lp' + (i + 1) + low(p.name).replace(/[^a-z0-9]/g, '').slice(0, 12), name: p.name || 'Paycheck', amount: cents(p.amount), varies: false, freq: freq,
+                        dow: Number(p.dow == null ? 5 : p.dow), next: p.next || '', days: p.days || [15, 31], day: p.day || 1 });
+  });
+  // A week with its own total: when only one check lands in it, that's what the check came to
+  Object.keys(over).forEach(function (s) {
+    if (!ymdOk_(s) || !known(over[s])) return;
+    const d = dateFromYmd_(s), end = ymd_(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)), hits = [];
+    if (end <= today) return;
+    st.paychecks.forEach(function (p) { payDatesIn_(p, s, end).forEach(function (on) { hits.push({ p: p, on: on }); }); });
+    if (hits.length === 1) st.income.push({ id: budgetTie_(hits[0].p.id, 'i', hits[0].on), pay: hits[0].p.id, on: hits[0].on, name: hits[0].p.name, amount: cents(over[s]), date: hits[0].on });
+  });
+  return Drive.Files.create({ name: BUDGET_NAME, mimeType: 'application/json', description: 'Your family’s budget. Lamplight keeps this up to date.' },
+    Utilities.newBlob(JSON.stringify(st), 'application/json', BUDGET_NAME), { fields: 'id,headRevisionId' });
+}
 function budgetLink_() {
   if (budgetOn_()) return;
-  const f = findBudget_();
-  if (!f) throw new Error('No budget found yet. Open Lamplight Budget, sign in with this family’s Google account, and set it up first.');
+  const f = findBudget_() || budgetNew_();
   const st = budgetParse_(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'));
   const old = rows_('Bills');
   if (!st.bills.length && old.some(function (r) { return !bool_(r.paid); })) throw new Error('The shared budget has no bills in it yet. Add them there first.');
@@ -2777,7 +2819,7 @@ function ensureCalendar_(name) {
  * by link so the tablet can show it), a key for the board and each person, the ntfy topic, and triggers.
  */
 function setup() {
-  const props = PropertiesService.getScriptProperties();
+  const props = PropertiesService.getScriptProperties(), isNew = !Object.keys(keys_()).length;
 
   // Data sheet
   let ssId = props.getProperty('SHEET_ID'), ss;
@@ -2820,6 +2862,9 @@ function setup() {
   if (!props.getProperty('NTFY_BILLS')) props.setProperty('NTFY_BILLS', 'lamplight-bills-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20));
 
   installTriggers_();
+
+  // A new family starts with the full budget. If this fails, the setup page and the phone's Bills page still offer it.
+  if (isNew && CONFIG.BUDGET !== false) { try { budgetLink_(); } catch (e) { Logger.log('Budget not turned on yet: ' + e); } }
 
   Logger.log('Setup finished.');
   Logger.log('Data sheet: ' + ss.getUrl());
@@ -2939,7 +2984,6 @@ function clearCache() { CacheService.getScriptCache().removeAll(['board', 'photo
 
 const PERSON_COLORS = ['#2C66D4', '#C43C6E', '#7A4CD0', '#D0481F', '#1E8A9A', '#8A6D1E', '#5B8C2A', '#B0457A', '#3D7DB8', '#9A4FB0'];
 const RESERVED_NAMES = /^(family|bills|holidays|board|countdowns|church|birthdays|everyone|anyone)$/i;
-const BUDGET_APP = 'https://fbckjv.app/Lamplight-Budget/';
 
 function setupKey_() {
   let k = props_().getProperty('SETUP_KEY');
@@ -3240,14 +3284,12 @@ function card(title,sub,link){var c=document.createElement("div");c.className="c
   $("links").appendChild(c);try{new QRCode(c.querySelector(".qr"),{text:link,width:132,height:132,correctLevel:QRCode.CorrectLevel.L})}catch(e){c.querySelector(".qr").remove()}}
 function links(L){$("links").innerHTML="";card("Kitchen board","Open this on the wall tablet, or easiest: sign in to this family account’s email there and tap it.",L.board);
   L.people.forEach(function(p){card(p.name,(p.role==="parent"?"Parent":"Child")+"’s phone. ntfy topic: <code>"+esc(p.topic)+"</code>",p.link)});
-  $("billTopic").innerHTML=L.bills?"Parents can also subscribe to bill alerts: <code>"+esc(L.bills)+"</code>":"";budget(L.budget,true);show(4)}
+  $("billTopic").innerHTML=L.bills?"Parents can also subscribe to bill alerts: <code>"+esc(L.bills)+"</code>":"";budget(L.budget);show(4)}
 
 /* Budget */
-function budget(on,ask){var b=$("budget");
-  if(on){b.innerHTML='<h3>Budget</h3><p class="ok">On. Parents have it in the Budget tab.</p>';return}
-  if(ask){b.innerHTML='<h3>Do you want the budget too?</h3><p class="muted">Plan each paycheck, track spending, and see bills on the calendar and board. You can add it any time.</p><div class="bar"><button class="go">Yes, set it up</button><button>Not now</button></div>';
-    b.querySelectorAll("button")[0].onclick=function(){budget(false,false)};b.querySelectorAll("button")[1].onclick=function(){b.innerHTML='<h3>Budget</h3><p class="muted">No problem. To add it later, open this page again, or see the bottom of Bills on a parent’s phone.</p>'};return}
-  b.innerHTML='<h3>Set up the budget</h3><ol><li>Open <a href="${BUDGET_APP}">Lamplight Budget</a>.</li><li>Tap <b>Sign in with Google</b> and choose <b>'+esc(S.account)+'</b>. Allow Drive.</li><li>Add your pay and your bills.</li><li>Come back here and tap the button.</li></ol><p class="err" id="e5" role="alert"></p><div class="bar"><button class="go">Put it in Lamplight</button></div>';
+function budget(on){var b=$("budget");
+  if(on){b.innerHTML='<h3>Budget</h3><p class="ok">On. Parents have it in the Budget tab on their phone.</p><p class="muted">Nothing to install or sign in to. Start with your next paycheck and the bills due soon.</p>';return}
+  b.innerHTML='<h3>The full budget</h3><p class="muted">Plan each paycheck, track spending, and see bills on the calendar and board. Any bills and paychecks already in Lamplight come along, and you can switch back.</p><p class="err" id="e5" role="alert"></p><div class="bar"><button class="go">Turn on the budget</button></div>';
   b.querySelector("button").onclick=function(){call("setupBudget",[],function(){budget(true)},"e5")}}
 
 /* The script's clock decides when reminders go out */

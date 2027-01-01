@@ -107,7 +107,7 @@ On a computer, in the family account's Chrome profile. You can use the shared La
 3. **Deploy > New deployment >** gear > **Web app**, **Execute as: Me**, **Who has access: Anyone > Deploy**. Google
    asks for permission: choose the family account, then **Advanced > Go to … (unsafe) > Allow**.
 4. Open the **Web app URL** it shows. That's the setup page. It asks who's in the family, lets each person use a Google
-   calendar they already have, builds everything, shows each link with a code to scan, and offers the budget.
+   calendar they already have, builds everything, shows each link with a code to scan, and turns on the budget.
 
 When setup is finished, that plain address stops working as a setup page. To add people or see the links again, use the
 setup link in the "Your Lamplight links" email, or run **setupLink** in the script. Keep it private.
@@ -240,6 +240,10 @@ Lamplight sends notifications through **ntfy**, a free app. Each notification go
 
 ## 10. Bills and paychecks
 
+A new family starts with the full budget: parents have a **Budget** tab on their phones, with nothing to install or sign in
+to. Tap **Start my budget** and add the next paycheck and the bills due soon. Everything below about the simple **Bills**
+page is for families set up before this, or with `BUDGET: false` in `Code.gs`.
+
 In the phone app (parents): **Bills > Paychecks** to add each paycheck: whose it is, the usual amount, and
 how often it comes: **weekly** (pick the weekday), **every 2 weeks** (pick the next payday; two people paid on
 opposite weeks works), **twice a month** (two days of the month, 31 meaning the last day), or **monthly**.
@@ -255,15 +259,18 @@ every biller with what's next and when it was last paid; **History** shows a yea
 **Copy to Budget** (at the bottom of Bills) copies your bills and paychecks so you can paste them into the separate
 Lamplight Budget app. Nothing in Lamplight changes.
 
-**Use the full budget here** (also at the bottom of Bills) puts Lamplight Budget itself in the Bills tab, using the
-same shared budget as the app. It needs Lamplight Budget to be signed in with this family's Google account first.
-From then on:
+**Use the full budget here** (also at the bottom of Bills) puts the full budget in the Bills tab and brings your bills and
+paychecks along. If this family's Google account already has a Lamplight Budget, that one is used instead.
+
+With the full budget on:
 - Bills on the calendar, the board, the morning note, alerts and forwarded bills all use the shared budget. Marking a
   bill paid anywhere marks it everywhere. A change made in the budget app reaches the calendar in about five minutes.
 - Autopay bills are marked paid the morning after they're due. A bill with no amount is left for you to fill in.
 - The old Bills sheet isn't changed. **Go back to the old Bills page** (Budget > settings) returns to it, but bills paid
   or added since the switch stay only in the budget.
 - Each parent's phone uses its own Lamplight link, so there's no Google sign-in inside Lamplight.
+- Use the budget inside Lamplight. Google doesn't let the separate Lamplight Budget app open a budget that Lamplight
+  made, so signing in there would start a second one that isn't connected.
 
 Paid bills stay on the calendar, faded, marked ✓.
 
